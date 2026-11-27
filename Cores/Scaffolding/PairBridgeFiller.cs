@@ -92,6 +92,18 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_印で繋ぐのに要るペア数 = 10;
 
         /// <summary>
+        /// 票が C_印で繋ぐのに要るペア数 に届かない候補の辺を印で繋ぐとき、両端で許す次点の票数の上限<br/>
+        /// 競う相手がほぼ無い端どうしだけを繋ぐ
+        /// </summary>
+        internal const int C_票の少ない辺で許す次点の票 = 1;
+
+        /// <summary>
+        /// 票の少ない反復の端の辺を長さ不明のギャップで繋ぐとき、ペアの間の見込みで許す端どうしの重なりの上限<br/>
+        /// これより長く重なる見込みなら、端の共有は 1 つの写しを両側に持つ形かもしれず、繋ぐと写しが 2 回並ぶ
+        /// </summary>
+        internal const int C_票の少ない反復の端で許す重なりの見込み = 100;
+
+        /// <summary>
         /// 未確認の繋ぎ目を N 列で繋ぐときの、N の最小数
         /// </summary>
         private const int C_N列の最小数 = 10;
@@ -147,6 +159,16 @@ namespace Tsumiki.Cores.Scaffolding
         private const double C_多コピーとみなす両側の密度の比 = 2.0;
 
         /// <summary>
+        /// 多コピーの端の形の辺でも、濃い端を持つ配列がこの長さ以上 (両端の窓が重ならない) なら、反対の端の濃さで被覆の偏りかを見る
+        /// </summary>
+        private const int C_片端だけ濃い配列の最短長 = 2 * C_窓長;
+
+        /// <summary>
+        /// 片端だけ濃い長い配列と見なす、濃い端の窓の密度の基準に対する比の上限。これより濃い端は反復の写しが端に入った形とみる
+        /// </summary>
+        private const double C_片端だけ濃いとみなす密度の比の上限 = 4.0;
+
+        /// <summary>
         /// 多コピーの検査の基準の密度を作るのに要る、長さ C_窓長 以上の頂点の数の下限 (未満なら検査しない)
         /// </summary>
         private const int C_多コピーの判定に要る頂点数 = 10;
@@ -182,6 +204,47 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_写しを確かめる窓の分母 = 2;
 
+        /// <summary>
+        /// 縦の反復の片で繋ぐとき、片の窓の密度が基準の密度の何倍までか (超えれば、ほかの場所の写しも当たっているとみて繋がない)
+        /// </summary>
+        private const double C_縦の反復の片の密度の比の上限 = 10D;
+
+        /// <summary>
+        /// 縦の反復の片とみなすのに要る、ずらした自分と重なる長さの下限
+        /// </summary>
+        private const int C_縦の反復の重なりの下限 = 100;
+
+        /// <summary>
+        /// 縦の反復の片とみなすのに要る、ずらした自分との一致の割合の下限 (百分率)
+        /// </summary>
+        private const int C_縦の反復の一致の百分率 = 90;
+
+        /// <summary>
+        /// 百分率の分母
+        /// </summary>
+        private const int C_百分率の分母 = 100;
+
+        /// <summary>
+        /// 縦の反復の片で繋ぐ N 列の最小数<br/>
+        /// N 100 個では、評価の整列が N を跨いで反復の別の写しに当たった
+        /// </summary>
+        internal const int C_縦の反復のN列の最小数 = 500;
+
+        /// <summary>
+        /// 反復を越えて繋ぐとき、短い多コピーの反復とみなす配列の長さの上限
+        /// </summary>
+        private const int C_越える反復の長さの上限 = 2 * C_窓長;
+
+        /// <summary>
+        /// 反復を越えて繋ぐとき、短い多コピーの反復とみなす、両端の窓の密度の比 (基準の密度に対する) の大きいほうの下限
+        /// </summary>
+        private const double C_越える反復の密度の比の下限 = 3D;
+
+        /// <summary>
+        /// 反復を越えて繋ぐのに要る、反復を挟む相手への票数の下限
+        /// </summary>
+        private const int C_越える票の下限 = 3;
+
         #endregion
 
         #region 公開メソッド
@@ -195,11 +258,15 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_リード索引">配列の一致で決めた重なりをリードで確かめるときに呼ぶ、リードの索引を返す関数 (要るときだけ 1 回呼ぶ) 、無ければ確かめない</param>
         /// <param name="p_リード長">代表リード長、分からなければ 0 (確かめない)</param>
         /// <param name="p_ほかのkの配列群">反復の端と見なした辺を繋ぐのに使う、ほかの k の contig の配列 (大文字)。無ければ使わない</param>
+        /// <param name="p_Is票の少ない辺だけ">
+        /// 真なら、票が C_印で繋ぐのに要るペア数 に届かず両端に競う相手がほぼ無い候補の辺 (Is票の少ない辺を印で繋ぐ) だけを扱い、埋まらなければ N の列か長さ不明のギャップで繋ぐ (反復を越える辺・縦の反復の片・ほかの k は使わない)<br/>
+        /// 偽なら、票の少ない辺は埋めるか畳めるときだけ繋ぐ
+        /// </param>
         /// <returns>
         /// 繋いだ後の配列の ID と配列<br/>
         /// 繋がらなかった配列は元の順と ID のまま
         /// </returns>
-        public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, out 橋渡し統計 p_統計, Func<ReadMinimizerIndex?>? p_リード索引 = null, int p_リード長 = 0, IReadOnlyList<string>? p_ほかのkの配列群 = null)
+        public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, out 橋渡し統計 p_統計, Func<ReadMinimizerIndex?>? p_リード索引 = null, int p_リード長 = 0, IReadOnlyList<string>? p_ほかのkの配列群 = null, bool p_Is票の少ない辺だけ = false)
         {
             var l_頂点 = Get_頂点群(p_配列群, out var l_対象);
             var l_表 = Get_種の索引(l_頂点, l_対象);
@@ -213,14 +280,15 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_挿入長 = StatsUtil.Get_中央値(l_標本);
-            var l_候補全体 = Get_候補の辺(l_票, l_挿入長);
-            if (l_候補全体.Count == 0)
+            var l_候補全体 = p_Is票の少ない辺だけ ? [.. Get_候補の辺(l_票, l_挿入長).Where(static x => Is票の少ない辺を印で繋ぐ(x.A_票数, x.A_次点の票))] : Get_候補の辺(l_票, l_挿入長);
+            var l_多コピーの基準 = Get_多コピーの基準密度(l_当たり数, l_頂点);
+            var Is反復を越える辺がある = !p_Is票の少ない辺だけ && Get_反復を越える辺群(l_頂点, l_当たり数, l_多コピーの基準, l_票, new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length], Enumerable.Repeat(-1, l_頂点.Length).ToArray()).Count > 0;
+            if (l_候補全体.Count == 0 && !Is反復を越える辺がある)
             {
                 p_統計 = new 橋渡し統計(l_挿入長, 0, 0, 0, 0, 0, 0, 0, 0);
                 return [.. p_配列群];
             }
 
-            var l_多コピーの基準 = Get_多コピーの基準密度(l_当たり数, l_頂点);
             var l_候補 = new List<候補の辺>();
             var l_重なり群 = new List<int?>();
             var l_削り群 = new List<(int A_u側, int A_x側, int A_x先頭の余り, int A_u末尾の余り)?>();
@@ -228,12 +296,20 @@ namespace Tsumiki.Cores.Scaffolding
             var l_多コピーの反復の端の数 = 0;
             var l_多コピーの端で除いた数 = 0;
             var l_短い反復の辺 = new List<候補の辺>();
+            var l_入り組んだ反復の端の辺 = new List<候補の辺>();
+            var l_票の少ない短い反復の辺 = new List<候補の辺>();
+            var l_多コピーの辺 = new List<(候補の辺 A_辺, bool A_Is反復の端)>();
+            var l_片端だけ濃い数 = 0;
             foreach (var l_辺 in l_候補全体)
             {
                 var l_u文字列 = l_頂点[l_辺.A_u];
                 var l_x文字列 = l_頂点[l_辺.A_x];
                 var l_重なり = Get_重なりの長さ(l_u文字列, l_x文字列);
-                var l_Is多コピー = Is多コピーの端(l_当たり数, l_頂点, l_辺.A_u, l_辺.A_x, l_多コピーの基準) || Is票が密度に見合わない(l_当たり数, l_頂点, l_辺.A_u, l_辺.A_x, l_多コピーの基準, l_辺.A_票数);
+                var l_Is票が見合わない = Is票が密度に見合わない(l_当たり数, l_頂点, l_辺.A_u, l_辺.A_x, l_多コピーの基準, l_辺.A_票数);
+                var l_Is多コピーの形 = Is多コピーの端(l_当たり数, l_頂点, l_辺.A_u, l_辺.A_x, l_多コピーの基準);
+                var l_Is片端だけ濃い = l_Is多コピーの形 && !l_Is票が見合わない && Is片端だけ濃い長い配列(l_当たり数, l_頂点, l_辺.A_u, l_辺.A_x, l_多コピーの基準);
+                l_片端だけ濃い数 += l_Is片端だけ濃い ? 1 : 0;
+                var l_Is多コピー = (l_Is多コピーの形 && !l_Is片端だけ濃い) || l_Is票が見合わない;
                 if (Is反復の端(l_u文字列, l_x文字列, l_重なり))
                 {
                     if (Is短い反復で繋ぐ辺(l_辺, l_u文字列, l_x文字列, l_重なり, l_Is多コピー))
@@ -249,10 +325,19 @@ namespace Tsumiki.Cores.Scaffolding
                     else if (l_Is多コピー)
                     {
                         l_多コピーの反復の端の数++;
+                        l_多コピーの辺.Add((l_辺, true));
                     }
                     else
                     {
                         l_反復の端の辺.Add((l_辺.A_u, l_辺.A_x));
+                        if (l_辺.A_票数 >= C_印で繋ぐのに要るペア数 && Is共有が入り組む(l_u文字列, l_x文字列))
+                        {
+                            l_入り組んだ反復の端の辺.Add(l_辺);
+                        }
+                        else if (p_Is票の少ない辺だけ && Is票の少ない反復の端を繋ぐ(l_辺.A_票数, l_辺.A_次点の票, l_辺.A_間の長さ) && Is短い反復の端(l_u文字列, l_x文字列, l_重なり))
+                        {
+                            l_票の少ない短い反復の辺.Add(l_辺);
+                        }
                     }
 
                     continue;
@@ -261,6 +346,7 @@ namespace Tsumiki.Cores.Scaffolding
                 if (l_Is多コピー)
                 {
                     l_多コピーの端で除いた数++;
+                    l_多コピーの辺.Add((l_辺, false));
                     continue;
                 }
 
@@ -269,10 +355,10 @@ namespace Tsumiki.Cores.Scaffolding
                 l_削り群.Add(null);
             }
 
-            var Isほかのkを使う = p_ほかのkの配列群 is { Count: > 0 } && p_リード索引 is not null && p_リード長 > 0;
-            if (l_候補.Count == 0 && l_短い反復の辺.Count == 0 && (l_反復の端の辺.Count == 0 || !Isほかのkを使う))
+            var Isほかのkを使う = !p_Is票の少ない辺だけ && p_ほかのkの配列群 is { Count: > 0 } && p_リード索引 is not null && p_リード長 > 0;
+            if (l_候補.Count == 0 && l_短い反復の辺.Count == 0 && (l_反復の端の辺.Count == 0 || !Isほかのkを使う) && !Is反復を越える辺がある && l_入り組んだ反復の端の辺.Count == 0 && l_票の少ない短い反復の辺.Count == 0)
             {
-                p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, 0, 0, 0, 0, l_多コピーの反復の端の数 + l_反復の端の辺.Count, 0, l_多コピーの端で除いた数);
+                p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, 0, 0, 0, 0, l_多コピーの反復の端の数 + l_反復の端の辺.Count, 0, l_多コピーの端で除いた数, A_片端だけ濃い端を多コピーとしなかった数: l_片端だけ濃い数);
                 return [.. p_配列群];
             }
 
@@ -285,6 +371,7 @@ namespace Tsumiki.Cores.Scaffolding
             var l_一意でない数 = 0;
             var l_届かない数 = 0;
             var l_印の数 = 0;
+            var l_票の少ない辺を印で繋いだ数 = 0;
             var l_重なりで畳んだ数 = 0;
             var l_リードに無い重なりの数 = 0;
             var l_重なりと食い違う埋め方の数 = 0;
@@ -333,6 +420,10 @@ namespace Tsumiki.Cores.Scaffolding
                     else
                     {
                         l_反復の端の辺.Add((l_u, l_x));
+                        if (p_Is票の少ない辺だけ && Is票の少ない反復の端を繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票, l_候補[i].A_間の長さ) && Is短い反復の端(l_頂点[l_u], l_頂点[l_x], Get_重なりの長さ(l_頂点[l_u], l_頂点[l_x])))
+                        {
+                            l_票の少ない短い反復の辺.Add(l_候補[i]);
+                        }
                     }
 
                     continue;
@@ -381,11 +472,13 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                if (l_候補[i].A_票数 >= C_印で繋ぐのに要るペア数)
+                var l_Is票の少ない辺 = p_Is票の少ない辺だけ && Is票の少ない辺を印で繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票);
+                if (l_候補[i].A_票数 >= C_印で繋ぐのに要るペア数 || l_Is票の少ない辺)
                 {
                     var l_削る長さ = Math.Min(l_頂点[l_u].Length, l_頂点[l_x].Length) >= C_削るのに要る片の長さ ? C_N列の両側で削る長さ : 0;
                     var l_N列 = new string('N', Math.Max(C_N列の最小数, l_候補[i].A_間の長さ) + (2 * l_削る長さ));
                     l_印の数++;
+                    l_票の少ない辺を印で繋いだ数 += l_Is票の少ない辺 ? 1 : 0;
                     l_出る[l_u] = (l_x, l_削る長さ, l_N列, l_削る長さ);
                     l_出る[l_x ^ 1] = (l_u ^ 1, l_削る長さ, l_N列, l_削る長さ);
                     l_入る[l_x] = l_u;
@@ -393,25 +486,16 @@ namespace Tsumiki.Cores.Scaffolding
                 }
             }
 
-            var l_短い反復で繋いだ数 = 0;
-            var l_印 = new string(Consts.塩基コード.N, FinalAssemblyPipeline.C_長さ不明のギャップ長);
-            foreach (var l_辺 in l_短い反復の辺)
-            {
-                if (l_出る[l_辺.A_u] is not null || l_入る[l_辺.A_x] >= 0)
-                {
-                    continue;
-                }
-
-                l_短い反復で繋いだ数++;
-                l_出る[l_辺.A_u] = (l_辺.A_x, 0, l_印, 0);
-                l_出る[l_辺.A_x ^ 1] = (l_辺.A_u ^ 1, 0, l_印, 0);
-                l_入る[l_辺.A_x] = l_辺.A_u;
-                l_入る[l_辺.A_u ^ 1] = l_辺.A_x ^ 1;
-            }
-
+            var l_短い反復で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_短い反復の辺, l_出る, l_入る);
             var l_ほかのkで繋いだ数 = Isほかのkを使う && l_反復の端の辺.Count > 0 && Get_索引() is { } l_ほかのkの索引 ? V_繋ぐ_ほかのkで反復の端(p_配列群, l_頂点, l_反復の端の辺, p_ほかのkの配列群!, l_ほかのkの索引, p_リード長, l_出る, l_入る) : 0;
+            var l_反復の端から繋いだ数 = 0;
+            var l_縦の反復の片で繋いだ数 = p_Is票の少ない辺だけ ? 0 : V_繋ぐ_縦の反復の片(l_頂点, l_当たり数, l_多コピーの基準, l_多コピーの辺, l_出る, l_入る, out l_反復の端から繋いだ数);
+            var l_反復を越えて繋いだ数 = p_Is票の少ない辺だけ ? 0 : V_繋ぐ_反復を越えて(l_頂点, l_当たり数, l_多コピーの基準, l_票, l_出る, l_入る);
+            var l_入り組んだ反復の端で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_入り組んだ反復の端の辺, l_出る, l_入る);
+            var l_票の少ない短い反復で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_票の少ない短い反復の辺, l_出る, l_入る);
+            l_票の少ない辺を印で繋いだ数 += l_票の少ない短い反復で繋いだ数;
             var l_書き出し = ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out _);
-            p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, l_埋めた数, l_一意でない数, l_届かない数, l_印の数, l_多コピーの反復の端の数 + l_反復の端の辺.Count - l_ほかのkで繋いだ数, l_重なりで畳んだ数, l_多コピーの端で除いた数, l_短い反復で繋いだ数, l_リードに無い重なりの数, l_重なりと食い違う埋め方の数, l_削って埋めた数, l_写しで繋いだ数, l_ほかのkで繋いだ数);
+            p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, l_埋めた数, l_一意でない数, l_届かない数, l_印の数, l_多コピーの反復の端の数 - l_反復の端から繋いだ数 + l_反復の端の辺.Count - l_ほかのkで繋いだ数 - l_入り組んだ反復の端で繋いだ数 - l_票の少ない短い反復で繋いだ数, l_重なりで畳んだ数, l_多コピーの端で除いた数 - (l_縦の反復の片で繋いだ数 - l_反復の端から繋いだ数), l_短い反復で繋いだ数, l_リードに無い重なりの数, l_重なりと食い違う埋め方の数, l_削って埋めた数, l_写しで繋いだ数, l_ほかのkで繋いだ数, l_縦の反復の片で繋いだ数, l_反復を越えて繋いだ数, l_入り組んだ反復の端で繋いだ数, l_片端だけ濃い数, l_票の少ない辺を印で繋いだ数);
             return l_書き出し;
         }
 
@@ -461,6 +545,294 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             return l_繋いだ数;
+        }
+
+        /// <summary>
+        /// 多コピーの端として除いた辺のうち、濃い側が縦の反復の短い片で、片の反対の端がすでに片と相手以外の配列と繋がっている辺を、反復の推定の長さの N 列で繋ぐ<br/>
+        /// 繋ぐかと N 列の長さは Get_縦の反復の片で繋ぐN列の長さ で決める。両端がまだ繋がっていない辺だけを、前から順に繋ぐ。両側の片は削らない
+        /// </summary>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_当たり数">頂点ごとの窓に当たったリードの数</param>
+        /// <param name="p_基準密度">基準の密度、検査しないなら null (繋がない)</param>
+        /// <param name="p_多コピーの辺">多コピーの端として除いた辺と、反復の端として数えたか</param>
+        /// <param name="p_出る">頂点ごとの出る辺 (繋いだ辺を書き込む)</param>
+        /// <param name="p_入る">頂点ごとの入る辺 (繋いだ辺を書き込む)</param>
+        /// <param name="p_反復の端から繋いだ数">繋いだ辺のうち、反復の端として数えていた辺の数</param>
+        /// <returns>繋いだ辺の数</returns>
+        private static int V_繋ぐ_縦の反復の片(string[] p_頂点, int[] p_当たり数, double? p_基準密度, List<(候補の辺 A_辺, bool A_Is反復の端)> p_多コピーの辺, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る, out int p_反復の端から繋いだ数)
+        {
+            p_反復の端から繋いだ数 = 0;
+            if (p_基準密度 is not { } l_基準 || l_基準 <= 0D)
+            {
+                return 0;
+            }
+
+            var l_繋いだ数 = 0;
+            foreach (var (l_辺, l_Is反復の端) in p_多コピーの辺)
+            {
+                var l_u = l_辺.A_u;
+                var l_x = l_辺.A_x;
+                if (p_出る[l_u] is not null || p_入る[l_x] >= 0)
+                {
+                    continue;
+                }
+
+                var l_u密度 = Get_密度(p_当たり数, p_頂点, l_u);
+                var l_x密度 = Get_密度(p_当たり数, p_頂点, l_x ^ 1);
+                var l_Isuが片 = l_u密度 >= l_x密度;
+                var l_片 = l_Isuが片 ? l_u : l_x;
+                var l_相手 = l_Isuが片 ? l_x : l_u;
+                var l_反対の端の先 = l_Isuが片 ? p_入る[l_u] : p_出る[l_x] is { } l_片の出る辺 ? l_片の出る辺.A_先 : -1;
+                if (l_反対の端の先 < 0 || l_反対の端の先 / 2 == l_片 / 2 || l_反対の端の先 / 2 == l_相手 / 2)
+                {
+                    continue;
+                }
+
+                if (Get_縦の反復の片で繋ぐN列の長さ(p_頂点[l_片], Math.Max(l_u密度, l_x密度) / l_基準, Math.Min(l_u密度, l_x密度) / l_基準, l_辺.A_票数) is not { } l_N列の長さ)
+                {
+                    continue;
+                }
+
+                var l_N列 = new string(Consts.塩基コード.N, l_N列の長さ);
+                p_出る[l_u] = (l_x, 0, l_N列, 0);
+                p_出る[l_x ^ 1] = (l_u ^ 1, 0, l_N列, 0);
+                p_入る[l_x] = l_u;
+                p_入る[l_u ^ 1] = l_x ^ 1;
+                l_繋いだ数++;
+                if (l_Is反復の端)
+                {
+                    p_反復の端から繋いだ数++;
+                }
+            }
+
+            return l_繋いだ数;
+        }
+
+        /// <summary>
+        /// 多コピーの端として除いた辺を、縦の反復の片で繋ぐときの N 列の長さを決める<br/>
+        /// 票が C_印で繋ぐのに要るペア数 以上、片が C_窓長 以下の長さで縦の反復の片 (Is縦の反復の片)、片の濃さの比が C_縦の反復の片の密度の比の上限 以下、
+        /// 相手の濃さの比が C_多コピーとみなす密度の比 以下のときだけ、max(C_縦の反復のN列の最小数, round((片の濃さの比 − 1) × 片の長さ)) を返す
+        /// </summary>
+        /// <param name="p_片">濃い側の片の文字列</param>
+        /// <param name="p_片の比">片の端の窓の密度 ÷ 基準の密度</param>
+        /// <param name="p_相手の比">相手の端の窓の密度 ÷ 基準の密度</param>
+        /// <param name="p_票数">辺の票数 (ペアの数)</param>
+        /// <returns>N 列の長さ、繋がないなら null</returns>
+        internal static int? Get_縦の反復の片で繋ぐN列の長さ(string p_片, double p_片の比, double p_相手の比, int p_票数)
+        {
+            var Is繋ぐ = p_票数 >= C_印で繋ぐのに要るペア数
+                && p_片.Length <= C_窓長
+                && p_片の比 <= C_縦の反復の片の密度の比の上限
+                && p_相手の比 <= C_多コピーとみなす密度の比
+                && Is縦の反復の片(p_片);
+            return Is繋ぐ ? Math.Max(C_縦の反復のN列の最小数, (int)Math.Round((p_片の比 - 1D) * p_片.Length, MidpointRounding.AwayFromZero)) : null;
+        }
+
+        /// <summary>
+        /// 片が縦の反復の片か (自分をずらすと、ほとんど同じ並びが重なるか) を調べる<br/>
+        /// ずらし幅 p (TandemCopyAdder.C_周期の最小 以上) で、重なる長さ (長さ − p) が C_縦の反復の重なりの下限 以上のうち、
+        /// p_片[i] と p_片[i + p] が A・C・G・T どうしで一致する割合が C_縦の反復の一致の百分率 以上の p があれば真
+        /// </summary>
+        /// <param name="p_片">片の文字列</param>
+        /// <returns>縦の反復の片なら真</returns>
+        internal static bool Is縦の反復の片(string p_片)
+        {
+            for (var l_ずらし = TandemCopyAdder.C_周期の最小; p_片.Length - l_ずらし >= C_縦の反復の重なりの下限; l_ずらし++)
+            {
+                var l_重なり = p_片.Length - l_ずらし;
+                var l_許す不一致 = l_重なり - (((C_縦の反復の一致の百分率 * l_重なり) + C_百分率の分母 - 1) / C_百分率の分母);
+                var l_不一致 = 0;
+                for (var i = 0; i < l_重なり && l_不一致 <= l_許す不一致; i++)
+                {
+                    if (ReadEndJoiner.Get_塩基値(p_片[i]) < 0 || p_片[i] != p_片[i + l_ずらし])
+                    {
+                        l_不一致++;
+                    }
+                }
+
+                if (l_不一致 <= l_許す不一致)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 辺を並びの順に、u の出る辺と x の入る辺がどちらも空いていれば、長さ不明のギャップ (N を FinalAssemblyPipeline.C_長さ不明のギャップ長 個) で繋ぐ<br/>
+        /// 両側の片は削らない
+        /// </summary>
+        /// <param name="p_辺群">繋ぐ候補の辺</param>
+        /// <param name="p_出る">頂点ごとの出る辺 (繋いだ辺を書き込む)</param>
+        /// <param name="p_入る">頂点ごとの入る辺 (繋いだ辺を書き込む)</param>
+        /// <returns>繋いだ辺の数</returns>
+        private static int V_繋ぐ_長さ不明のギャップで(List<候補の辺> p_辺群, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る)
+        {
+            var l_繋いだ数 = 0;
+            var l_印 = new string(Consts.塩基コード.N, FinalAssemblyPipeline.C_長さ不明のギャップ長);
+            foreach (var l_辺 in p_辺群)
+            {
+                if (p_出る[l_辺.A_u] is not null || p_入る[l_辺.A_x] >= 0)
+                {
+                    continue;
+                }
+
+                l_繋いだ数++;
+                p_出る[l_辺.A_u] = (l_辺.A_x, 0, l_印, 0);
+                p_出る[l_辺.A_x ^ 1] = (l_辺.A_u ^ 1, 0, l_印, 0);
+                p_入る[l_辺.A_x] = l_辺.A_u;
+                p_入る[l_辺.A_u ^ 1] = l_辺.A_x ^ 1;
+            }
+
+            return l_繋いだ数;
+        }
+
+        /// <summary>
+        /// 短い多コピーの反復を挟む単一コピーの端どうしを、反復の長さの N 列で繋ぐ<br/>
+        /// 繋ぐ辺は Get_反復を越える辺群 で決める。両側の片は削らない
+        /// </summary>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_当たり数">頂点ごとの窓に当たったリードの数</param>
+        /// <param name="p_基準密度">基準の密度、検査しないなら null (繋がない)</param>
+        /// <param name="p_票">正準辺ごとの票 (d1 + d2 の一覧)</param>
+        /// <param name="p_出る">頂点ごとの出る辺 (繋いだ辺を書き込む)</param>
+        /// <param name="p_入る">頂点ごとの入る辺 (繋いだ辺を書き込む)</param>
+        /// <returns>繋いだ辺の数</returns>
+        private static int V_繋ぐ_反復を越えて(string[] p_頂点, int[] p_当たり数, double? p_基準密度, Dictionary<(int A_始, int A_終), List<int>> p_票, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る)
+        {
+            var l_辺群 = Get_反復を越える辺群(p_頂点, p_当たり数, p_基準密度, p_票, p_出る, p_入る);
+            foreach (var (l_u, l_x, l_N列の長さ) in l_辺群)
+            {
+                var l_N列 = new string(Consts.塩基コード.N, l_N列の長さ);
+                p_出る[l_u] = (l_x, 0, l_N列, 0);
+                p_出る[l_x ^ 1] = (l_u ^ 1, 0, l_N列, 0);
+                p_入る[l_x] = l_u;
+                p_入る[l_u ^ 1] = l_x ^ 1;
+            }
+
+            return l_辺群.Count;
+        }
+
+        /// <summary>
+        /// 今の繋ぎ方の状態から、短い多コピーの反復を挟んで繋ぐ辺を選ぶ (Get_反復を越える辺)
+        /// </summary>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_当たり数">頂点ごとの窓に当たったリードの数</param>
+        /// <param name="p_基準密度">基準の密度、検査しないなら null (選ばない)</param>
+        /// <param name="p_票">正準辺ごとの票 (d1 + d2 の一覧)</param>
+        /// <param name="p_出る">頂点ごとの出る辺 (null なら空き)</param>
+        /// <param name="p_入る">頂点ごとの入る辺 (負なら空き)</param>
+        /// <returns>選んだ辺 (u、x、N 列の長さ)</returns>
+        private static List<(int A_u, int A_x, int A_N列の長さ)> Get_反復を越える辺群(string[] p_頂点, int[] p_当たり数, double? p_基準密度, Dictionary<(int A_始, int A_終), List<int>> p_票, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る)
+        {
+            if (p_基準密度 is not { } l_基準 || l_基準 <= 0D)
+            {
+                return [];
+            }
+
+            var l_長さ = p_頂点.Select(x => x.Length).ToArray();
+            var l_比 = Enumerable.Range(0, p_頂点.Length).Select(v => Get_密度(p_当たり数, p_頂点, v) / l_基準).ToArray();
+            return Get_反復を越える辺(Get_向きの票数(p_票), l_長さ, l_比, p_出る.Select(x => x is null).ToArray(), p_入る.Select(x => x < 0).ToArray());
+        }
+
+        /// <summary>
+        /// 正準辺ごとの票を、頂点ごとの出る票 (先の頂点と票数) に直す<br/>
+        /// 並びは票の多い順、同じ票数なら先の頂点の番号の小さい順 (Get_候補の辺 と同じ)
+        /// </summary>
+        /// <param name="p_票">正準辺ごとの票 (d1 + d2 の一覧)</param>
+        /// <returns>頂点ごとの出る票</returns>
+        internal static Dictionary<int, List<(int A_先, int A_票数)>> Get_向きの票数(Dictionary<(int A_始, int A_終), List<int>> p_票)
+        {
+            var l_向き = new Dictionary<(int A_始, int A_終), int>();
+            foreach (var (l_鍵, l_一覧) in p_票)
+            {
+                l_向き[(l_鍵.A_始, l_鍵.A_終)] = l_一覧.Count;
+                l_向き[(l_鍵.A_終 ^ 1, l_鍵.A_始 ^ 1)] = l_一覧.Count;
+            }
+
+            return l_向き.GroupBy(x => x.Key.A_始).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Value).ThenBy(x => x.Key.A_終).Select(x => (x.Key.A_終, x.Value)).ToList());
+        }
+
+        /// <summary>
+        /// 短い多コピーの反復を挟む単一コピーの端どうしの辺を、u の番号の小さい順に選ぶ<br/>
+        /// u から反復の向こうの相手 x を選び (Get_反復の向こうの相手)、u の出る辺と x の入る辺が空いていて、x^1 から選んだ相手が u^1 なら選ぶ。
+        /// N 列の長さは max(C_縦の反復のN列の最小数, 両側から見た反復の長さ)。選んだ辺の両端は埋まったものとする
+        /// </summary>
+        /// <param name="p_向きの票数">頂点ごとの出る票 (票の多い順)</param>
+        /// <param name="p_長さ">頂点ごとの長さ</param>
+        /// <param name="p_比">頂点ごとの、右端の窓の密度 ÷ 基準の密度</param>
+        /// <param name="p_Is出る空き">頂点ごとに、出る辺が空いているか</param>
+        /// <param name="p_Is入る空き">頂点ごとに、入る辺が空いているか</param>
+        /// <returns>選んだ辺 (u、x、N 列の長さ)</returns>
+        internal static List<(int A_u, int A_x, int A_N列の長さ)> Get_反復を越える辺(IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比, bool[] p_Is出る空き, bool[] p_Is入る空き)
+        {
+            var l_出る空き = (bool[])p_Is出る空き.Clone();
+            var l_入る空き = (bool[])p_Is入る空き.Clone();
+            var l_結果 = new List<(int A_u, int A_x, int A_N列の長さ)>();
+            for (var l_u = 0; l_u < p_長さ.Length; l_u++)
+            {
+                if (!l_出る空き[l_u] || Get_反復の向こうの相手(l_u, p_向きの票数, p_長さ, p_比) is not { } l_相手 || !l_入る空き[l_相手.A_先])
+                {
+                    continue;
+                }
+
+                var l_x = l_相手.A_先;
+                if (Get_反復の向こうの相手(l_x ^ 1, p_向きの票数, p_長さ, p_比) is not { } l_逆 || l_逆.A_先 != (l_u ^ 1))
+                {
+                    continue;
+                }
+
+                l_出る空き[l_u] = false;
+                l_出る空き[l_x ^ 1] = false;
+                l_入る空き[l_x] = false;
+                l_入る空き[l_u ^ 1] = false;
+                l_結果.Add((l_u, l_x, Math.Max(C_縦の反復のN列の最小数, Math.Max(l_相手.A_反復の長さ, l_逆.A_反復の長さ))));
+            }
+
+            return l_結果;
+        }
+
+        /// <summary>
+        /// 単一コピーの端 u から、票の 1 位の短い多コピーの反復を挟んだ向こうの相手を選ぶ<br/>
+        /// u の長さが C_窓長 以上で右端の比が C_多コピーとみなす密度の比 以下、u の出る票の 1 位が短い多コピーの反復 (Is短い多コピーの反復) のとき、
+        /// 2 位以下から短い多コピーの反復と u 自身の配列を除いた 1 位を x とする。x の票が C_越える票の下限 以上かつ次の票の C_首位の優勢比 倍以上で、
+        /// x の長さが C_窓長 以上、x の左端 (x^1 の右端) の比が C_多コピーとみなす密度の比 以下なら返す
+        /// </summary>
+        /// <param name="p_u">単一コピーの端の頂点</param>
+        /// <param name="p_向きの票数">頂点ごとの出る票 (票の多い順)</param>
+        /// <param name="p_長さ">頂点ごとの長さ</param>
+        /// <param name="p_比">頂点ごとの、右端の窓の密度 ÷ 基準の密度</param>
+        /// <returns>相手の頂点と反復の長さ、無ければ null</returns>
+        private static (int A_先, int A_反復の長さ)? Get_反復の向こうの相手(int p_u, IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比)
+        {
+            if (p_長さ[p_u] < C_窓長 || p_比[p_u] > C_多コピーとみなす密度の比 || !p_向きの票数.TryGetValue(p_u, out var l_票) || l_票.Count < 2 || !Is短い多コピーの反復(l_票[0].A_先, p_長さ, p_比))
+            {
+                return null;
+            }
+
+            var l_相手群 = l_票.Skip(1).Where(x => x.A_先 / 2 != p_u / 2 && !Is短い多コピーの反復(x.A_先, p_長さ, p_比)).Take(2).ToList();
+            if (l_相手群.Count == 0)
+            {
+                return null;
+            }
+
+            var (l_x, l_票数) = l_相手群[0];
+            var l_次の票数 = l_相手群.Count > 1 ? l_相手群[1].A_票数 : 0;
+            var Is選ぶ = l_票数 >= C_越える票の下限 && l_票数 >= C_首位の優勢比 * l_次の票数 && p_長さ[l_x] >= C_窓長 && p_比[l_x ^ 1] <= C_多コピーとみなす密度の比;
+            return Is選ぶ ? (l_x, p_長さ[l_票[0].A_先]) : null;
+        }
+
+        /// <summary>
+        /// 頂点が短い多コピーの反復か (長さが C_越える反復の長さの上限 以下で、両端の窓の比の大きいほうが C_越える反復の密度の比の下限 以上) を調べる
+        /// </summary>
+        /// <param name="p_v">頂点</param>
+        /// <param name="p_長さ">頂点ごとの長さ</param>
+        /// <param name="p_比">頂点ごとの、右端の窓の密度 ÷ 基準の密度</param>
+        /// <returns>短い多コピーの反復なら真</returns>
+        private static bool Is短い多コピーの反復(int p_v, int[] p_長さ, double[] p_比)
+        {
+            return p_長さ[p_v] <= C_越える反復の長さの上限 && Math.Max(p_比[p_v], p_比[p_v ^ 1]) >= C_越える反復の密度の比の下限;
         }
 
         /// <summary>
@@ -764,6 +1136,34 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 多コピーの端の形の辺 u→x で、濃いのが長い配列の片端だけ (被覆の偏り) かを調べる<br/>
+        /// 濃い端 (u の右端の窓か x の左端の窓の濃いほう) を持つ配列が C_片端だけ濃い配列の最短長 以上で、その配列の反対の端の窓と薄いほうの端の窓が<br/>
+        /// どちらも基準の C_多コピーとみなす密度の比 倍以下、濃い端が基準の C_片端だけ濃いとみなす密度の比の上限 倍以下なら真
+        /// </summary>
+        /// <param name="p_当たり数">頂点ごとの窓に当たったリードの数</param>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_u">始点の頂点</param>
+        /// <param name="p_x">終点の頂点</param>
+        /// <param name="p_基準密度">基準の密度、検査しないなら null</param>
+        /// <returns>片端だけ濃い長い配列なら true</returns>
+        internal static bool Is片端だけ濃い長い配列(int[] p_当たり数, string[] p_頂点, int p_u, int p_x, double? p_基準密度)
+        {
+            if (p_基準密度 is not { } l_基準)
+            {
+                return false;
+            }
+
+            var l_u密度 = Get_密度(p_当たり数, p_頂点, p_u);
+            var l_x密度 = Get_密度(p_当たり数, p_頂点, p_x ^ 1);
+            var l_濃い頂点 = l_u密度 >= l_x密度 ? p_u : p_x ^ 1;
+            var l_単一コピーの上限 = C_多コピーとみなす密度の比 * l_基準;
+            return p_頂点[l_濃い頂点].Length >= C_片端だけ濃い配列の最短長
+                && Math.Max(l_u密度, l_x密度) <= C_片端だけ濃いとみなす密度の比の上限 * l_基準
+                && Math.Min(l_u密度, l_x密度) <= l_単一コピーの上限
+                && Get_密度(p_当たり数, p_頂点, l_濃い頂点 ^ 1) <= l_単一コピーの上限;
+        }
+
+        /// <summary>
         /// 候補の辺 u→x の票が、両側の端の濃さに見合わないかを調べる<br/>
         /// u の右端の窓と x^1 (x の左端の窓) の密度の小さいほうが基準の r 倍 (r &gt; 1) なのに、票が C_要るペア数 の r 倍に届かなければ見合わないとする<br/>
         /// 両側とも多コピーの端 (コピー数の多いプラスミドなど) を、入れ違いのペアの票で繋がないため
@@ -822,7 +1222,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_向き[(l_鍵.A_終 ^ 1, l_鍵.A_始 ^ 1)] = l_一覧;
             }
 
-            var l_首位 = new Dictionary<int, (int A_x, List<int> A_一覧)>();
+            var l_首位 = new Dictionary<int, (int A_x, List<int> A_一覧, int A_次点の票)>();
             foreach (var l_群 in l_向き.GroupBy(x => x.Key.A_始))
             {
                 var l_並び = l_群.OrderByDescending(x => x.Value.Count).ThenBy(x => x.Key.A_終).ToList();
@@ -830,7 +1230,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_次点の票 = l_並び.Count > 1 ? l_並び[1].Value.Count : 0;
                 if (l_首位の票 >= C_要るペア数 && l_首位の票 >= C_首位の優勢比 * l_次点の票)
                 {
-                    l_首位[l_群.Key] = (l_並び[0].Key.A_終, l_並び[0].Value);
+                    l_首位[l_群.Key] = (l_並び[0].Key.A_終, l_並び[0].Value, l_次点の票);
                 }
             }
 
@@ -854,7 +1254,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_候補.Add(new 候補の辺(l_u, l_x, l_間の見込み, l_首位[l_u].A_一覧.Count));
+                l_候補.Add(new 候補の辺(l_u, l_x, l_間の見込み, l_首位[l_u].A_一覧.Count, Math.Max(l_首位[l_u].A_次点の票, l_逆.A_次点の票)));
             }
 
             return l_候補;
@@ -1046,6 +1446,31 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 票が C_印で繋ぐのに要るペア数 に届かない候補の辺を、印で繋ぐか<br/>
+        /// 両端の次点の票がどちらも C_票の少ない辺で許す次点の票 以下のときだけ真 (票が C_印で繋ぐのに要るペア数 以上なら、今の道で繋ぐので偽)
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_次点の票">u の端と x の左端での次点の票数の大きいほう</param>
+        /// <returns>票の少ない辺として印で繋ぐなら真</returns>
+        internal static bool Is票の少ない辺を印で繋ぐ(int p_票数, int p_次点の票)
+        {
+            return p_票数 < C_印で繋ぐのに要るペア数 && p_次点の票 <= C_票の少ない辺で許す次点の票;
+        }
+
+        /// <summary>
+        /// 反復の端の辺を、票の少ない辺として長さ不明のギャップで繋ぐか<br/>
+        /// 票の少ない辺 (Is票の少ない辺を印で繋ぐ) で、ペアの間の見込みが −C_票の少ない反復の端で許す重なりの見込み 以上のときだけ真
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_次点の票">u の端と x の左端での次点の票数の大きいほう</param>
+        /// <param name="p_間の長さ">ペアの間の見込み (負なら重なり)</param>
+        /// <returns>票の少ない反復の端の辺として繋ぐなら真</returns>
+        internal static bool Is票の少ない反復の端を繋ぐ(int p_票数, int p_次点の票, int p_間の長さ)
+        {
+            return Is票の少ない辺を印で繋ぐ(p_票数, p_次点の票) && p_間の長さ >= -C_票の少ない反復の端で許す重なりの見込み;
+        }
+
+        /// <summary>
         /// u の末尾と x の先頭が共有する 25-mer が、2 つの端の重なり (写しの違いを含んでよい) の形に並ぶとき、その重なりを両側から削る長さを返す<br/>
         /// u の末尾と x の先頭の窓 (C_窓長) で、どちらの窓でも 1 回だけ現れる 25-mer のうち共有するものが C_端の重なりに要る種数 以上あり、<br/>
         /// x の先頭から進むほど u の端に近づき (u の端からの距離が狭義に減る)、x の先頭と u の端から C_端の重なりの端の余白 以内に届くときだけ、重なりとみなす<br/>
@@ -1059,23 +1484,12 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_u末尾 = p_u文字列[Math.Max(0, p_u文字列.Length - C_窓長)..];
             var l_x先頭 = p_x文字列[..Math.Min(C_窓長, p_x文字列.Length)];
-            var l_u位置 = Get_一度だけの種の位置(l_u末尾);
-            var l_x位置 = Get_一度だけの種の位置(l_x先頭);
-            var l_組 = new List<(int A_x位置, int A_u距離)>();
-            foreach (var (l_キー, l_x始) in l_x位置)
-            {
-                if (l_x始 >= 0 && l_u位置.TryGetValue(l_キー, out var l_u始) && l_u始 >= 0)
-                {
-                    l_組.Add((l_x始, l_u末尾.Length - l_u始));
-                }
-            }
-
+            var l_組 = Get_共有の種の組(p_u文字列, p_x文字列);
             if (l_組.Count < C_端の重なりに要る種数)
             {
                 return null;
             }
 
-            l_組.Sort();
             for (var i = 1; i < l_組.Count; i++)
             {
                 if (l_組[i].A_u距離 >= l_組[i - 1].A_u距離)
@@ -1093,6 +1507,44 @@ namespace Tsumiki.Cores.Scaffolding
 
             var Is窓の端に届く = l_u側 > l_u末尾.Length - C_種長 || l_x側 > l_x先頭.Length - C_種長;
             return Is窓の端に届く || p_u文字列.Length - l_u側 < C_アンカー長 || p_x文字列.Length - l_x側 < C_アンカー長 || Is反復の端(p_u文字列[..^l_u側], p_x文字列[l_x側..], null) ? null : (l_u側, l_x側, l_組[0].A_x位置, l_組[^1].A_u距離 - C_種長);
+        }
+
+        /// <summary>
+        /// u の末尾と x の先頭の窓 (C_窓長) で、どちらの窓でも 1 回だけ現れる 25-mer のうち共有するものを、x の先頭からの位置と u の端からの距離の組にして返す
+        /// </summary>
+        /// <param name="p_u文字列">u の文字列</param>
+        /// <param name="p_x文字列">x の文字列</param>
+        /// <returns>共有の 25-mer ごとの (x の先頭からの位置, u の末尾の窓の端からの距離)。x の位置の順 (同じなら距離の順)</returns>
+        private static List<(int A_x位置, int A_u距離)> Get_共有の種の組(string p_u文字列, string p_x文字列)
+        {
+            var l_u末尾 = p_u文字列[Math.Max(0, p_u文字列.Length - C_窓長)..];
+            var l_x先頭 = p_x文字列[..Math.Min(C_窓長, p_x文字列.Length)];
+            var l_u位置 = Get_一度だけの種の位置(l_u末尾);
+            var l_x位置 = Get_一度だけの種の位置(l_x先頭);
+            var l_組 = new List<(int A_x位置, int A_u距離)>();
+            foreach (var (l_キー, l_x始) in l_x位置)
+            {
+                if (l_x始 >= 0 && l_u位置.TryGetValue(l_キー, out var l_u始) && l_u始 >= 0)
+                {
+                    l_組.Add((l_x始, l_u末尾.Length - l_u始));
+                }
+            }
+
+            l_組.Sort();
+            return l_組;
+        }
+
+        /// <summary>
+        /// u の末尾と x の先頭の共有 (Get_共有の種の組) が、1 つの重なりの形に並ばず、縦の反復の写しどうしのように入り組むか<br/>
+        /// 共有が C_端の重なりに要る種数 以上あり、x の位置の順に並べたとき、u の端からの距離が前の共有以上になる所が 1 つ以上あれば真
+        /// </summary>
+        /// <param name="p_u文字列">u の文字列</param>
+        /// <param name="p_x文字列">x の文字列</param>
+        /// <returns>共有が入り組んでいれば真</returns>
+        internal static bool Is共有が入り組む(string p_u文字列, string p_x文字列)
+        {
+            var l_組 = Get_共有の種の組(p_u文字列, p_x文字列);
+            return l_組.Count >= C_端の重なりに要る種数 && l_組.Zip(l_組.Skip(1), static (a, b) => b.A_u距離 >= a.A_u距離).Any(static x => x);
         }
 
         /// <summary>
@@ -1419,7 +1871,8 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="A_x">終点の頂点</param>
         /// <param name="A_間の長さ">間の見込み (挿入長 − d1 − d2 の中央値)</param>
         /// <param name="A_票数">首位の辺の票数 (ペアの数)</param>
-        private readonly record struct 候補の辺(int A_u, int A_x, int A_間の長さ, int A_票数);
+        /// <param name="A_次点の票">u の端と x の左端での次点の票数の大きいほう (次点が無ければ 0)</param>
+        private readonly record struct 候補の辺(int A_u, int A_x, int A_間の長さ, int A_票数, int A_次点の票 = 0);
 
         #endregion
     }

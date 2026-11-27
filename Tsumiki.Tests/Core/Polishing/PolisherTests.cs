@@ -4,6 +4,7 @@ using Tsumiki.Cores.Mapping;
 using Tsumiki.Core;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Mapping;
 
 namespace Tsumiki.Tests.Core
 {
@@ -48,6 +49,11 @@ namespace Tsumiki.Tests.Core
         /// ファイル名 範囲群のリード
         /// </summary>
         private const string C_ファイル名_reads_range_fq = "reads_range.fq";
+
+        /// <summary>
+        /// ファイル名 複数の配列のリード
+        /// </summary>
+        private const string C_ファイル名_reads_multi_fq = "reads_multi.fq";
 
         #endregion
 
@@ -196,6 +202,197 @@ namespace Tsumiki.Tests.Core
             Assert.True(l_統計.Value.A_深度不足率 > 0.4D, $"深度不足率={l_統計.Value.A_深度不足率}");
         }
 
+        /// <summary>
+        /// 書き換える塩基のリードがほかの位置でも揃って食い違い、今の塩基のリードが配列どおりなら、別の写しのリードとみて書き換えないことを確かめる
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_別の写しのリードでは書き換えない()
+        {
+            var l_配列 = Get_乱数配列(2_000, 6);
+            var l_写し = Get_誤りを入れた配列(l_配列, 960, 1_000);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_配列, 10, 0, 700), (l_配列, 25, 700, 1_300), (l_配列, 10, 1_300, 2_000), (l_写し, 10, 700, 1_300));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(15D, l_統計!.Value.A_深度の中央値);
+            Assert.Equal(0L, l_統計.Value.A_訂正した塩基数);
+            Assert.Equal(l_配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 今の塩基のリードがほかの位置で揃って食い違い、書き換える塩基のリードが揃って食い違わなければ書き換えることを確かめる
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_今の塩基のリードが別の写しなら書き換える()
+        {
+            var l_真の配列 = Get_乱数配列(2_000, 7);
+            var l_誤りを含む配列 = Get_誤りを入れた配列(l_真の配列, 1_000);
+            var l_写し = Get_誤りを入れた配列(l_真の配列, 1_000, 1_040);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_誤りを含む配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_真の配列, 10, 0, 2_000), (l_写し, 25, 700, 1_300));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(15D, l_統計!.Value.A_深度の中央値);
+            Assert.Equal(1L, l_統計.Value.A_訂正した塩基数);
+            Assert.Equal(l_真の配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 今の塩基のリードが 5 本未満なら、書き換える塩基のリードに揃った食い違いがあっても書き換えることを確かめる
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_今の塩基のリードが少なければ書き換える()
+        {
+            var l_配列 = Get_乱数配列(2_000, 8);
+            var l_写し = Get_誤りを入れた配列(l_配列, 960, 1_000);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_配列, 10, 0, 700), (l_配列, 50, 700, 1_300), (l_配列, 10, 1_300, 2_000), (l_写し, 10, 700, 1_300));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(15D, l_統計!.Value.A_深度の中央値);
+            Assert.Equal(2L, l_統計.Value.A_訂正した塩基数);
+            Assert.Equal(l_写し, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 候補の両脇の配列に N があっても、別の写しのリードを見分けて書き換えないことを確かめる
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_窓にNがあっても別の写しを見分ける()
+        {
+            var l_元の配列 = Get_乱数配列(2_000, 6);
+            var l_配列 = l_元の配列[..1_100] + 'N' + l_元の配列[1_101..];
+            var l_写し = Get_誤りを入れた配列(l_元の配列, 960, 1_000);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_元の配列, 10, 0, 700), (l_元の配列, 25, 700, 1_300), (l_元の配列, 10, 1_300, 2_000), (l_写し, 10, 700, 1_300));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(0L, l_統計!.Value.A_訂正した塩基数);
+            Assert.Equal(l_配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 止める条件を満たしても、連れた候補で今の塩基のリードに連れた違いがあれば書き換えることを確かめる
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_今の塩基のリードが揃わなければ止めない()
+        {
+            var l_真の配列 = Get_乱数配列(2_000, 9);
+            var l_誤りを含む配列 = Get_誤りを入れた配列(l_真の配列, 1_000, 1_060);
+            var l_写し = Get_誤りを入れた配列(l_誤りを含む配列, 1_100);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_誤りを含む配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_真の配列, 10, 0, 2_000), (l_誤りを含む配列, 10, 851, 1_051), (l_写し, 10, 1_001, 1_201));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(15D, l_統計!.Value.A_深度の中央値);
+            Assert.Equal(2L, l_統計.Value.A_訂正した塩基数);
+            Assert.Equal(l_真の配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// N の列に掛かって置かれる写しのリードの票では書き換えないことを確かめる (E. coli の SCAFFOLD143 の向き)。
+        /// 真の配列 L + M (40 bp) + R を L + N 40 個 + R で磨く。990 番を読むのは、N の手前で終わる真のリード 1 本 (開始 850) と、
+        /// L の 990 番を変えた写しから作り、N を跨いで R に 30 bp 以上届くリード 8 本 (開始 920〜990)。
+        /// 全部の配置の票では写しの塩基が 8/9 だが、N に掛からない配置だけの票では深度 1 で候補にならないので、書き換えない
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_Nの列に掛かる写しのリードでは書き換えない()
+        {
+            var l_真の配列 = Get_乱数配列(2_040, 10);
+            var l_配列 = l_真の配列[..1_000] + new string('N', 40) + l_真の配列[1_040..];
+            var l_写し = Get_誤りを入れた配列(l_真の配列, 990);
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_真の配列, 10, 0, 1_000), (l_写し, 10, 920, 1_140), (l_真の配列, 10, 1_040, 2_040));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(0L, l_統計!.Value.A_訂正した塩基数);
+            Assert.Equal(l_配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// N の列に掛かるリードが今の塩基を支えれば書き換えないことを確かめる (K. pneumoniae の rescued_k209_1:4761 の向き)。
+        /// 磨く配列は、真の配列 L + M (40 bp) + R の L の 990 番を変え、M を N 40 個にしたもの。990 番を読むのは、N の手前で終わる真のリード 6 本 (開始 841〜849 の 2 bp おきと 850) と、
+        /// 磨く配列と同じ 990 番を持ち、N を跨いで R に 30 bp 以上届くリード 8 本 (開始 920〜990)。
+        /// N に掛からない配置だけの票では真の塩基が 6/6 だが、全部の配置の票では 6/14 で候補にならないので、書き換えない
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_Nの列に掛かるリードが今の塩基を支えれば書き換えない()
+        {
+            var l_真の配列 = Get_乱数配列(2_040, 11);
+            var l_写し = Get_誤りを入れた配列(l_真の配列, 990);
+            var l_配列 = l_写し[..1_000] + new string('N', 40) + l_写し[1_040..];
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_真の配列, 10, 0, 1_000), (l_真の配列, 2, 841, 1_000), (l_写し, 10, 920, 1_140), (l_真の配列, 10, 1_040, 2_040));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(0L, l_統計!.Value.A_訂正した塩基数);
+            Assert.Equal(l_配列, FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 全部の配置の票でも N に掛からない配置だけの票でも真の塩基が勝てば、N に掛かるリードの一部が今の塩基を持っていても書き換えることを確かめる (K. pneumoniae の rescued_k209_1:4769 の向き)。
+        /// 磨く配列は L の 990 番を変え、M を N 40 個にしたもの。990 番を読むのは、N の手前で終わる真のリード 6 本 (開始 841〜849 の 2 bp おきと 850) と、
+        /// N を跨いで L と R のどちらにも 30 bp 以上かかるリード 8 本 (開始 920〜960 の 5 本は真の配列から、925・945・965 の 3 本は磨く配列と同じ 990 番を持つ写しから)。
+        /// 全部の配置では真の塩基が 11/14、掛からない配置だけでは 6/6 なので書き換える
+        /// </summary>
+        [Fact]
+        public void Get_磨いた結果_両方の票で真の塩基が勝てば書き換える()
+        {
+            var l_真の配列 = Get_乱数配列(2_040, 12);
+            var l_写し = Get_誤りを入れた配列(l_真の配列, 990);
+            var l_配列 = l_写し[..1_000] + new string('N', 40) + l_写し[1_040..];
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, l_配列);
+            var l_FASTQ = this.V_書き出し_FASTQ_配列群(150, (l_真の配列, 10, 0, 1_000), (l_真の配列, 2, 841, 1_000), (l_真の配列, 10, 920, 1_110), (l_写し, 20, 925, 1_120), (l_真の配列, 10, 1_040, 2_040));
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.NotNull(l_統計);
+            Assert.Equal(1L, l_統計!.Value.A_訂正した塩基数);
+            Assert.Equal(l_真の配列[..1_000] + new string('N', 40) + l_真の配列[1_040..], FastaReader.Get_全エントリ(l_出力)[0].A_配列);
+        }
+
+        /// <summary>
+        /// 配列の範囲に N か未確認の繋ぎ目の印があるかの判定を確かめる
+        /// </summary>
+        /// <param name="p_最初">範囲の最初の位置</param>
+        /// <param name="p_最後">範囲の最後の位置</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(0, 3, false)]
+        [InlineData(0, 4, true)]
+        [InlineData(5, 5, true)]
+        [InlineData(6, 9, true)]
+        [InlineData(10, 11, false)]
+        public void IsNを含む範囲_範囲にNか印があれば真(int p_最初, int p_最後, bool p_期待)
+        {
+            Assert.Equal(p_期待, Polisher.IsNを含む範囲("ACGTNNACGnAC".ToCharArray(), p_最初, p_最後));
+        }
+
+        /// <summary>
+        /// 整列が N に掛かるかの判定を確かめる。配列は A 10 個 + N + A 9 個 (N は 10 番) で、整列は参照の p_最初 番から 7 塩基 (N の位置は飛ばす)。
+        /// 整列の最初と最後の間に N があれば掛かる。整列が N の手前で止まれば、リードの残りが N に入っていても掛からない
+        /// </summary>
+        /// <param name="p_最初">整列の最初の参照位置</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(2, false)]
+        [InlineData(3, false)]
+        [InlineData(5, true)]
+        [InlineData(11, false)]
+        public void IsNに掛かる整列_整列の最初と最後の間にNがあれば真(int p_最初, bool p_期待)
+        {
+            var l_配列 = (new string('A', 10) + 'N' + new string('A', 9)).ToCharArray();
+            var l_位置群 = Enumerable.Range(p_最初, 8).Where(static x => x != 10).Take(7).Select((x, i) => new 整列位置(i, x)).ToList();
+            var l_配置 = new リード配置(0, false, 14, 1, l_位置群);
+            Assert.Equal(p_期待, Polisher.IsNに掛かる整列(l_配置, l_配列));
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -304,6 +501,38 @@ namespace Tsumiki.Tests.Core
 
                     l_書き込み.WriteLine($"@read{l_番号++}");
                     l_書き込み.WriteLine(l_配列);
+                    l_書き込み.WriteLine(C_FASTQ品質区切り);
+                    l_書き込み.WriteLine(l_品質);
+                }
+            }
+
+            return l_パス;
+        }
+
+        /// <summary>
+        /// 配列と範囲ごとに等間隔にリードを切り出し、1 つの FASTQ にまとめて書き出す
+        /// </summary>
+        /// <param name="p_リード長">切り出すリードの長さ</param>
+        /// <param name="p_範囲群">切り出す配列と刻み幅と範囲（開始は含み、終了は含まない）</param>
+        /// <returns>書き出したパス</returns>
+        private string V_書き出し_FASTQ_配列群(int p_リード長, params (string A_配列, int A_刻み, int A_開始, int A_終了)[] p_範囲群)
+        {
+            var l_パス = Path.Combine(this._一時ディレクトリ, C_ファイル名_reads_multi_fq);
+            var l_品質 = new string('I', p_リード長);
+            using var l_書き込み = new StreamWriter(l_パス);
+            var l_番号 = 0;
+            foreach (var (l_配列, l_刻み, l_開始, l_終了) in p_範囲群)
+            {
+                for (var i = l_開始; i + p_リード長 <= l_終了; i += l_刻み)
+                {
+                    var l_リード = l_配列.Substring(i, p_リード長);
+                    if (l_番号 % 2 == 1)
+                    {
+                        l_リード = Util.V_逆相補(l_リード);
+                    }
+
+                    l_書き込み.WriteLine($"@read{l_番号++}");
+                    l_書き込み.WriteLine(l_リード);
                     l_書き込み.WriteLine(C_FASTQ品質区切り);
                     l_書き込み.WriteLine(l_品質);
                 }

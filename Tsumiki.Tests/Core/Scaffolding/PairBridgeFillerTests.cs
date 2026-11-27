@@ -129,6 +129,141 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_本当の重なり = 6;
 
+        /// <summary>
+        /// 縦の反復の片を挟む場面の、反復の単位の長さ
+        /// </summary>
+        private const int C_挟む単位長 = 350;
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面の、ゲノムの中の反復の写しの数
+        /// </summary>
+        private const int C_挟む写しの数 = 5;
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面の、片の長さ (単位 1.5 回分)
+        /// </summary>
+        private const int C_挟む片の長さ = 525;
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面の、配列 B の長さ
+        /// </summary>
+        private const int C_挟むB長 = 3000;
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面の乱数の種の始まり
+        /// </summary>
+        private const int C_挟む種 = 31000;
+
+        /// <summary>
+        /// 周期の無い片の場面で、片の中だけの断片を足す回数 (片の窓を基準の 2 倍より濃くする)
+        /// </summary>
+        private const int C_片の断片を足す回数 = 3;
+
+        /// <summary>
+        /// 反復を越える場面の、反復 R の長さ (橋渡しの対象の最短長 500 以上)
+        /// </summary>
+        private const int C_越える反復長 = 600;
+
+        /// <summary>
+        /// 反復を越える場面の、R の中だけの断片を足す回数 (R の窓を基準の 3 倍より濃くする)
+        /// </summary>
+        private const int C_越える反復を足す回数 = 12;
+
+        /// <summary>
+        /// 反復を越える場面の、R を跨いで A と B を結ぶ長い断片の長さ
+        /// </summary>
+        private const int C_越える断片長 = 900;
+
+        /// <summary>
+        /// 反復を越える場面の、長い断片の始まりの A の末尾からの距離
+        /// </summary>
+        private const int C_越える断片の始まり = 150;
+
+        /// <summary>
+        /// 反復を越える場面の、長い断片の始まりの間隔
+        /// </summary>
+        private const int C_越える断片の間隔 = 10;
+
+        /// <summary>
+        /// 反復を越える場面の乱数の種の始まり
+        /// </summary>
+        private const int C_越える種 = 32000;
+
+        /// <summary>
+        /// 反復を越える辺の判定の単体で使う、反復の長さ
+        /// </summary>
+        private const int C_判定の反復長 = 713;
+
+        /// <summary>
+        /// 反復を越える辺の判定の単体で使う、単一コピーの配列の長さ
+        /// </summary>
+        private const int C_判定の配列長 = 3000;
+
+        /// <summary>
+        /// 反復を越える辺の判定の単体で使う、反復への票数
+        /// </summary>
+        private const int C_判定の反復への票 = 50;
+
+        /// <summary>
+        /// 入り組んだ反復の場面の、縦の反復の単位の長さ
+        /// </summary>
+        private const int C_入り組む単位長 = 400;
+
+        /// <summary>
+        /// 入り組んだ反復の場面の、縦の反復の写しの数
+        /// </summary>
+        private const int C_入り組む写しの数 = 4;
+
+        /// <summary>
+        /// 写しごとに置き換える塩基の百分率
+        /// </summary>
+        private const int C_写しの変異の百分率 = 5;
+
+        /// <summary>
+        /// 百分率の分母
+        /// </summary>
+        private const int C_百分率の分母 = 100;
+
+        /// <summary>
+        /// 入り組んだ反復の場面で、u が持つ縦の反復の長さ
+        /// </summary>
+        private const int C_入り組むu側の反復長 = 650;
+
+        /// <summary>
+        /// 入り組んだ反復の場面で、u と x の間の、どの配列にも無い縦の反復の長さ
+        /// </summary>
+        private const int C_入り組む抜けの長さ = 300;
+
+        /// <summary>
+        /// 入り組んだ反復の場面で、抜けを跨ぐ断片の長さ
+        /// </summary>
+        private const int C_入り組む断片長 = 700;
+
+        /// <summary>
+        /// 入り組んだ反復の場面で、抜けを跨ぐ断片の開始の間隔
+        /// </summary>
+        private const int C_入り組む断片の間隔 = 15;
+
+        /// <summary>
+        /// 入り組んだ反復の場面の乱数の種の始まり
+        /// </summary>
+        private const int C_入り組む種 = 33000;
+
+        /// <summary>
+        /// 共有の判定の単体で使う、1 つの重なりの長さ
+        /// </summary>
+        private const int C_判定の重なり長 = 300;
+
+        /// <summary>
+        /// 片端だけ濃い長い配列の判定の単体で使う、基準の密度
+        /// </summary>
+        private const double C_判定の基準密度 = 0.1;
+
+        /// <summary>
+        /// 片端だけ濃い長い配列の判定の単体で使う、端の窓の長さ (PairBridgeFiller の窓と同じ)
+        /// </summary>
+        private const int C_判定の窓長 = 1000;
+
         #endregion
 
         #region フィールド
@@ -286,7 +421,7 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 埋まらないときは繋がない: 間の配列を含むリードを除くと、票はあっても埋まらず元の 2 本のまま
+        /// 埋まらないときは繋がない: 間の配列を含むリードを除くと、票はあっても埋まらず、票が 10 組未満なので元の 2 本のまま
         /// </summary>
         [Fact]
         public void 埋まらないときは繋がない_間の配列を含むリードが無ければ元の2本のまま()
@@ -294,18 +429,54 @@ namespace Tsumiki.Tests.Core
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_A = l_G[..C_A長];
             var l_B = l_G[C_B開始..];
-            var l_開始群 = V_断片の開始群(0, 5700, C_間隔_密)
-                .Where(s => !V_重なる(s, s + C_リード長) && !V_重なる(s + 200, s + 300))
-                .ToList();
-            var l_ライブラリ = V_書き出し_ペア("gap", l_G, l_開始群);
+            var l_ライブラリ = V_書き出し_ペア("gap", l_G, V_間を読まない開始群());
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計);
 
-            Assert.Equal(2, l_結果.Count);
-            Assert.Equal(l_A, l_結果[0].A_配列);
-            Assert.Equal(l_B, l_結果[1].A_配列);
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
             Assert.Equal(1, l_統計.A_候補の辺の数);
             Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡し: 上と同じ埋まらない場面で、票は 10 組未満だが両端に競う相手の票が無いので、N 列で 1 本に繋ぐ (見込み 50 bp + 削った 60 bp = 110 個)
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_埋まらず競う相手が無ければN列で繋ぐ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_ライブラリ = V_書き出し_ペア("gap_late", l_G, V_間を読まない開始群());
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(l_A[..^30] + new string('N', 110) + l_B[30..], Assert.Single(l_結果).A_配列);
+            Assert.Equal(1, l_統計.A_候補の辺の数);
+            Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
+            Assert.Equal(1, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しでも畳めれば畳む: A の末尾 100 bp と B の先頭 100 bp が同じで、A と B を跨ぐ断片は 6 組だけ。
+        /// 競う相手の票が無い票の少ない辺で、埋まらないが重なりがあるので、N を入れずに重なりで畳んで G の 1 本にする
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_端が重なれば畳んで繋ぐ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[(C_A長 - C_重なりの長さ)..];
+            var l_断片群 = V_場面の断片群(C_B開始, V_断片の開始群(2520, 2670, 30), C_挿入長);
+            var l_ライブラリ = V_書き出し_断片("overlap_late", l_G, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(l_G, Assert.Single(l_結果).A_配列);
+            Assert.Equal(1, l_統計.A_候補の辺の数);
+            Assert.Equal(1, l_統計.A_重なりで畳んだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
         }
 
         /// <summary>
@@ -328,10 +499,30 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(1, l_統計.A_候補の辺の数);
             Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
             Assert.Equal(1, l_統計.A_印で繋いだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
         }
 
         /// <summary>
-        /// 印の下限未満: 埋まらず、A と B を結ぶペアが 10 組未満 (6 組) なら、印では繋がず元の 2 本のまま
+        /// 票の少ない辺だけの橋渡しは、票が 10 組以上の辺を扱わない: 上と同じ場面でも候補の辺にならず、元の 2 本のまま
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_票が10組以上の辺は扱わない()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_断片群 = V_場面の断片群(C_B開始, V_断片の開始群(2650, 2698, 3), C_挿入長);
+            var l_ライブラリ = V_書き出し_断片("mark_late", l_G, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_候補の辺の数);
+            Assert.Equal(0, l_統計.A_印で繋いだ辺の数);
+        }
+
+        /// <summary>
+        /// 印で繋がない: 埋まらず、A と B を結ぶペアが 10 組未満 (6 組) なら、両端に競う相手の票が無くても元の 2 本のまま
         /// </summary>
         [Fact]
         public void 印で繋がない_埋まらず票が10組未満なら元の2本のまま()
@@ -339,18 +530,77 @@ namespace Tsumiki.Tests.Core
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_A = l_G[..C_A長];
             var l_B = l_G[C_B開始..];
-            var l_跨ぐ開始群 = V_断片の開始群(2650, 2698, 3).Where((s, i) => i % 3 == 0).ToList();
-            var l_断片群 = V_場面の断片群(C_B開始, l_跨ぐ開始群, C_挿入長);
-            var l_ライブラリ = V_書き出し_断片("fewmark", l_G, l_断片群);
+            var l_断片群 = V_場面の断片群(C_B開始, V_少ない跨ぐ開始群(), C_挿入長);
+            var l_ライブラリ = V_書き出し_断片("fewmark_first", l_G, l_断片群);
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計);
 
-            Assert.Equal(2, l_結果.Count);
-            Assert.Equal(l_A, l_結果[0].A_配列);
-            Assert.Equal(l_B, l_結果[1].A_配列);
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(1, l_統計.A_候補の辺の数);
+            Assert.Equal(0, l_統計.A_印で繋いだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しで印で繋ぐ: 埋まらず、A と B を結ぶペアが 10 組未満 (6 組) でも、両端に競う相手の票が無ければ、N 列で 1 本に繋ぐ。
+        /// 両側の片の端 30 bp を削り、N 列は見込み 50 bp + 削った 60 bp = 110 個
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_票が10組未満でも競う相手が無ければN列で1本に繋ぐ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_断片群 = V_場面の断片群(C_B開始, V_少ない跨ぐ開始群(), C_挿入長);
+            var l_ライブラリ = V_書き出し_断片("fewmark", l_G, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(l_A[..^30] + new string('N', 110) + l_B[30..], Assert.Single(l_結果).A_配列);
             Assert.Equal(1, l_統計.A_候補の辺の数);
             Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
+            Assert.Equal(1, l_統計.A_印で繋いだ辺の数);
+            Assert.Equal(1, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しでも、次点があれば扱わない: A と B を結ぶペアが 6 組の場面に、A の末尾と別の配列 C の先頭を結ぶペアを 2 組足す。
+        /// A の端の次点の票が 2 (6 は 2 の 3 倍なので候補の辺にはなる) で、許す次点の票 (1) を超えるので、扱わずに A・B・C の 3 本のまま
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_次点が2組あれば元のまま()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_C = V_生成_ゲノム(C_挟むB長, C_ゲノムの種 + 1);
+            var l_AC = l_A + l_C;
+            var l_ライブラリ = V_書き出し_断片("fewmark_ab", l_G, V_場面の断片群(C_B開始, V_少ない跨ぐ開始群(), C_挿入長));
+            l_ライブラリ.AddRange(V_書き出し_断片("fewmark_c", l_C, V_断片群(V_断片の開始群(0, l_C.Length - C_挿入長, C_間隔_密), C_挿入長)));
+            l_ライブラリ.AddRange(V_書き出し_断片("fewmark_ac", l_AC, V_断片群([2650, 2662], C_挿入長)));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B), ("c", l_C)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal([l_A, l_B, l_C], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_候補の辺の数);
             Assert.Equal(0, l_統計.A_印で繋いだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺として印で繋ぐかの判定: 票が 10 未満で次点が 1 以下のときだけ真。票が 10 以上なら今の道で繋ぐので偽
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_次点の票">両端の次点の票の大きいほう</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(9, 1, true)]
+        [InlineData(9, 2, false)]
+        [InlineData(10, 0, false)]
+        [InlineData(5, 0, true)]
+        public void 票の少ない辺を印で繋ぐかの判定_票が10未満で次点が1以下のときだけ真(int p_票数, int p_次点の票, bool p_期待)
+        {
+            Assert.Equal(p_期待, PairBridgeFiller.Is票の少ない辺を印で繋ぐ(p_票数, p_次点の票));
         }
 
         /// <summary>
@@ -380,18 +630,22 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 反復の端は繋がない (共有の 25-mer): B の先頭に A の末尾 300 bp と同じ配列を置く。票があっても反復の端として除き、繋がない
+        /// 反復の端は繋がない (共有の 25-mer): B の先頭に A の末尾 300 bp と同じ配列を置く。票があっても反復の端として除き、繋がない。
+        /// 票は 10 組未満で競う相手も無いが、ペアの間の見込みが 100 bp を超える重なりなので、票の少ない辺だけの橋渡しでも繋がない
         /// </summary>
-        [Fact]
-        public void 反復の端は繋がない_先頭に末尾の複製があれば除いて繋がない()
+        /// <param name="p_Is票の少ない辺だけ">票の少ない辺だけの橋渡しか</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void 反復の端は繋がない_先頭に末尾の複製があれば除いて繋がない(bool p_Is票の少ない辺だけ)
         {
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_A = l_G[..C_A長];
             var l_B = l_A[(C_A長 - C_反復の長さ)..] + l_G[C_B開始..];
             var l_断片群 = V_場面の断片群(C_B開始, V_断片の開始群(2440, 2470, 5), C_跨ぐ断片長_反復);
-            var l_ライブラリ = V_書き出し_断片("dupend", l_G, l_断片群);
+            var l_ライブラリ = V_書き出し_断片("dupend_" + p_Is票の少ない辺だけ, l_G, l_断片群);
 
-            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計);
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: p_Is票の少ない辺だけ);
 
             Assert.Equal(2, l_結果.Count);
             Assert.Equal(l_A, l_結果[0].A_配列);
@@ -400,6 +654,7 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(1, l_統計.A_反復の端で除いた数);
             Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
             Assert.Equal(0, l_統計.A_重なりで畳んだ辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
         }
 
         /// <summary>
@@ -423,6 +678,76 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(l_A + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_B, Assert.Single(l_結果).A_配列);
             Assert.Equal(1, l_統計.A_短い反復を印で繋いだ数);
             Assert.Equal(0, l_統計.A_反復の端で除いた数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない短い反復の端は、重なる見込みなら繋がない: 上と同じ縦列反復の場面 (A と B は 200 bp 重なる) で、跨ぐペアを 8 組に減らす。
+        /// 両端に競う相手の票は無いが、ペアの間の見込みが 100 bp を超える重なりなので、反復の端として除き 2 本のまま
+        /// </summary>
+        [Fact]
+        public void 短い反復の端_票が10組未満でペアの見込みで重なるなら繋がない()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_単位 = V_生成_ゲノム(100, 4242);
+            var l_Gt = l_G[..C_A長] + l_単位 + l_単位 + l_単位 + l_G[C_A長..];
+            var l_A = l_Gt[..(C_A長 + 250)];
+            var l_B = l_Gt[(C_A長 + 50)..];
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_Gt.Length - C_挿入長, C_間隔_密).Where(s => s + C_挿入長 <= l_A.Length || s >= C_A長 + 50), C_挿入長);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2600, 2770, 3).Where(static (s, i) => i % 8 == 0), 500));
+            var l_ライブラリ = V_書き出し_断片("tandem_few", l_Gt, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+            Assert.Equal(1, l_統計.A_反復の端で除いた数);
+        }
+
+        /// <summary>
+        /// 票の少ない短い反復の端: 60 bp の単位が 3 回並ぶ縦列反復で、A が 3 つ目の単位の途中で終わり、B がその続きから始まる (重ならず、間 0)。
+        /// 断片はどれも 500 bp で、跨ぐペアは 7 組。短い反復の辺 (票 10 以上) にはならず反復の端の辺として残る。
+        /// 1 回目の橋渡しでは繋がない。票の少ない辺だけの橋渡しでは、両端に競う相手の票が無く、ペアの間の見込みも重ならないので、
+        /// ほかの繋ぎ方を決めたあとに A + 長さ不明のギャップ (N 100 個) + B の 1 本にする
+        /// </summary>
+        /// <param name="p_Is票の少ない辺だけ">票の少ない辺だけの橋渡しか</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void 短い反復の端_票が10組未満なら票の少ない辺だけの橋渡しで最後に長さ不明のギャップで繋ぐ(bool p_Is票の少ない辺だけ)
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_単位 = V_生成_ゲノム(60, 4243);
+            var l_Gt = l_G[..C_A長] + l_単位 + l_単位 + l_単位 + l_G[C_A長..];
+            var l_A = l_Gt[..(C_A長 + 150)];
+            var l_B = l_Gt[(C_A長 + 150)..];
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_Gt.Length - 500, C_間隔_密).Where(s => s + 500 <= l_A.Length || s >= l_A.Length), 500);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2590, 2700, 18), 500));
+            var l_ライブラリ = V_書き出し_断片("tandem_few_apart_" + p_Is票の少ない辺だけ, l_Gt, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: p_Is票の少ない辺だけ);
+
+            Assert.Equal(p_Is票の少ない辺だけ ? [l_A + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_B] : [l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_短い反復を印で繋いだ数);
+            Assert.Equal(p_Is票の少ない辺だけ ? 1 : 0, l_統計.A_票の少ない辺を印で繋いだ数);
+            Assert.Equal(p_Is票の少ない辺だけ ? 0 : 1, l_統計.A_反復の端で除いた数);
+        }
+
+        /// <summary>
+        /// 票の少ない反復の端の辺として繋ぐかの判定: 票の少ない辺で、ペアの間の見込みが −100 以上のときだけ真
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_次点の票">両端の次点の票の大きいほう</param>
+        /// <param name="p_間の長さ">ペアの間の見込み</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(7, 0, -100, true)]
+        [InlineData(7, 0, -101, false)]
+        [InlineData(7, 2, 0, false)]
+        [InlineData(10, 0, 0, false)]
+        public void 票の少ない反復の端を繋ぐかの判定_票の少ない辺で間の見込みが負100以上のときだけ真(int p_票数, int p_次点の票, int p_間の長さ, bool p_期待)
+        {
+            Assert.Equal(p_期待, PairBridgeFiller.Is票の少ない反復の端を繋ぐ(p_票数, p_次点の票, p_間の長さ));
         }
 
         /// <summary>
@@ -673,15 +998,15 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 多コピーの片はつながない: 埋まらないが票が多い場面で、単一コピーの配列を 10 本足し、B の先頭 1000 bp から出るリードを 2.5 倍にすると、
+        /// 多コピーの片はつながない: 埋まらないが票が多い場面で、単一コピーの配列を 10 本足し、B の全体から出るリードを 2.5 倍にすると、
         /// B の先頭の端は多コピーの片と見なして繋がず、統計の多コピーの端で除いた数は 1
         /// </summary>
         [Fact]
-        public void 多コピーの片はつながない_B先頭のリードを増やすと繋がず多コピーの端で除く()
+        public void 多コピーの片はつながない_Bの全体のリードを増やすと繋がず多コピーの端で除く()
         {
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_配列群 = V_多コピーの配列群(l_G[..C_A長], l_G[C_B開始..]);
-            var l_ライブラリ = V_書き出し_多コピーの場面("multi_head", l_G, p_B先頭を増やす: true);
+            var l_ライブラリ = V_書き出し_多コピーの場面("multi_whole", l_G, p_B先頭を増やす: true, p_B全体を増やす: true);
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
 
@@ -690,8 +1015,56 @@ namespace Tsumiki.Tests.Core
             Assert.Contains(l_配列群[1].A_配列, l_結果.Select(x => x.A_配列));
             Assert.DoesNotContain(l_結果, x => x.A_配列.Contains('N'));
             Assert.Equal(1, l_統計.A_多コピーの端で除いた数);
+            Assert.Equal(0, l_統計.A_片端だけ濃い端を多コピーとしなかった数);
             Assert.Equal(0, l_統計.A_印で繋いだ辺の数);
             Assert.Equal(0, l_統計.A_埋めて繋いだ辺の数);
+        }
+
+        /// <summary>
+        /// 片端だけ濃い長い配列: 同じ場面で B の先頭 1000 bp から出るリードだけを 2.5 倍にすると、B (3,150 bp) の反対の端と A の端は単一コピーの濃さなので、
+        /// 被覆の偏りとみて多コピーの端とせず、印の N 列で 1 本に繋ぐ
+        /// </summary>
+        [Fact]
+        public void 片端だけ濃い長い配列_B先頭のリードだけを増やすと被覆の偏りとみて印で繋ぐ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_配列群 = V_多コピーの配列群(l_A, l_B);
+            var l_ライブラリ = V_書き出し_多コピーの場面("multi_head", l_G, p_B先頭を増やす: true);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(l_配列群.Count - 1, l_結果.Count);
+            Assert.Contains(l_A[..^30] + new string('N', 110) + l_B[30..], l_結果.Select(x => x.A_配列));
+            Assert.Equal(1, l_統計.A_印で繋いだ辺の数);
+            Assert.Equal(0, l_統計.A_多コピーの端で除いた数);
+            Assert.Equal(1, l_統計.A_片端だけ濃い端を多コピーとしなかった数);
+        }
+
+        /// <summary>
+        /// 片端だけ濃い長い配列の判定: 頂点 0 = u、1 = u の逆、2 = x、3 = x の逆、基準の密度 0.1 で、窓の当たり数から比を決める
+        /// </summary>
+        /// <param name="p_u長">u の長さ</param>
+        /// <param name="p_x長">x の長さ</param>
+        /// <param name="p_u左の比">u の左端の窓の比</param>
+        /// <param name="p_u右の比">u の右端の窓の比</param>
+        /// <param name="p_x左の比">x の左端の窓の比</param>
+        /// <param name="p_x右の比">x の右端の窓の比</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(3000, 3000, 1.0, 2.5, 1.0, 1.0, true)]
+        [InlineData(1500, 3000, 1.0, 2.5, 1.0, 1.0, false)]
+        [InlineData(3000, 3000, 2.5, 2.5, 1.0, 1.0, false)]
+        [InlineData(3000, 3000, 1.0, 2.5, 1.9, 1.0, false)]
+        [InlineData(3000, 3000, 1.0, 1.0, 2.5, 1.0, true)]
+        [InlineData(3000, 3000, 1.0, 4.5, 1.0, 1.0, false)]
+        public void 片端だけ濃い長い配列の判定_濃い端の配列が長く反対の端と相手が単一コピーの濃さのときだけ真(int p_u長, int p_x長, double p_u左の比, double p_u右の比, double p_x左の比, double p_x右の比, bool p_期待)
+        {
+            var l_頂点 = new[] { new string('A', p_u長), new string('A', p_u長), new string('C', p_x長), new string('C', p_x長) };
+            var l_当たり数 = new[] { p_u右の比, p_u左の比, p_x右の比, p_x左の比 }.Select(static r => (int)Math.Round(r * C_判定の基準密度 * C_判定の窓長)).ToArray();
+
+            Assert.Equal(p_期待, PairBridgeFiller.Is片端だけ濃い長い配列(l_当たり数, l_頂点, 0, 2, C_判定の基準密度));
         }
 
         /// <summary>
@@ -756,6 +1129,301 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 縦の反復の片を挟む: A・単位 350 bp の反復 5 回・B のゲノムを、A、片 P (単位 1.5 回分)、B の 3 本で渡し、A の末尾の窓のリードを 2.5 倍にすると、
+        /// A → P は先に繋がり、多コピーの端の P → B を 500 個以上の N 列で繋いで 1 本になり、縦の反復の片で繋いだ数は 1、多コピーの端で除いた数は 0
+        /// </summary>
+        [Fact]
+        public void 縦の反復の片を挟む_反対の端が繋がり相手が単一コピーならN列で1本に繋ぐ()
+        {
+            var (l_G, l_A, l_P, l_B) = V_縦の反復の場面(p_Is周期あり: true);
+            var l_配列群 = V_多コピーの配列群(l_A, l_B);
+            l_配列群.Insert(1, ("p", l_P));
+            var l_ライブラリ = V_書き出し_縦の反復の場面("tandem_join", l_G, p_A末尾を増やす: true, p_片を足す回数: 0);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(l_配列群.Count - 2, l_結果.Count);
+            Assert.Equal(1, l_統計.A_縦の反復の片で繋いだ数);
+            Assert.Equal(0, l_統計.A_多コピーの端で除いた数);
+            var l_繋いだ配列 = l_結果.Select(x => x.A_配列).Select(x => x.EndsWith(l_B, StringComparison.Ordinal) ? x : Util.V_逆相補_曖昧塩基あり(x)).Single(x => x.EndsWith(l_B, StringComparison.Ordinal));
+            var l_Bの前 = l_繋いだ配列[..^l_B.Length];
+            var l_N列の長さ = l_Bの前.Length - l_Bの前.TrimEnd('N').Length;
+            Assert.True(l_N列の長さ >= PairBridgeFiller.C_縦の反復のN列の最小数);
+            Assert.EndsWith(l_P[C_挿入長..], l_Bの前.TrimEnd('N'), StringComparison.Ordinal);
+            Assert.StartsWith(l_A[..(C_A長 - C_挿入長)], l_繋いだ配列, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 縦の反復の片を挟む (片に周期が無い): 同じ形で、片を周期の無い 525 bp にして片の中だけの断片を 3 回ずつ足すと、
+        /// A → P は繋がるが、P → B は多コピーの端として繋がず、縦の反復の片で繋いだ数は 0、多コピーの端で除いた数は 1
+        /// </summary>
+        [Fact]
+        public void 縦の反復の片を挟む_片に周期が無ければ繋がない()
+        {
+            var (l_G, l_A, l_P, l_B) = V_縦の反復の場面(p_Is周期あり: false);
+            var l_配列群 = V_多コピーの配列群(l_A, l_B);
+            l_配列群.Insert(1, ("p", l_P));
+            var l_ライブラリ = V_書き出し_縦の反復の場面("tandem_noperiod", l_G, p_A末尾を増やす: true, p_片を足す回数: C_片の断片を足す回数);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(l_配列群.Count - 1, l_結果.Count);
+            Assert.Contains(l_B, l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_縦の反復の片で繋いだ数);
+            Assert.Equal(1, l_統計.A_多コピーの端で除いた数);
+        }
+
+        /// <summary>
+        /// 縦の反復の片を挟む (片の反対の端が空き): A の末尾のリードを増やさないと、A → P も多コピーの端になって繋がらず、
+        /// P → B も繋がない。縦の反復の片で繋いだ数は 0、多コピーの端で除いた数は 2
+        /// </summary>
+        [Fact]
+        public void 縦の反復の片を挟む_片の反対の端が繋がっていなければ繋がない()
+        {
+            var (l_G, l_A, l_P, l_B) = V_縦の反復の場面(p_Is周期あり: true);
+            var l_配列群 = V_多コピーの配列群(l_A, l_B);
+            l_配列群.Insert(1, ("p", l_P));
+            var l_ライブラリ = V_書き出し_縦の反復の場面("tandem_open", l_G, p_A末尾を増やす: false, p_片を足す回数: 0);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(l_配列群.Count, l_結果.Count);
+            Assert.DoesNotContain(l_結果, x => x.A_配列.Contains('N'));
+            Assert.Equal(0, l_統計.A_縦の反復の片で繋いだ数);
+            Assert.Equal(2, l_統計.A_多コピーの端で除いた数);
+        }
+
+        /// <summary>
+        /// 縦の反復の片で繋ぐ N 列の長さ: 周期のある 525 bp の片で、片の比・相手の比・票数・片の長さの条件を満たすときだけ、
+        /// max(500, round((片の比 − 1) × 片の長さ)) を返す
+        /// </summary>
+        /// <param name="p_片の長さ">片の長さ (単位 350 bp の繰り返しを切る長さ)</param>
+        /// <param name="p_片の比">片の濃さの比</param>
+        /// <param name="p_相手の比">相手の濃さの比</param>
+        /// <param name="p_票数">票数</param>
+        /// <param name="p_期待">期待する N 列の長さ、繋がないなら null</param>
+        [Theory]
+        [InlineData(525, 3.0, 1.0, 20, 1050)]
+        [InlineData(525, 1.5, 1.0, 20, 500)]
+        [InlineData(525, 3.0, 1.0, 9, null)]
+        [InlineData(525, 3.0, 1.9, 20, null)]
+        [InlineData(525, 10.5, 1.0, 20, null)]
+        [InlineData(1050, 3.0, 1.0, 20, null)]
+        public void 縦の反復の片で繋ぐN列の長さ_条件を満たすときだけ推定の長さを返す(int p_片の長さ, double p_片の比, double p_相手の比, int p_票数, int? p_期待)
+        {
+            var l_単位 = V_生成_ゲノム(C_挟む単位長, C_挟む種 + 1);
+            var l_片 = string.Concat(Enumerable.Repeat(l_単位, 4))[..p_片の長さ];
+
+            Assert.Equal(p_期待, PairBridgeFiller.Get_縦の反復の片で繋ぐN列の長さ(l_片, p_片の比, p_相手の比, p_票数));
+        }
+
+        /// <summary>
+        /// 縦の反復の片の検査: 単位 294 bp を 2 回と 59 bp 続けた 647 bp の片は、後ろの写しの 20 か所を変えても真 (ずらし 294 で一致 92%)、40 か所変えると偽 (86%)。
+        /// 乱数の 769 bp と、単位 500 bp に 90 bp 続けた片 (重なりが 100 bp 未満) は偽
+        /// </summary>
+        /// <param name="p_単位長">単位の長さ、0 なら乱数の片</param>
+        /// <param name="p_片の長さ">片の長さ</param>
+        /// <param name="p_変える数">後ろの写しで変える塩基の数</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(294, 647, 0, true)]
+        [InlineData(294, 647, 20, true)]
+        [InlineData(294, 647, 40, false)]
+        [InlineData(0, 769, 0, false)]
+        [InlineData(500, 590, 0, false)]
+        public void 縦の反復の片の検査_ずらした自分と9割以上重なるときだけ真(int p_単位長, int p_片の長さ, int p_変える数, bool p_期待)
+        {
+            var l_片 = p_単位長 == 0 ? V_生成_ゲノム(p_片の長さ, C_挟む種 + 2) : string.Concat(Enumerable.Repeat(V_生成_ゲノム(p_単位長, C_挟む種 + 3), 3))[..p_片の長さ];
+            var l_文字 = l_片.ToCharArray();
+            for (var i = 0; i < p_変える数; i++)
+            {
+                var l_位置 = p_単位長 + (i * 7);
+                l_文字[l_位置] = l_文字[l_位置] == 'A' ? 'C' : 'A';
+            }
+
+            Assert.Equal(p_期待, PairBridgeFiller.Is縦の反復の片(new string(l_文字)));
+        }
+
+        /// <summary>
+        /// 反復を越える辺の判定: 頂点 0/1 = A、2/3 = 反復 R (713 bp、9 倍の濃さ)、4/5 = B、6/7 = C。A → R が 50 票、A → B が 4 票、
+        /// B^1 → R^1 が 50 票、B^1 → A^1 が 4 票のとき (0, 4, 713) を 1 つ選ぶ。票が 2、次点 (A → C) が 2、互いでない (B^1 の相手が C^1)、
+        /// A の出る辺が埋まっている、B の左端の比が 2.0、A の票の 1 位が R でない (A → B が 1 位) のときは選ばない
+        /// </summary>
+        /// <param name="p_場面">0 基本、1 票が 2、2 次点が多い、3 互いでない、4 A の出る辺が埋まっている、5 B の左端が濃い、6 1 位が R でない</param>
+        /// <param name="p_期待する数">選ぶ辺の数</param>
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 0)]
+        [InlineData(2, 0)]
+        [InlineData(3, 0)]
+        [InlineData(4, 0)]
+        [InlineData(5, 0)]
+        [InlineData(6, 0)]
+        public void 反復を越える辺の判定_互いに選び合い票が足りるときだけ選ぶ(int p_場面, int p_期待する数)
+        {
+            var l_票数 = p_場面 == 1 ? 2 : 4;
+            var l_向きの票数 = new Dictionary<int, List<(int A_先, int A_票数)>>
+            {
+                [0] = p_場面 == 6 ? new List<(int A_先, int A_票数)> { (4, l_票数), (2, C_判定の反復への票) } : new List<(int A_先, int A_票数)> { (2, C_判定の反復への票), (4, l_票数) },
+                [5] = new List<(int A_先, int A_票数)> { (3, C_判定の反復への票), (p_場面 == 3 ? 7 : 1, l_票数) },
+            };
+            if (p_場面 == 2)
+            {
+                l_向きの票数[0].Add((6, 2));
+            }
+
+            var l_長さ = new[] { C_判定の配列長, C_判定の配列長, C_判定の反復長, C_判定の反復長, C_判定の配列長, C_判定の配列長, C_判定の配列長, C_判定の配列長 };
+            var l_比 = new[] { 1D, 1D, 9D, 9D, 1D, p_場面 == 5 ? 2D : 1D, 1D, 1D };
+            var l_出る空き = Enumerable.Repeat(true, l_長さ.Length).ToArray();
+            var l_入る空き = Enumerable.Repeat(true, l_長さ.Length).ToArray();
+            if (p_場面 == 4)
+            {
+                l_出る空き[0] = false;
+                l_入る空き[1] = false;
+            }
+
+            var l_結果 = PairBridgeFiller.Get_反復を越える辺(l_向きの票数, l_長さ, l_比, l_出る空き, l_入る空き);
+
+            Assert.Equal(p_期待する数, l_結果.Count);
+            if (p_期待する数 == 1)
+            {
+                Assert.Equal((0, 4, C_判定の反復長), l_結果[0]);
+            }
+        }
+
+        /// <summary>
+        /// 正準辺の票を向きに直す: (0, 4) の 3 票と (0, 2) の 5 票は、0 から [2, 4] の順、5 から [1]、3 から [1] になる
+        /// </summary>
+        [Fact]
+        public void 向きの票数_正準辺を両向きに直し票の多い順に並べる()
+        {
+            var l_票 = new Dictionary<(int A_始, int A_終), List<int>>
+            {
+                [(0, 4)] = [300, 310, 320],
+                [(0, 2)] = [200, 210, 220, 230, 240],
+            };
+
+            var l_結果 = PairBridgeFiller.Get_向きの票数(l_票);
+
+            Assert.Equal(new (int, int)[] { (2, 5), (4, 3) }, l_結果[0]);
+            Assert.Equal(new (int, int)[] { (1, 3) }, l_結果[5]);
+            Assert.Equal(new (int, int)[] { (1, 5) }, l_結果[3]);
+        }
+
+        /// <summary>
+        /// 反復を越える場面: A (2,800)・R (600、中の断片を 12 回ずつ足して濃くする)・B (3,000) のゲノムを、A、R、B と単一コピーの配列 10 本で渡し、
+        /// R を跨いで A と B を結ぶ 900 bp の断片を 4 本足すと、A と B が N 600 個 (R の長さ) で 1 本になり、R は残り、反復を越えて繋いだ数は 1。
+        /// 長い断片が 2 本なら繋がない
+        /// </summary>
+        /// <param name="p_長い断片の数">R を跨ぐ長い断片の数</param>
+        /// <param name="p_期待する数">反復を越えて繋ぐ辺の数</param>
+        [Theory]
+        [InlineData(4, 1)]
+        [InlineData(2, 0)]
+        public void 反復を越える場面_跨ぐペアが足りればN列で繋ぐ(int p_長い断片の数, int p_期待する数)
+        {
+            var l_A = V_生成_ゲノム(C_A長, C_ゲノムの種);
+            var l_R = V_生成_ゲノム(C_越える反復長, C_越える種);
+            var l_B = V_生成_ゲノム(C_挟むB長, C_越える種 + 1);
+            var l_G = l_A + l_R + l_B;
+            var l_配列群 = V_多コピーの配列群(l_A, l_B);
+            l_配列群.Insert(1, ("r", l_R));
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_G.Length - C_挿入長, C_間隔_密), C_挿入長);
+            var l_Rの中 = l_断片群.Where(x => x.A_開始 >= C_A長 && x.A_開始 + C_挿入長 <= C_A長 + C_越える反復長).ToList();
+            for (var i = 0; i < C_越える反復を足す回数; i++)
+            {
+                l_断片群.AddRange(l_Rの中);
+            }
+
+            l_断片群.AddRange(V_断片群(Enumerable.Range(0, p_長い断片の数).Select(i => C_A長 - C_越える断片の始まり + (i * C_越える断片の間隔)), C_越える断片長));
+            var l_ライブラリ = V_書き出し_断片("skip_" + p_長い断片の数, l_G, l_断片群);
+            for (var k = 0; k < C_多コピーの配列数; k++)
+            {
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
+                l_ライブラリ.AddRange(V_書き出し_断片("skip_" + p_長い断片の数 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+            }
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(p_期待する数, l_統計.A_反復を越えて繋いだ数);
+            Assert.Equal(l_配列群.Count - p_期待する数, l_結果.Count);
+            Assert.Contains(l_R, l_結果.Select(x => x.A_配列));
+            if (p_期待する数 == 1)
+            {
+                var l_繋いだ形 = l_A + new string('N', C_越える反復長) + l_B;
+                Assert.Contains(l_結果, x => x.A_配列 == l_繋いだ形 || x.A_配列 == Util.V_逆相補_曖昧塩基あり(l_繋いだ形));
+            }
+        }
+
+        /// <summary>
+        /// 共有の判定: u の末尾と x の先頭が縦の反復の別々の写し (400 bp の単位、写しごとに 5% の置換) を持てば入り組む。
+        /// 1 つの重なり (300 bp) を共有するだけなら入り組まず、無関係の配列どうしも入り組まない
+        /// </summary>
+        /// <param name="p_場面">0 縦の反復、1 1 つの重なり、2 無関係</param>
+        /// <param name="p_期待">入り組むか</param>
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(1, false)]
+        [InlineData(2, false)]
+        public void 共有の判定_縦の反復の写しどうしのときだけ入り組む(int p_場面, bool p_期待)
+        {
+            var l_A = V_生成_ゲノム(C_A長, C_入り組む種 + 1);
+            var l_B = V_生成_ゲノム(C_挟むB長, C_入り組む種 + 2);
+            var l_写し = V_縦の反復の写し群();
+            var l_重なり = V_生成_ゲノム(C_判定の重なり長, C_入り組む種 + 3);
+            var (l_u, l_x) = p_場面 switch
+            {
+                0 => (l_A + l_写し[0] + l_写し[1], l_写し[2] + l_写し[3] + l_B),
+                1 => (l_A + l_重なり, l_重なり + l_B),
+                _ => (l_A, l_B),
+            };
+
+            Assert.Equal(p_期待, PairBridgeFiller.Is共有が入り組む(l_u, l_x));
+        }
+
+        /// <summary>
+        /// 入り組んだ反復の場面: A (2,800)・縦の反復 (400 bp の単位の写し 4 つ、写しごとに 5% の置換)・B (3,000) のゲノムを、
+        /// A と反復の前の 650 bp (u)、反復の後ろの 650 bp と B (x)、単一コピーの配列 10 本で渡す (間の 300 bp はどの配列にも無い)。
+        /// 抜けを跨いで u と x を結ぶ 700 bp の断片を 12 本足すと、u と x が N 100 個で 1 本になり、入り組んだ反復の端で繋いだ数は 1。
+        /// 跨ぐ断片が 6 本なら (票が 10 未満) 繋がない
+        /// </summary>
+        /// <param name="p_跨ぐ断片の数">抜けを跨ぐ断片の数</param>
+        /// <param name="p_期待する数">入り組んだ反復の端で繋ぐ辺の数</param>
+        [Theory]
+        [InlineData(12, 1)]
+        [InlineData(6, 0)]
+        public void 入り組んだ反復の場面_跨ぐペアが足りれば長さ不明のギャップで繋ぐ(int p_跨ぐ断片の数, int p_期待する数)
+        {
+            var l_A = V_生成_ゲノム(C_A長, C_入り組む種 + 1);
+            var l_B = V_生成_ゲノム(C_挟むB長, C_入り組む種 + 2);
+            var l_反復 = string.Concat(V_縦の反復の写し群());
+            var l_G = l_A + l_反復 + l_B;
+            var l_u = l_A + l_反復[..C_入り組むu側の反復長];
+            var l_x = l_反復[(C_入り組むu側の反復長 + C_入り組む抜けの長さ)..] + l_B;
+            var l_配列群 = V_多コピーの配列群(l_u, l_x);
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_G.Length - C_挿入長, C_間隔_密), C_挿入長);
+            var l_跨ぐ始まり = l_u.Length + C_入り組む抜けの長さ - (C_入り組む断片長 - C_リード長);
+            l_断片群.AddRange(V_断片群(Enumerable.Range(0, p_跨ぐ断片の数).Select(i => l_跨ぐ始まり + (i * C_入り組む断片の間隔)), C_入り組む断片長));
+            var l_ライブラリ = V_書き出し_断片("tangle_" + p_跨ぐ断片の数, l_G, l_断片群);
+            for (var k = 0; k < C_多コピーの配列数; k++)
+            {
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
+                l_ライブラリ.AddRange(V_書き出し_断片("tangle_" + p_跨ぐ断片の数 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+            }
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
+
+            Assert.Equal(p_期待する数, l_統計.A_入り組んだ反復の端で繋いだ数);
+            Assert.Equal(1 - p_期待する数, l_統計.A_反復の端で除いた数);
+            Assert.Equal(l_配列群.Count - p_期待する数, l_結果.Count);
+            if (p_期待する数 == 1)
+            {
+                var l_繋いだ形 = l_u + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_x;
+                Assert.Contains(l_結果, x => x.A_配列 == l_繋いだ形 || x.A_配列 == Util.V_逆相補_曖昧塩基あり(l_繋いだ形));
+            }
+        }
+
+        /// <summary>
         /// スレッド数 1 と 4 で、出力が同じになる
         /// </summary>
         [Fact]
@@ -817,6 +1485,32 @@ namespace Tsumiki.Tests.Core
         {
             var l_乱数 = new Random(p_種);
             return string.Concat(Enumerable.Range(0, p_長さ).Select(_ => "ACGT"[l_乱数.Next(4)]));
+        }
+
+        /// <summary>
+        /// 縦の反復の写しを作る: 単位 (C_入り組む単位長) を C_入り組む写しの数 回写し、写しごとに塩基の C_写しの変異の百分率 % を別の塩基に置き換える
+        /// </summary>
+        /// <returns>写しの並び</returns>
+        private static List<string> V_縦の反復の写し群()
+        {
+            var l_単位 = V_生成_ゲノム(C_入り組む単位長, C_入り組む種);
+            var l_写し群 = new List<string>();
+            for (var c = 0; c < C_入り組む写しの数; c++)
+            {
+                var l_乱数 = new Random(C_入り組む種 + 10 + c);
+                var l_文字 = l_単位.ToCharArray();
+                for (var i = 0; i < l_文字.Length; i++)
+                {
+                    if (l_乱数.Next(C_百分率の分母) < C_写しの変異の百分率)
+                    {
+                        l_文字[i] = "ACGT"[("ACGT".IndexOf(l_文字[i]) + 1 + l_乱数.Next(3)) % 4];
+                    }
+                }
+
+                l_写し群.Add(new string(l_文字));
+            }
+
+            return l_写し群;
         }
 
         /// <summary>
@@ -919,6 +1613,24 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 印の場面で、A と B を跨ぐ断片を 6 組だけにした開始の並び (2650 から 9 bp おき)
+        /// </summary>
+        /// <returns>断片の開始の並び</returns>
+        private static List<int> V_少ない跨ぐ開始群()
+        {
+            return [.. V_断片の開始群(2650, 2698, 3).Where(static (s, i) => i % 3 == 0)];
+        }
+
+        /// <summary>
+        /// 密な断片の並びから、どちらかのリードが A と B の間 (2800〜2850) に掛かるものを除いた開始の並び
+        /// </summary>
+        /// <returns>断片の開始の並び</returns>
+        private static List<int> V_間を読まない開始群()
+        {
+            return [.. V_断片の開始群(0, 5700, C_間隔_密).Where(static s => !V_重なる(s, s + C_リード長) && !V_重なる(s + 200, s + 300))];
+        }
+
+        /// <summary>
         /// 多コピーの場面の配列群を作る: A と B、それに単一コピーの配列を C_多コピーの配列数 本足す
         /// </summary>
         /// <param name="p_A">配列 A</param>
@@ -944,8 +1656,9 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_B先頭を増やす">true なら B の先頭 1000 bp の断片を 2.5 倍にする</param>
         /// <param name="p_A末尾も増やす">true なら A の末尾 1000 bp の中だけの断片も同じく 2.5 倍にする</param>
         /// <param name="p_足す回数">1 以上なら、増やす断片を 2.5 倍にする代わりに、それぞれこの回数だけ足す</param>
+        /// <param name="p_B全体を増やす">true なら B の先頭の窓だけでなく、B の中の断片をすべて増やす</param>
         /// <returns>ライブラリ (順リードと逆リードのパス)</returns>
-        private List<(string A_順リード, string A_逆リード)> V_書き出し_多コピーの場面(string p_接頭辞, string p_ゲノム, bool p_B先頭を増やす, bool p_A末尾も増やす = false, int p_足す回数 = 0)
+        private List<(string A_順リード, string A_逆リード)> V_書き出し_多コピーの場面(string p_接頭辞, string p_ゲノム, bool p_B先頭を増やす, bool p_A末尾も増やす = false, int p_足す回数 = 0, bool p_B全体を増やす = false)
         {
             var l_断片群 = V_場面の断片群(C_B開始, V_断片の開始群(2650, 2698, 3), C_挿入長);
             if (p_B先頭を増やす)
@@ -954,7 +1667,7 @@ namespace Tsumiki.Tests.Core
                 var l_番号 = 0;
                 foreach (var l_断片 in l_断片群)
                 {
-                    if ((l_断片.A_開始 >= C_B開始 && l_断片.A_開始 < C_B開始 + C_B先頭の窓) || (p_A末尾も増やす && l_断片.A_開始 >= C_A長 - C_B先頭の窓 && l_断片.A_開始 + C_挿入長 <= C_A長))
+                    if ((l_断片.A_開始 >= C_B開始 && (p_B全体を増やす || l_断片.A_開始 < C_B開始 + C_B先頭の窓)) || (p_A末尾も増やす && l_断片.A_開始 >= C_A長 - C_B先頭の窓 && l_断片.A_開始 + C_挿入長 <= C_A長))
                     {
                         if (p_足す回数 > 0)
                         {
@@ -975,6 +1688,71 @@ namespace Tsumiki.Tests.Core
                 l_断片群.AddRange(l_追加);
             }
 
+            var l_ライブラリ = V_書き出し_断片(p_接頭辞, p_ゲノム, l_断片群);
+            for (var k = 0; k < C_多コピーの配列数; k++)
+            {
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
+                l_ライブラリ.AddRange(V_書き出し_断片(p_接頭辞 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+            }
+
+            return l_ライブラリ;
+        }
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面のゲノムと配列を作る<br/>
+        /// 周期ありなら、ゲノム = A + 単位 (350 bp) の 5 回 + B、片 P = 単位 + 単位の前半 175 bp。周期なしなら、ゲノム = A + P + B で、P は乱数の 525 bp
+        /// </summary>
+        /// <param name="p_Is周期あり">片を縦の反復の片にするか</param>
+        /// <returns>ゲノム、配列 A、片 P、配列 B</returns>
+        private static (string G, string A, string P, string B) V_縦の反復の場面(bool p_Is周期あり)
+        {
+            var l_A = V_生成_ゲノム(C_A長, C_ゲノムの種);
+            var l_B = V_生成_ゲノム(C_挟むB長, C_挟む種);
+            if (!p_Is周期あり)
+            {
+                var l_片 = V_生成_ゲノム(C_挟む片の長さ, C_挟む種 + 4);
+                return (l_A + l_片 + l_B, l_A, l_片, l_B);
+            }
+
+            var l_単位 = V_生成_ゲノム(C_挟む単位長, C_挟む種 + 5);
+            var l_反復 = string.Concat(Enumerable.Repeat(l_単位, C_挟む写しの数));
+            return (l_A + l_反復 + l_B, l_A, l_反復[..C_挟む片の長さ], l_B);
+        }
+
+        /// <summary>
+        /// 縦の反復の片を挟む場面のリードを書き出す: ゲノム全体に挿入長 300 の断片を密に置き、必要なら A の末尾 1000 bp から始まる断片 (反復へ跨ぐものも含む) を 2.5 倍にし、
+        /// 片 (A の直後の C_挟む片の長さ) の中だけの断片を指定の回数ずつ足す。足した単一コピーの配列それぞれの断片も書き出す
+        /// </summary>
+        /// <param name="p_接頭辞">ファイル名の接頭辞</param>
+        /// <param name="p_ゲノム">ゲノム</param>
+        /// <param name="p_A末尾を増やす">true なら A の末尾 1000 bp から始まる断片を 2.5 倍にする</param>
+        /// <param name="p_片を足す回数">片の中だけの断片を足す回数</param>
+        /// <returns>ライブラリ (順リードと逆リードのパス)</returns>
+        private List<(string A_順リード, string A_逆リード)> V_書き出し_縦の反復の場面(string p_接頭辞, string p_ゲノム, bool p_A末尾を増やす, int p_片を足す回数)
+        {
+            var l_断片群 = V_断片群(V_断片の開始群(0, p_ゲノム.Length - C_挿入長, C_間隔_密), C_挿入長);
+            var l_追加 = new List<(int A_開始, int A_断片長)>();
+            var l_番号 = 0;
+            foreach (var l_断片 in l_断片群)
+            {
+                if (p_A末尾を増やす && l_断片.A_開始 >= C_A長 - C_B先頭の窓 && l_断片.A_開始 < C_A長)
+                {
+                    l_追加.Add(l_断片);
+                    if (l_番号 % 2 == 0)
+                    {
+                        l_追加.Add(l_断片);
+                    }
+
+                    l_番号++;
+                }
+
+                if (l_断片.A_開始 >= C_A長 && l_断片.A_開始 + C_挿入長 <= C_A長 + C_挟む片の長さ)
+                {
+                    l_追加.AddRange(Enumerable.Repeat(l_断片, p_片を足す回数));
+                }
+            }
+
+            l_断片群.AddRange(l_追加);
             var l_ライブラリ = V_書き出し_断片(p_接頭辞, p_ゲノム, l_断片群);
             for (var k = 0; k < C_多コピーの配列数; k++)
             {

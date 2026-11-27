@@ -1,0 +1,216 @@
+﻿using Tsumiki.Commons;
+using Tsumiki.Utilities;
+
+namespace Tsumiki.Cores.Scaffolding
+{
+    /// <summary>
+    /// 配列の端どうしが短く完全に一致して重なり、互いに相手がただ 1 つで、どちらの側にも重なりを越えて別の配列へ続くリードが無い組を、重なりを畳んで繋ぐ<br/>
+    /// ライブラリの断片が越えない所で、左右のリードが重なるだけで跨ぐリードもペアも無い切れ目を繋ぐ。配列 i の順向きを頂点 2i、逆相補を頂点 2i+1 とする
+    /// </summary>
+    internal static class EndOverlapJoiner
+    {
+        #region 定数
+
+        /// <summary>
+        /// 繋ぐ対象の配列の最短の長さ
+        /// </summary>
+        private const int C_対象の最短長 = 500;
+
+        /// <summary>
+        /// 端どうしの重なりとみなす完全な一致の最短の長さ (相手を探すときの鍵の長さ)
+        /// </summary>
+        internal const int C_重なりの最短長 = 12;
+
+        /// <summary>
+        /// 畳む重なりの最長の長さ。これより長い重なりは、重なりと両側をリードの中に含められず、続くリードを確かめられない
+        /// </summary>
+        internal const int C_畳む重なりの最長 = 100;
+
+        /// <summary>
+        /// 相手がただ 1 つかを見るときに探す重なりの最長の長さ
+        /// </summary>
+        private const int C_相手を探す重なりの最長 = 200;
+
+        /// <summary>
+        /// 重なりの外に置く錨の長さ (ReadMinimizerIndex の最短の問い合わせ長)
+        /// </summary>
+        private const int C_錨長 = ReadMinimizerIndex.C_最短の問い合わせ長;
+
+        /// <summary>
+        /// リードの続きを相手と比べる、重なりを越えた先の長さ
+        /// </summary>
+        internal const int C_越えて比べる長さ = 15;
+
+        /// <summary>
+        /// Get_前後群 に渡す、続きを見るリード数の上限
+        /// </summary>
+        private const int C_続きを見るリード数の上限 = 512;
+
+        #endregion
+
+        #region 公開メソッド
+
+        /// <summary>
+        /// 互いにただ 1 つの相手と短く完全に重なる端どうしのうち、重なりを越えて別の配列へ続くリードが無い組を、重なりを畳んで鎖にして繋ぐ
+        /// </summary>
+        /// <param name="p_配列群">配列の ID と配列</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_候補数">互いにただ 1 つの相手と重なる端の組の数</param>
+        /// <param name="p_長くて調べない数">候補のうち、重なりが C_畳む重なりの最長 より長いか、錨を置く片が足りず、続くリードを確かめなかった組の数</param>
+        /// <param name="p_続くリードで除いた数">候補のうち、重なりを越えて別の配列へ続くリードがあったので繋がなかった組の数</param>
+        /// <param name="p_繋いだ数">連結に使った辺の数</param>
+        /// <returns>繋いだ後の配列の ID と配列 (鎖に入らなかった配列は元の順と ID のまま)</returns>
+        public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, out int p_候補数, out int p_長くて調べない数, out int p_続くリードで除いた数, out int p_繋いだ数)
+        {
+            var l_配列数 = p_配列群.Count;
+            var l_頂点 = new string[2 * l_配列数];
+            var l_片長 = new int[2 * l_配列数];
+            for (var i = 0; i < l_配列数; i++)
+            {
+                l_頂点[2 * i] = p_配列群[i].A_配列;
+                l_頂点[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[i].A_配列);
+                var Is対象 = p_配列群[i].A_配列.Length >= C_対象の最短長 && !p_配列群[i].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                l_片長[2 * i] = Is対象 ? Get_右端の片長(l_頂点[2 * i]) : 0;
+                l_片長[(2 * i) + 1] = Is対象 ? Get_右端の片長(l_頂点[(2 * i) + 1]) : 0;
+            }
+
+            var l_相手 = Get_重なる相手(l_頂点, l_片長);
+            var l_元の数 = new int[l_頂点.Length];
+            foreach (var l_群 in l_相手)
+            {
+                foreach (var l_x in l_群.Keys)
+                {
+                    l_元の数[l_x]++;
+                }
+            }
+
+            var l_出る = new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length];
+            var l_入る = new int[l_頂点.Length];
+            Array.Fill(l_入る, -1);
+            p_候補数 = 0;
+            p_長くて調べない数 = 0;
+            p_続くリードで除いた数 = 0;
+            for (var u = 0; u < l_頂点.Length; u++)
+            {
+                if (l_相手[u].Count != 1)
+                {
+                    continue;
+                }
+
+                var (l_x, l_重なり) = l_相手[u].First();
+                if (l_元の数[l_x] != 1 || u >= (l_x ^ 1))
+                {
+                    continue;
+                }
+
+                p_候補数++;
+                if (l_重なり > C_畳む重なりの最長 || l_片長[u] < l_重なり + C_錨長 || l_片長[l_x ^ 1] < l_重なり + C_錨長)
+                {
+                    p_長くて調べない数++;
+                    continue;
+                }
+
+                if (Has重なりを越えて別へ続くリード(p_索引, l_頂点[u], l_頂点[l_x], l_重なり))
+                {
+                    p_続くリードで除いた数++;
+                    continue;
+                }
+
+                l_出る[u] = (l_x, 0, "", l_重なり);
+                l_出る[l_x ^ 1] = (u ^ 1, l_重なり, "", 0);
+                l_入る[l_x] = u;
+                l_入る[u ^ 1] = l_x ^ 1;
+            }
+
+            return ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out p_繋いだ数);
+        }
+
+        /// <summary>
+        /// u の末尾と x の先頭の重なりを越えて、別の配列へ続くリードがあるかを調べる<br/>
+        /// u の重なりの手前の錨を含むリードの続き (重なり + C_越えて比べる長さ) が、重なりと x の続きに合わないもの、
+        /// または x の重なりの後ろの錨を含むリードの手前 (同じ長さ) が、u の末尾に合わないものが 1 本でもあれば真。続きが足りないリードは数えない
+        /// </summary>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_u">向き付きの配列 u (末尾が重なり)</param>
+        /// <param name="p_x">向き付きの配列 x (先頭が重なり)</param>
+        /// <param name="p_重なり">重なりの長さ</param>
+        /// <returns>別の配列へ続くリードがあれば true</returns>
+        internal static bool Has重なりを越えて別へ続くリード(ReadMinimizerIndex p_索引, string p_u, string p_x, int p_重なり)
+        {
+            var l_比べる長さ = p_重なり + C_越えて比べる長さ;
+            var l_u側の期待 = string.Concat(p_u.AsSpan(p_u.Length - p_重なり), p_x.AsSpan(p_重なり, C_越えて比べる長さ));
+            var l_x側の期待 = p_u[^l_比べる長さ..];
+            var l_u側 = p_索引.Get_前後群(p_u.AsSpan(p_u.Length - p_重なり - C_錨長, C_錨長), l_比べる長さ, C_続きを見るリード数の上限);
+            var l_x側 = p_索引.Get_前後群(p_x.AsSpan(p_重なり, C_錨長), l_比べる長さ, C_続きを見るリード数の上限);
+            return l_u側.Any(x => x.A_続き.Length >= l_比べる長さ && !x.A_続き.StartsWith(l_u側の期待, StringComparison.Ordinal))
+                || l_x側.Any(x => x.A_前.Length >= l_比べる長さ && !x.A_前.EndsWith(l_x側の期待, StringComparison.Ordinal));
+        }
+
+        #endregion
+
+        #region 内部メソッド
+
+        /// <summary>
+        /// 向き付きの配列の右端の片 (最後のギャップ文字より後ろ) のうち、末尾から続く A・C・G・T だけの部分の長さを返す
+        /// </summary>
+        /// <param name="p_配列">向き付きの配列</param>
+        /// <returns>末尾から続く A・C・G・T の長さ</returns>
+        private static int Get_右端の片長(string p_配列)
+        {
+            var l_位置 = p_配列.AsSpan().LastIndexOfAnyExcept(Consts.塩基文字);
+            return p_配列.Length - l_位置 - 1;
+        }
+
+        /// <summary>
+        /// 頂点 u ごとに、u の末尾と先頭が C_重なりの最短長 以上 C_相手を探す重なりの最長 以下で完全に一致する頂点 x (u と同じ配列は除く) と、その最長の重なりを求める<br/>
+        /// 重なりは u の右端の片と x の左端の片 (x^1 の右端の片) の中に収まるものだけ
+        /// </summary>
+        /// <param name="p_頂点">向き付きの配列</param>
+        /// <param name="p_片長">頂点ごとの右端の片の長さ (対象外は 0)</param>
+        /// <returns>頂点ごとの、重なる相手と最長の重なりの表</returns>
+        private static Dictionary<int, int>[] Get_重なる相手(string[] p_頂点, int[] p_片長)
+        {
+            var l_先頭 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            for (var x = 0; x < p_頂点.Length; x++)
+            {
+                if (p_片長[x ^ 1] >= C_重なりの最短長)
+                {
+                    var l_鍵 = p_頂点[x][..C_重なりの最短長];
+                    if (!l_先頭.TryGetValue(l_鍵, out var l_一覧))
+                    {
+                        l_一覧 = [];
+                        l_先頭[l_鍵] = l_一覧;
+                    }
+
+                    l_一覧.Add(x);
+                }
+            }
+
+            var l_相手 = new Dictionary<int, int>[p_頂点.Length];
+            for (var u = 0; u < p_頂点.Length; u++)
+            {
+                l_相手[u] = [];
+                var l_u = p_頂点[u];
+                for (var l_長さ = C_重なりの最短長; l_長さ <= Math.Min(C_相手を探す重なりの最長, p_片長[u]); l_長さ++)
+                {
+                    if (!l_先頭.TryGetValue(l_u.Substring(l_u.Length - l_長さ, C_重なりの最短長), out var l_一覧))
+                    {
+                        continue;
+                    }
+
+                    foreach (var x in l_一覧)
+                    {
+                        if (x >> 1 != u >> 1 && p_片長[x ^ 1] >= l_長さ && string.CompareOrdinal(l_u, l_u.Length - l_長さ, p_頂点[x], 0, l_長さ) == 0)
+                        {
+                            l_相手[u][x] = l_長さ;
+                        }
+                    }
+                }
+            }
+
+            return l_相手;
+        }
+
+        #endregion
+    }
+}

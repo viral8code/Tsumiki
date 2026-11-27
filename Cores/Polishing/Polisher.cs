@@ -2,6 +2,7 @@
 using Tsumiki.Cores.Mapping;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Mapping;
 using Tsumiki.Models.Polishing;
 using Tsumiki.Utilities;
 
@@ -86,13 +87,17 @@ namespace Tsumiki.Cores.Polishing
             }
 
             var l_得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
+            var l_掛からない得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_マップ数 = new long[l_スレッド数];
             var l_棄却数 = new long[l_スレッド数];
+            var l_最大リード長 = new int[l_スレッド数];
+            string[] l_リードのパス群 = [.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })];
             Logger.V_出力(メッセージID.ポリッシュのマッピング開始);
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, l_ワーカー番号) =>
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列(l_リードのパス群), (l_リード, l_ワーカー番号) =>
             {
-                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_得票))
+                l_最大リード長[l_ワーカー番号] = Math.Max(l_最大リード長[l_ワーカー番号], l_リード.Length);
+                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_配列群, l_得票, l_掛からない得票))
                 {
                     l_マップ数[l_ワーカー番号]++;
                 }
@@ -103,7 +108,8 @@ namespace Tsumiki.Cores.Polishing
             });
             var l_中央値 = Get_深度中央値(l_配列群, l_得票);
             Logger.V_出力(メッセージID.ポリッシュの深度中央値, l_中央値);
-            var l_訂正数 = V_訂正_多数決(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数, p_Is訂正);
+            var l_候補群 = Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数, p_Is訂正), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _, p_Is訂正));
+            var l_訂正数 = p_Is訂正 ? V_書き換え([.. l_エントリ群.Select(static x => x.A_ID)], l_配列群, l_候補群, l_マッパー, l_リードのパス群, l_最大リード長.Max(), l_スレッド数) : 0L;
             using (var l_書き込み = new FastaWriter(p_出力パス))
             {
                 for (var i = 0; i < l_エントリ群.Count; i++)
@@ -132,25 +138,61 @@ namespace Tsumiki.Cores.Polishing
             Logger.V_出力(メッセージID.ポリッシュの深度不足, l_統計.A_深度不足の位置数, l_統計.A_評価できた位置数, l_統計.A_深度不足率 * 100D);
         }
 
+        /// <summary>
+        /// 配置を得票に使うか: 配列に置け、ほかの場所より得点が高く、整列が種の長さ以上
+        /// </summary>
+        /// <param name="p_配置">リードの配置</param>
+        /// <returns></returns>
+        internal static bool Is投票に使う配置(リード配置 p_配置)
+        {
+            return p_配置.A_配列番号 >= 0 && p_配置.A_信頼度 != 0 && p_配置.A_整列位置群.Count >= C_最小整列長;
+        }
+
+        /// <summary>
+        /// 整列が N に掛かるか: 整列した参照の最初の位置から最後の位置までに N があるか (リードの端が N の中で終わっても、整列が N の手前で止まれば掛からない)
+        /// </summary>
+        /// <param name="p_配置">リードの配置 (整列が 1 つ以上)</param>
+        /// <param name="p_配列">配置先の配列</param>
+        /// <returns>N か未確認の繋ぎ目の印があれば真</returns>
+        internal static bool IsNに掛かる整列(リード配置 p_配置, char[] p_配列)
+        {
+            return IsNを含む範囲(p_配列, p_配置.A_整列位置群[0].A_参照位置, p_配置.A_整列位置群[^1].A_参照位置);
+        }
+
+        /// <summary>
+        /// 配列の p_最初 から p_最後 まで (両端を含む) に N があるか
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_最初">範囲の最初の位置</param>
+        /// <param name="p_最後">範囲の最後の位置</param>
+        /// <returns>N か未確認の繋ぎ目の印があれば真</returns>
+        internal static bool IsNを含む範囲(char[] p_配列, int p_最初, int p_最後)
+        {
+            return p_配列.AsSpan(p_最初, p_最後 - p_最初 + 1).IndexOfAny(Consts.塩基コード.N, Consts.未確認の繋ぎ目) >= 0;
+        }
+
         #endregion
 
         #region 内部メソッド
 
         /// <summary>
-        /// 1 本のリードを置ける場所へ置き、各位置の得票を加算する
+        /// 1 本のリードを置ける場所へ置き、各位置の得票を加算する。整列が N に掛からない配置は、掛からない配置だけの得票にも加算する
         /// </summary>
         /// <param name="p_リード"></param>
         /// <param name="p_マッパー"></param>
-        /// <param name="p_得票"></param>
+        /// <param name="p_配列群">配置先の配列</param>
+        /// <param name="p_得票">全部の配置の得票</param>
+        /// <param name="p_掛からない得票">整列が N に掛からない配置だけの得票</param>
         /// <returns></returns>
-        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, int[][] p_得票)
+        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, IReadOnlyList<char[]> p_配列群, int[][] p_得票, int[][] p_掛からない得票)
         {
             var l_配置 = p_マッパー.Get_配置(p_リード);
-            if (l_配置.A_配列番号 < 0 || l_配置.A_信頼度 == 0 || l_配置.A_整列位置群.Count < C_最小整列長)
+            if (!Is投票に使う配置(l_配置))
             {
                 return false;
             }
 
+            var l_IsNに掛かる = IsNに掛かる整列(l_配置, p_配列群[l_配置.A_配列番号]);
             foreach (var l_整列位置 in l_配置.A_整列位置群)
             {
                 var l_塩基ID = Util.Get_塩基ID(p_リード[l_整列位置.A_リード位置]);
@@ -164,10 +206,27 @@ namespace Tsumiki.Cores.Polishing
                     l_塩基ID = Util.Get_相補塩基ID(l_塩基ID);
                 }
 
-                _ = Interlocked.Increment(ref p_得票[l_配置.A_配列番号][(l_整列位置.A_参照位置 * 4) + l_塩基ID - 1]);
+                var l_添字 = (l_整列位置.A_参照位置 * 4) + l_塩基ID - 1;
+                _ = Interlocked.Increment(ref p_得票[l_配置.A_配列番号][l_添字]);
+                if (!l_IsNに掛かる)
+                {
+                    _ = Interlocked.Increment(ref p_掛からない得票[l_配置.A_配列番号][l_添字]);
+                }
             }
 
             return l_配置.A_整列位置群.Count >= C_最小整列長;
+        }
+
+        /// <summary>
+        /// 全部の配置の得票で作った書き換えの候補のうち、整列が N に掛からない配置だけの得票でも同じ位置を同じ塩基に書き換える候補だけを残す
+        /// </summary>
+        /// <param name="p_全部の候補群">全部の配置の得票で作った候補</param>
+        /// <param name="p_掛からない候補群">整列が N に掛からない配置だけの得票で作った候補</param>
+        /// <returns>両方にある候補 (全部の配置の得票の候補をそのまま返す)</returns>
+        private static List<ポリッシュの書き換え候補> Get_両方の票で残る候補群(List<ポリッシュの書き換え候補> p_全部の候補群, List<ポリッシュの書き換え候補> p_掛からない候補群)
+        {
+            var l_掛からない候補 = p_掛からない候補群.Select(static x => (x.A_配列番号, x.A_位置, x.A_書き換える塩基)).ToHashSet();
+            return [.. p_全部の候補群.Where(x => l_掛からない候補.Contains((x.A_配列番号, x.A_位置, x.A_書き換える塩基)))];
         }
 
         /// <summary>
@@ -231,19 +290,19 @@ namespace Tsumiki.Cores.Polishing
         }
 
         /// <summary>
-        /// 得票の多数決で置換を適用する
+        /// 得票の多数決で書き換える候補を決める (配列はまだ書き換えない)。深度不足の位置と評価できた位置も数える
         /// </summary>
         /// <param name="p_配列群"></param>
         /// <param name="p_得票"></param>
         /// <param name="p_深度の中央値"></param>
         /// <param name="p_深度不足数"></param>
         /// <param name="p_評価位置数"></param>
-        /// <param name="p_Is訂正">置換を適用するか</param>
-        /// <returns></returns>
-        private static long V_訂正_多数決(List<char[]> p_配列群, int[][] p_得票, double p_深度の中央値, out long p_深度不足数, out long p_評価位置数, bool p_Is訂正)
+        /// <param name="p_Is訂正">false なら候補を作らない</param>
+        /// <returns>配列と位置の順に並んだ候補</returns>
+        private static List<ポリッシュの書き換え候補> Get_書き換え候補群(List<char[]> p_配列群, int[][] p_得票, double p_深度の中央値, out long p_深度不足数, out long p_評価位置数, bool p_Is訂正)
         {
             var l_深度不足の閾値 = p_深度の中央値 * C_深度不足とみなす比;
-            var l_訂正数 = 0L;
+            List<ポリッシュの書き換え候補> l_候補群 = [];
             p_深度不足数 = 0L;
             p_評価位置数 = 0L;
             for (var i = 0; i < p_配列群.Count; i++)
@@ -288,11 +347,54 @@ namespace Tsumiki.Cores.Polishing
                         continue;
                     }
 
-                    l_配列[l_位置] = l_最多の塩基;
-                    l_訂正数++;
+                    l_候補群.Add(new ポリッシュの書き換え候補(i, l_位置, l_配列[l_位置], l_最多の塩基, l_深度, l_最多得票));
                 }
             }
 
+            return l_候補群;
+        }
+
+        /// <summary>
+        /// 候補ごとに写しを見分け、書き換える塩基のリードを別の写しのリードとみた候補を除いて書き換える。候補ごとの見分けと書き換えをログに出す
+        /// </summary>
+        /// <param name="p_ID群">配列の ID (p_配列群 と同じ順)</param>
+        /// <param name="p_配列群">書き換える配列</param>
+        /// <param name="p_候補群">書き換えの候補</param>
+        /// <param name="p_マッパー">1 回目と同じマッパー</param>
+        /// <param name="p_リードのパス群">リードのファイル</param>
+        /// <param name="p_最大リード長">1 回目に読んだリードの最大長</param>
+        /// <param name="p_スレッド数">使うスレッドの数</param>
+        /// <returns>書き換えた塩基の数</returns>
+        private static long V_書き換え(IReadOnlyList<string> p_ID群, List<char[]> p_配列群, List<ポリッシュの書き換え候補> p_候補群, ReadMapper p_マッパー, string[] p_リードのパス群, int p_最大リード長, int p_スレッド数)
+        {
+            List<写しの見分けの集計> l_集計群 = p_候補群.Count == 0 ? [] : CopyMixChecker.Get_集計群(p_候補群, p_配列群, p_マッパー, p_リードのパス群, p_最大リード長, p_スレッド数);
+            var l_結果群 = CopyMixChecker.Get_見分けの結果群(l_集計群, C_訂正に必要な深度);
+            var l_訂正数 = 0L;
+            var l_止めた数 = 0;
+            for (var i = 0; i < l_集計群.Count; i++)
+            {
+                var l_集計 = l_集計群[i];
+                var l_候補 = l_集計.A_候補;
+                var l_ID = p_ID群[l_候補.A_配列番号];
+                Logger.V_出力(メッセージID.ポリッシュの写しの見分け, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_集計.A_書き換える塩基の本数, l_集計.Get_連れた違いの数(true), l_集計.A_今の塩基の本数, l_集計.Get_連れた違いの数(false), l_集計.Get_連れた違いの表記(true), l_集計.Get_連れた違いの表記(false));
+                if (l_結果群[i].A_Is止める)
+                {
+                    Logger.V_出力(メッセージID.ポリッシュで別の写しとみて書き換えなかった所, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_候補.A_深度);
+                    l_止めた数++;
+                    continue;
+                }
+
+                if (l_結果群[i].A_揃わない候補の位置 >= 0)
+                {
+                    Logger.V_出力(メッセージID.ポリッシュで写しが揃わず止めなかった所, l_ID, l_候補.A_位置, l_結果群[i].A_揃わない候補の位置);
+                }
+
+                Logger.V_出力(メッセージID.ポリッシュで書き換えた所, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_候補.A_深度, l_候補.A_得票);
+                p_配列群[l_候補.A_配列番号][l_候補.A_位置] = l_候補.A_書き換える塩基;
+                l_訂正数++;
+            }
+
+            Logger.V_出力(メッセージID.ポリッシュで別の写しとみて止めた数, l_止めた数);
             return l_訂正数;
         }
 

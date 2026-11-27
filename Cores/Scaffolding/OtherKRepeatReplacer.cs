@@ -337,8 +337,8 @@ namespace Tsumiki.Cores.Scaffolding
                 if (l_区間群.Count > 0 && l_A_始め < l_区間群[^1].A_終わり)
                 {
                     var (l_始め, l_終わり, l_形群) = l_区間群[^1];
-                    l_形群.Add((l_A_始め, l_終わり, l_A_差し替える配列));
-                    l_区間群[^1] = (l_始め, Math.Max(l_終わり, l_終わり), l_形群);
+                    l_形群.Add((l_A_始め, l_A_終わり, l_A_差し替える配列));
+                    l_区間群[^1] = (l_始め, Math.Max(l_終わり, l_A_終わり), l_形群);
                 }
                 else
                 {

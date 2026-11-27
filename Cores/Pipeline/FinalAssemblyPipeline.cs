@@ -574,14 +574,17 @@ namespace Tsumiki.Cores.Pipeline
                 var l_一意の出現数 = V_繋ぐ_リードで跨げる端(l_最終パス, p_リード長 ?? 0, AssemblyPipeline.Get_全リードパス(p_原入力));
                 V_繋ぐ_余ったリードで端(l_最終パス, p_リード長 ?? 0, p_原入力, l_一意の出現数);
                 V_伸ばす_端(l_最終パス, p_リード長 ?? 0, AssemblyPipeline.Get_全リードパス(p_原入力), l_一意の出現数);
+                V_畳む_端の重なり(l_最終パス, AssemblyPipeline.Get_全リードパス(p_原入力));
             }
 
+            V_繋ぐ_票の少ない辺をペアで(l_最終パス, p_原入力, p_リード長 ?? 0);
             RepeatRMerVerifier.V_解放_共有索引();
             V_埋める_リードの合意で継ぎ目(l_最終パス, p_原入力);
             var l_長さ不明の番号 = V_置換_未確認の繋ぎ目(l_最終パス, p_Isログ出力: true);
             _ = V_置換_未確認の繋ぎ目(l_scaffoldパス, p_Isログ出力: false);
             l_長さ不明の番号 = Get_ほかのkで直した後の番号(l_最終パス, p_結果.A_ほかのkのcontigパス群, p_結果.A_ほかのkのscaffoldパス群, l_長さ不明の番号, p_原入力, p_リード長 ?? 0);
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
+            V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
             V_評価_継ぎ目(p_原入力, p_一時ディレクトリ, l_最終パス);
             var l_閉鎖検証 = V_検証_環状閉鎖(p_原入力, l_最終パス);
@@ -933,6 +936,34 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
+        /// 最終配列の端どうしが互いにただ 1 つの相手と短く完全に重なり、重なりを越えて別の配列へ続くリードが無い組を、重なりを畳んで繋ぐ (EndOverlapJoiner)。繋いだときだけ同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_リードパス群">リードのパス</param>
+        private static void V_畳む_端の重なり(string p_最終パス, IEnumerable<string> p_リードパス群)
+        {
+            using var l_計測 = new StageTimer("end-overlap-join");
+            if (RepeatRMerVerifier.Get_リード索引(p_リードパス群) is not { } l_索引)
+            {
+                return;
+            }
+
+            var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
+            var l_繋いだ配列群 = EndOverlapJoiner.Get_繋いだ配列群(l_配列群, l_索引, out var l_候補数, out var l_長くて調べない数, out var l_続くリードで除いた数, out var l_繋いだ数);
+            Logger.V_出力(メッセージID.端の重なりで繋いだ, l_候補数, l_繋いだ数, l_長くて調べない数, l_続くリードで除いた数, l_配列群.Count, l_繋いだ配列群.Count);
+            if (l_繋いだ数 == 0)
+            {
+                return;
+            }
+
+            using var l_書き込み = new FastaWriter(p_最終パス);
+            foreach (var (l_ID, l_配列) in l_繋いだ配列群)
+            {
+                l_書き込み.V_書き込み(l_ID, l_配列);
+            }
+        }
+
+        /// <summary>
         /// 最終配列の継ぎ目 (未確認の繋ぎ目の印と N の連続) を、両側を跨ぐリードの品質を見た多数決で埋める (局所アセンブリが有効なときだけ)<br/>
         /// リードは、間引いたときは間引く前の全リードを使う<br/>
         /// 埋めた継ぎ目が 1 以上なら、同じパスに書き戻す
@@ -1067,9 +1098,16 @@ namespace Tsumiki.Cores.Pipeline
                 l_配列群 = OtherKRepeatReplacer.Get_差し替えた配列群(l_配列群, [.. l_ほかのk, .. l_ほかのkのscaffold], l_索引, p_リード長, out l_差し替えた統計);
             }
 
+            縦の反復に写しを足した統計 l_写しの統計;
+            using (new StageTimer("tandem-copy-add"))
+            {
+                l_配列群 = TandemCopyAdder.Get_写しを足した配列群(l_配列群, l_索引, p_リード長, out l_写しの統計);
+            }
+
             RepeatRMerVerifier.V_解放_共有索引();
             Logger.V_出力(メッセージID.ほかのkで差し替えた, l_差し替えた統計.A_対象数, l_差し替えた統計.A_差し替えた数, l_差し替えた統計.A_片が短い数, l_差し替えた統計.A_骨格がリードにある数, l_差し替えた統計.A_決まらない数, l_差し替えた統計.A_錨を確かめられない数, l_差し替えた統計.A_窓で選んだ数);
-            if (!l_Is変えた && l_差し替えた統計.A_差し替えた数 == 0)
+            Logger.V_出力(メッセージID.縦の反復に写しを足した, l_写しの統計.A_反復の数, l_写しの統計.A_足した数, l_写しの統計.A_足した長さ, l_写しの統計.A_候補の数, l_写しの統計.A_写しが少ない数, l_写しの統計.A_位相がそろう数, l_写しの統計.A_単純な配列の数, l_写しの統計.A_片が短い数, l_写しの統計.A_決まらない数, l_写しの統計.A_近すぎる数);
+            if (!l_Is変えた && l_差し替えた統計.A_差し替えた数 == 0 && l_写しの統計.A_足した数 == 0)
             {
                 return p_長さ不明の番号;
             }
@@ -1234,7 +1272,38 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
-            Logger.V_出力(メッセージID.ペアで橋渡しした, l_統計.A_挿入長, l_統計.A_候補の辺の数, l_統計.A_埋めて繋いだ辺の数, l_統計.A_一意でなかった数, l_統計.A_届かなかった数, l_配列群.Count, l_繋いだ配列群.Count, l_統計.A_印で繋いだ辺の数, l_統計.A_反復の端で除いた数, l_統計.A_重なりで畳んだ辺の数, l_統計.A_多コピーの端で除いた数, l_統計.A_短い反復を印で繋いだ数, l_統計.A_リードに無い重なりを印で繋いだ数, l_統計.A_重なりと食い違う埋め方の数, l_統計.A_端の重なりを削って埋めた数, l_統計.A_写しをリードで選んで繋いだ数, l_統計.A_ほかのkで繋いだ数);
+            Logger.V_出力(メッセージID.ペアで橋渡しした, l_統計.A_挿入長, l_統計.A_候補の辺の数, l_統計.A_埋めて繋いだ辺の数, l_統計.A_一意でなかった数, l_統計.A_届かなかった数, l_配列群.Count, l_繋いだ配列群.Count, l_統計.A_印で繋いだ辺の数, l_統計.A_反復の端で除いた数, l_統計.A_重なりで畳んだ辺の数, l_統計.A_多コピーの端で除いた数, l_統計.A_短い反復を印で繋いだ数, l_統計.A_リードに無い重なりを印で繋いだ数, l_統計.A_重なりと食い違う埋め方の数, l_統計.A_端の重なりを削って埋めた数, l_統計.A_写しをリードで選んで繋いだ数, l_統計.A_ほかのkで繋いだ数, l_統計.A_縦の反復の片で繋いだ数, l_統計.A_反復を越えて繋いだ数, l_統計.A_入り組んだ反復の端で繋いだ数, l_統計.A_片端だけ濃い端を多コピーとしなかった数);
+        }
+
+        /// <summary>
+        /// 端をリードで繋いだあと、票が N の列で繋ぐ下限に届かず両端に競う相手がほぼ無い候補の辺だけを、もう一度ペアで橋渡しする<br/>
+        /// 埋めるか畳めればそうし、埋まらなければ N の列か長さ不明のギャップで繋ぐ<br/>
+        /// 配列の数が減ったときだけ、同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_原入力">ライブラリ群を保持した設定</param>
+        /// <param name="p_リード長">代表リード長、分からなければ 0</param>
+        private static void V_繋ぐ_票の少ない辺をペアで(string p_最終パス, Parameters p_原入力, int p_リード長)
+        {
+            var l_ライブラリ群 = p_原入力.A_間引き前ライブラリ群.Count > 0 ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群;
+            if (l_ライブラリ群.Count == 0)
+            {
+                return;
+            }
+
+            using var l_計測 = new StageTimer("pair-bridge-low-vote");
+            var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
+            var l_繋いだ配列群 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ群, out var l_統計, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)), p_リード長, p_Is票の少ない辺だけ: true);
+            if (l_繋いだ配列群.Count < l_配列群.Count)
+            {
+                using var l_書き込み = new FastaWriter(p_最終パス);
+                foreach (var (l_ID, l_配列) in l_繋いだ配列群)
+                {
+                    l_書き込み.V_書き込み(l_ID, l_配列);
+                }
+            }
+
+            Logger.V_出力(メッセージID.票の少ない辺をペアで橋渡しした, l_統計.A_候補の辺の数, l_統計.A_埋めて繋いだ辺の数 + l_統計.A_端の重なりを削って埋めた数 + l_統計.A_写しをリードで選んで繋いだ数, l_統計.A_重なりで畳んだ辺の数 + l_統計.A_リードに無い重なりを印で繋いだ数, l_統計.A_票の少ない辺を印で繋いだ数, l_統計.A_多コピーの端で除いた数, l_統計.A_反復の端で除いた数, l_配列群.Count, l_繋いだ配列群.Count);
         }
 
         /// <summary>
@@ -1459,6 +1528,40 @@ namespace Tsumiki.Cores.Pipeline
 
             Logger.V_出力_タイムスタンプ();
             return l_統計;
+        }
+
+        /// <summary>
+        /// 磨いた最終配列の端から、リードに無い形を削る (UnsupportedEndTrimmer)。リード長が分からないとき、リードの索引が使えないときは何もしない。削ったときだけ同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_原入力">リードのパスを保持した設定</param>
+        /// <param name="p_リード長">代表リード長、分からなければ 0</param>
+        private static void V_削る_リードに無い端(string p_最終パス, Parameters p_原入力, int p_リード長)
+        {
+            if (p_リード長 <= 0 || !File.Exists(p_最終パス) || RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)) is not { } l_索引)
+            {
+                return;
+            }
+
+            List<(string A_ID, string A_配列)> l_配列群;
+            端を削った統計 l_統計;
+            using (new StageTimer("unsupported-end-trim"))
+            {
+                l_配列群 = UnsupportedEndTrimmer.Get_削った配列群(FastaReader.Get_全エントリ(p_最終パス), l_索引, p_リード長, out l_統計);
+            }
+
+            RepeatRMerVerifier.V_解放_共有索引();
+            Logger.V_出力(メッセージID.端のリードに無い形を削った, l_統計.A_調べた端の数, l_統計.A_削った端の数, l_統計.A_削った長さ, l_統計.A_除いた数, l_統計.A_Nで削らなかった数);
+            if (l_統計.A_削った端の数 == 0)
+            {
+                return;
+            }
+
+            using var l_書き込み = new FastaWriter(p_最終パス);
+            foreach (var (l_ID, l_配列) in l_配列群)
+            {
+                l_書き込み.V_書き込み(l_ID, l_配列);
+            }
         }
 
         /// <summary>
