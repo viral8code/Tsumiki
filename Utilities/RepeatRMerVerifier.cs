@@ -341,6 +341,16 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// リードの索引を使う設定なら、共有しているリードから作った窓 17 の索引 (31 塩基から問い合わせられるもの) を返す
+        /// </summary>
+        /// <param name="p_パス群">生リードのパス</param>
+        /// <returns>窓 17 のリードの索引、使わない設定なら null</returns>
+        public static ReadMinimizerIndex? Get_小窓リード索引(IEnumerable<string> p_パス群)
+        {
+            return A_Is索引使用 ? Get_共有小窓索引([.. p_パス群]) : null;
+        }
+
+        /// <summary>
         /// 共有しているリードの索引を捨てる
         /// </summary>
         public static void V_解放_共有索引()

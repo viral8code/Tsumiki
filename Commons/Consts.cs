@@ -68,6 +68,11 @@
         public const string GCヒープ上限の割合の設定名 = "GCHeapHardLimitPercent";
 
         /// <summary>
+        /// GC のヒープの上限をバイト数で表す設定の名前 (-maxmem で実行中に設定し直す)
+        /// </summary>
+        public const string GCヒープ上限の設定名 = "GCHeapHardLimit";
+
+        /// <summary>
         /// 百分率を割合に直すときの分母
         /// </summary>
         public const long 百分率の分母 = 100L;
@@ -347,6 +352,11 @@
             /// メモリ予算
             /// </summary>
             public const string メモリ予算 = "-mem";
+
+            /// <summary>
+            /// メモリの上限 (GC のヒープ全体)
+            /// </summary>
+            public const string メモリ上限 = "-maxmem";
 
             /// <summary>
             /// マルチ k を行わない

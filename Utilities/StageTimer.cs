@@ -29,6 +29,16 @@ namespace Tsumiki.Utilities
         private const string C_書込文字数キー = "wchar";
 
         /// <summary>
+        /// Linux のプロセス状態のパス
+        /// </summary>
+        private const string C_Linux状態パス = "/proc/self/status";
+
+        /// <summary>
+        /// Linux の匿名メモリの常駐量のキー (kB)
+        /// </summary>
+        private const string C_匿名常駐量キー = "RssAnon";
+
+        /// <summary>
         /// Windows のシステムライブラリ名
         /// </summary>
         private const string C_Windowsシステムライブラリ = "kernel32.dll";
@@ -104,7 +114,10 @@ namespace Tsumiki.Utilities
             var l_ピークワーキングセットMB = this._プロセス.PeakWorkingSet64 / 1048576D;
             var l_世代2回収回数 = GC.CollectionCount(2) - this._回収数;
             var l_入出力 = this._入出力 is { } l_開始 && Get_入出力量() is { } l_終了 ? FormattableString.Invariant($", io_read_mb={(l_終了.A_読込 - l_開始.A_読込) / 1048576D:F1}, io_write_mb={(l_終了.A_書込 - l_開始.A_書込) / 1048576D:F1}") : string.Empty;
-            Logger.V_出力_そのまま(FormattableString.Invariant($"[Perf] {this._工程}: elapsed_s={l_経過秒:F3}, cpu_s={l_CPU秒:F3}, allocated_mb={l_確保MB:F1}, working_set_mb={l_ワーキングセットMB:F1}, peak_working_set_mb={l_ピークワーキングセットMB:F1}, gen2_gc={l_世代2回収回数}{l_入出力}"));
+            var l_GC情報 = GC.GetGCMemoryInfo();
+            var l_GC = FormattableString.Invariant($", gc_heap_mb={GC.GetTotalMemory(false) / 1048576D:F1}, gc_last_heap_mb={l_GC情報.HeapSizeBytes / 1048576D:F1}, gc_last_fragmented_mb={l_GC情報.FragmentedBytes / 1048576D:F1}, gc_last_committed_mb={l_GC情報.TotalCommittedBytes / 1048576D:F1}");
+            var l_匿名常駐量 = OperatingSystem.IsLinux() && Get_匿名常駐量KB_Linux() is { } l_KB ? FormattableString.Invariant($", rss_anon_mb={l_KB / 1024D:F1}") : string.Empty;
+            Logger.V_出力_そのまま(FormattableString.Invariant($"[Perf] {this._工程}: elapsed_s={l_経過秒:F3}, cpu_s={l_CPU秒:F3}, allocated_mb={l_確保MB:F1}, working_set_mb={l_ワーキングセットMB:F1}, peak_working_set_mb={l_ピークワーキングセットMB:F1}, gen2_gc={l_世代2回収回数}{l_入出力}{l_GC}{l_匿名常駐量}"));
             PhaseTimingRecorder.V_記録(new フェーズ計測(this._工程, l_経過秒, l_CPU秒, l_確保MB, l_ワーキングセットMB, l_ピークワーキングセットMB, l_世代2回収回数));
             this._プロセス.Dispose();
         }
@@ -126,6 +139,39 @@ namespace Tsumiki.Utilities
             }
 
             return OperatingSystem.IsLinux() ? Get_入出力量_Linux() : null;
+        }
+
+        /// <summary>
+        /// /proc/self/status から匿名メモリの常駐量 (kB) を取る
+        /// </summary>
+        /// <returns>取れなければ null</returns>
+        private static ulong? Get_匿名常駐量KB_Linux()
+        {
+            try
+            {
+                foreach (var l_行 in File.ReadLines(C_Linux状態パス))
+                {
+                    var l_区切り = l_行.IndexOf(':');
+                    if (l_区切り < 0 || l_行[..l_区切り] != C_匿名常駐量キー)
+                    {
+                        continue;
+                    }
+
+                    var l_値 = l_行.AsSpan(l_区切り + 1).Trim();
+                    var l_空白 = l_値.IndexOf(' ');
+                    return ulong.TryParse(l_空白 < 0 ? l_値 : l_値[..l_空白], out var l_KB) ? l_KB : null;
+                }
+
+                return null;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         /// <summary>

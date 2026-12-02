@@ -130,6 +130,28 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
+        /// GC のヒープの上限を実行中に設定し直す (AppContext の GCHeapHardLimit を書き、GC.RefreshMemoryLimit で読み直させる)<br/>
+        /// 掛かったかは、そのあとの GC で GC が使えるメモリが上限以下になったかで見る
+        /// </summary>
+        /// <param name="p_バイト数">上限 (バイト)</param>
+        /// <returns>上限が掛かれば真</returns>
+        public static bool Is成功_適用_ヒープ上限(long p_バイト数)
+        {
+            try
+            {
+                AppContext.SetData(Consts.GCヒープ上限の設定名, (ulong)p_バイト数);
+                GC.RefreshMemoryLimit();
+                GC.Collect();
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+
+            return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes <= p_バイト数;
+        }
+
+        /// <summary>
         /// 使えるメモリをヒープの上限の割合で割り戻し、その 1/8 を下限と上限の間に収めたメモリ予算
         /// </summary>
         /// <param name="p_使えるメモリ">GC が使えるメモリ (バイト)</param>

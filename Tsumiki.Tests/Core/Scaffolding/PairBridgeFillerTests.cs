@@ -588,6 +588,137 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 票の少ない辺だけの橋渡しは 2 組の票でも扱う: A と B を跨ぐ断片が 2 組だけで、両端に競う相手の票が無い。
+        /// 埋まらず、N 列 (見込み 50 bp + 削った 60 bp = 110 個) で 1 本に繋ぐ
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_跨ぐ断片が2組でも競う相手が無ければN列で1本に繋ぐ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_ライブラリ = V_書き出し_断片("two_late", l_G, V_場面の断片群(C_B開始, [2650, 2668], C_挿入長));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(l_A[..^30] + new string('N', 110) + l_B[30..], Assert.Single(l_結果).A_配列);
+            Assert.Equal(1, l_統計.A_候補の辺の数);
+            Assert.Equal(1, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しでも、跨ぐ断片が 1 組だけなら候補の辺にならず、元の 2 本のまま
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_跨ぐ断片が1組なら元の2本のまま()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_ライブラリ = V_書き出し_断片("one_late", l_G, V_場面の断片群(C_B開始, [2650], C_挿入長));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_候補の辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 1 回目の橋渡しは、跨ぐ断片が 2 組だけなら候補の辺にしない (相手を決める票数の下限は 5 のまま)
+        /// </summary>
+        [Fact]
+        public void 一回目の橋渡しは跨ぐ断片が2組なら候補の辺にしない()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_ライブラリ = V_書き出し_断片("two_first", l_G, V_場面の断片群(C_B開始, [2650, 2668], C_挿入長));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計);
+
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_候補の辺の数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しで、A と B を結ぶ 2 組に、A の末尾と別の配列 C の先頭を結ぶ 1 組を足す。
+        /// 首位の 2 票が次点の 1 票の 3 倍に届かないので候補の辺にならず、A・B・C の 3 本のまま
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺だけ_2組の辺に次点が1組あれば元のまま()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_C = V_生成_ゲノム(C_挟むB長, C_ゲノムの種 + 1);
+            var l_AC = l_A + l_C;
+            var l_ライブラリ = V_書き出し_断片("two_ab", l_G, V_場面の断片群(C_B開始, [2650, 2668], C_挿入長));
+            l_ライブラリ.AddRange(V_書き出し_断片("two_c", l_C, V_断片群(V_断片の開始群(0, l_C.Length - C_挿入長, C_間隔_密), C_挿入長)));
+            l_ライブラリ.AddRange(V_書き出し_断片("two_ac", l_AC, V_断片群([2659], C_挿入長)));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B), ("c", l_C)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal([l_A, l_B, l_C], l_結果.Select(x => x.A_配列));
+            Assert.Equal(0, l_統計.A_候補の辺の数);
+            Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しで、A の p_N列の始まり から N 100 個の列を入れる (N の列の先の片は A の末尾まで)。p_Is印 なら N の列の代わりに未確認の繋ぎ目の印を 1 文字置く。
+        /// 跨ぐ断片が 2 組なら、片が 200 bp (印なら 299 bp) で 500 bp 未満のときは候補の辺にせず、600 bp なら N 列で 1 本に繋ぐ。跨ぐ断片が 6 組なら、片が短くても今どおり繋ぐ
+        /// </summary>
+        /// <param name="p_N列の始まり">A の中の N の列の始まり</param>
+        /// <param name="p_Is6組">真なら跨ぐ断片を 6 組、偽なら 2 組にする</param>
+        /// <param name="p_Is繋ぐ">1 本に繋ぐと期待するか</param>
+        /// <param name="p_Is印">真なら N の列の代わりに未確認の繋ぎ目の印を置く</param>
+        [Theory]
+        [InlineData(2500, false, false, false)]
+        [InlineData(2100, false, true, false)]
+        [InlineData(2500, true, true, false)]
+        [InlineData(2500, false, false, true)]
+        public void 票の少ない辺だけ_N列の先の片が短ければ票が5組未満の辺は繋がない(int p_N列の始まり, bool p_Is6組, bool p_Is繋ぐ, bool p_Is印)
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = p_Is印 ? l_G[..p_N列の始まり] + Consts.未確認の繋ぎ目 + l_G[(p_N列の始まり + 1)..C_A長] : l_G[..p_N列の始まり] + new string('N', 100) + l_G[(p_N列の始まり + 100)..C_A長];
+            var l_B = l_G[C_B開始..];
+            var l_ライブラリ = V_書き出し_断片($"npiece_{p_N列の始まり}_{p_Is6組}_{p_Is印}", l_G, V_場面の断片群(C_B開始, p_Is6組 ? V_少ない跨ぐ開始群() : [2650, 2668], C_挿入長));
+            string[] l_期待 = p_Is繋ぐ ? [l_A[..^30] + new string('N', 110) + l_B[30..]] : [l_A, l_B];
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(l_期待, l_結果.Select(x => x.A_配列));
+            Assert.Equal(p_Is繋ぐ ? 1 : 0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 繋ぐ端の片が短いかの判定: u の末尾か x の先頭の 500 bp に N か未確認の繋ぎ目の印 (n) があるときだけ真
+        /// </summary>
+        /// <param name="p_u">u の配列の形 (u、ギャップの文字、端の片の長さ)</param>
+        /// <param name="p_x">x の配列の形 (x、ギャップの文字、端の片の長さ)</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData("u500", "x500", false)]
+        [InlineData("uN499", "x500", true)]
+        [InlineData("uN500", "x500", false)]
+        [InlineData("u500", "xN499", true)]
+        [InlineData("un499", "x500", true)]
+        [InlineData("u500", "xn499", true)]
+        [InlineData("un500", "xn500", false)]
+        public void 繋ぐ端の片が短いかの判定_端の500bpにNか印があるときだけ真(string p_u, string p_x, bool p_期待)
+        {
+            static string V_作る(string p_形)
+            {
+                var l_長さ = int.Parse(p_形.TrimStart('u', 'x', 'N', Consts.未確認の繋ぎ目));
+                var l_片 = new string('A', l_長さ);
+                var l_ギャップ = p_形[1] is 'N' or Consts.未確認の繋ぎ目 ? p_形[1].ToString() : string.Empty;
+                return p_形[0] == 'u' ? new string('C', 100) + l_ギャップ + l_片 : l_片 + l_ギャップ + new string('C', 100);
+            }
+
+            Assert.Equal(p_期待, PairBridgeFiller.Is繋ぐ端の片が短い(V_作る(p_u), V_作る(p_x)));
+        }
+
+        /// <summary>
         /// 票の少ない辺として印で繋ぐかの判定: 票が 10 未満で次点が 1 以下のときだけ真。票が 10 以上なら今の道で繋ぐので偽
         /// </summary>
         /// <param name="p_票数">首位の辺の票数</param>

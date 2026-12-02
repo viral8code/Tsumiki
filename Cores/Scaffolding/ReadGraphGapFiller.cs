@@ -216,7 +216,8 @@ namespace Tsumiki.Cores.Scaffolding
             var l_始まり = p_左.Substring(p_左.Length - l_左の削り - p_k長, p_k長);
             var l_終わり = p_右.Substring(l_右の削り, p_k長);
             var l_長さの上限 = (2 * p_k長) + l_左の削り + l_右の削り + C_間の長さの上限;
-            var l_道群 = Get_道群(l_始まり, l_終わり, l_長さの上限, p_索引, out var l_Is打ち切り);
+            Dictionary<string, bool> l_ある表 = [];
+            var l_道群 = Get_道群(l_始まり, l_終わり, l_長さの上限, p_索引, out var l_Is打ち切り, l_ある表);
             if (l_道群.Count == 0 && !l_Is打ち切り)
             {
                 p_理由 = リードの道で埋めない理由.道が無い;
@@ -225,7 +226,7 @@ namespace Tsumiki.Cores.Scaffolding
 
             if (l_道群.Count != 1 || l_Is打ち切り)
             {
-                var l_並べた道群 = Get_短い順の道群(l_始まり, l_終わり, l_長さの上限, p_索引, out var l_Is並べて打ち切り);
+                var l_並べた道群 = Get_短い順の道群(l_始まり, l_終わり, l_長さの上限, p_索引, out var l_Is並べて打ち切り, l_ある表);
                 var (l_選んだ道, l_記録) = Get_窓で選んだ道(l_並べた道群, l_Is並べて打ち切り, p_左[..^l_左の削り], p_右[l_右の削り..], p_k長, l_左の削り + l_右の削り, p_索引, p_リード長);
                 p_窓 = l_記録;
                 if (l_選んだ道 is null)
@@ -315,22 +316,25 @@ namespace Tsumiki.Cores.Scaffolding
 
         /// <summary>
         /// 始まりの k-mer から、次の k-mer がリードに C_支持数の下限 本以上ある塩基へ 1 つずつ進み (深さ優先)、終わりの k-mer で終わる道を集める<br/>
-        /// 道の長さが上限に達した枝は止め、道が 2 本見つかるか、進めた回数が C_進める回数の上限 を超えたら打ち切る
+        /// 道の長さが上限に達した枝は止め、道が 2 本見つかるか、進めた回数が C_進める回数の上限 を超えたら打ち切る。<br/>
+        /// 同じ塩基の連なりや縦の反復では、道が伸びても同じ k-mer を問い合わせるので、k-mer がリードにあるかは表に覚える
         /// </summary>
         /// <param name="p_始まり">始まりの k-mer</param>
         /// <param name="p_終わり">終わりの k-mer</param>
         /// <param name="p_長さの上限">道の長さの上限</param>
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_Is打ち切り">進めた回数が上限を超えたら真</param>
+        /// <param name="p_ある表">k-mer がリードに C_支持数の下限 本以上あるかを覚える表 (同じ k の Get_短い順の道群 と分け合える。null なら中で作る)</param>
         /// <returns>道 (始まりの k-mer から終わりの k-mer までの配列)。2 本見つかったら 2 本</returns>
-        internal static List<string> Get_道群(string p_始まり, string p_終わり, int p_長さの上限, ReadMinimizerIndex p_索引, out bool p_Is打ち切り)
+        internal static List<string> Get_道群(string p_始まり, string p_終わり, int p_長さの上限, ReadMinimizerIndex p_索引, out bool p_Is打ち切り, Dictionary<string, bool>? p_ある表 = null)
         {
             var l_k長 = p_始まり.Length;
             var l_道 = new StringBuilder(p_始まり, p_長さの上限);
             var l_窓 = new char[l_k長];
+            var l_ある表 = p_ある表 ?? [];
             Stack<(int A_長さ, char A_塩基)> l_枝 = new();
             List<string> l_道群 = [];
-            V_積む_次の塩基(l_道, l_窓, p_索引, l_枝);
+            V_積む_次の塩基(l_道, l_窓, p_索引, l_ある表, l_枝);
             var l_回数 = 0;
             p_Is打ち切り = false;
             while (l_枝.Count > 0)
@@ -357,7 +361,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                 if (l_道.Length < p_長さの上限)
                 {
-                    V_積む_次の塩基(l_道, l_窓, p_索引, l_枝);
+                    V_積む_次の塩基(l_道, l_窓, p_索引, l_ある表, l_枝);
                 }
             }
 
@@ -374,14 +378,15 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_長さの上限">道の長さの上限</param>
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_Is打ち切り">進めた回数が上限を超えたら真</param>
+        /// <param name="p_ある表">k-mer がリードに C_支持数の下限 本以上あるかを覚える表 (同じ k の Get_道群 と分け合える。null なら中で作る)</param>
         /// <returns>道 (始まりの k-mer から終わりの k-mer までの配列) を短い順に</returns>
-        internal static List<string> Get_短い順の道群(string p_始まり, string p_終わり, int p_長さの上限, ReadMinimizerIndex p_索引, out bool p_Is打ち切り)
+        internal static List<string> Get_短い順の道群(string p_始まり, string p_終わり, int p_長さの上限, ReadMinimizerIndex p_索引, out bool p_Is打ち切り, Dictionary<string, bool>? p_ある表 = null)
         {
             List<(int A_親, char A_塩基, int A_長さ, string A_kmer)> l_節群 = [(-1, default, p_始まり.Length, p_始まり)];
             Queue<int> l_待ち = new();
             l_待ち.Enqueue(0);
             List<string> l_道群 = [];
-            Dictionary<string, bool> l_ある表 = [];
+            var l_ある表 = p_ある表 ?? [];
             var l_回数 = 0;
             p_Is打ち切り = false;
             while (l_待ち.Count > 0 && l_道群.Count < C_並べる道の上限)
@@ -484,20 +489,28 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// 道の末尾 k - 1 塩基のあとに各塩基を付けた k-mer のうち、リードに C_支持数の下限 本以上あるものの塩基を、枝として積む
+        /// 道の末尾 k - 1 塩基のあとに各塩基を付けた k-mer のうち、リードに C_支持数の下限 本以上あるものの塩基を、枝として積む (あるかは表を引き、無ければ索引へ問い合わせて表に覚える)
         /// </summary>
         /// <param name="p_道">今の道</param>
         /// <param name="p_窓">k-mer を組む作業域 (長さ k)</param>
         /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_ある表">k-mer がリードに C_支持数の下限 本以上あるかを覚える表</param>
         /// <param name="p_枝">枝を積む先 (積む前の道の長さと塩基)</param>
-        private static void V_積む_次の塩基(StringBuilder p_道, char[] p_窓, ReadMinimizerIndex p_索引, Stack<(int A_長さ, char A_塩基)> p_枝)
+        private static void V_積む_次の塩基(StringBuilder p_道, char[] p_窓, ReadMinimizerIndex p_索引, Dictionary<string, bool> p_ある表, Stack<(int A_長さ, char A_塩基)> p_枝)
         {
             var l_k長 = p_窓.Length;
             p_道.CopyTo(p_道.Length - l_k長 + 1, p_窓.AsSpan(0, l_k長 - 1), l_k長 - 1);
             foreach (var l_塩基 in Consts.塩基文字)
             {
                 p_窓[^1] = l_塩基;
-                if (p_索引.Get_出現数(p_窓, C_支持数の下限) >= C_支持数の下限)
+                var l_kmer = new string(p_窓);
+                if (!p_ある表.TryGetValue(l_kmer, out var l_Isある))
+                {
+                    l_Isある = p_索引.Get_出現数(p_窓, C_支持数の下限) >= C_支持数の下限;
+                    p_ある表[l_kmer] = l_Isある;
+                }
+
+                if (l_Isある)
                 {
                     p_枝.Push((p_道.Length, l_塩基));
                 }

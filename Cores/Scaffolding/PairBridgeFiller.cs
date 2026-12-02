@@ -30,11 +30,6 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_窓長 = 1000;
 
         /// <summary>
-        /// ほかの k の contig を連結するときの区切りの文字 (塩基にもギャップ文字にもない文字)
-        /// </summary>
-        private const char C_ほかのkの区切り = '#';
-
-        /// <summary>
         /// ほかの k で繋いだ所のログに出す、両脇の配列の長さ<br/>
         /// 評価のあとで、最終配列の中の場所を探すのに使う
         /// </summary>
@@ -59,6 +54,12 @@ namespace Tsumiki.Cores.Scaffolding
         /// 相手を決める票数の下限
         /// </summary>
         private const int C_要るペア数 = 5;
+
+        /// <summary>
+        /// 票の少ない辺だけの橋渡しで、相手を決める票数の下限<br/>
+        /// 首位が次点の C_首位の優勢比 倍以上で、両端の次点が C_票の少ない辺で許す次点の票 以下の辺だけを扱う
+        /// </summary>
+        private const int C_票の少ない辺に要るペア数 = 2;
 
         /// <summary>
         /// 首位の票が次点の何倍以上か
@@ -259,7 +260,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_リード長">代表リード長、分からなければ 0 (確かめない)</param>
         /// <param name="p_ほかのkの配列群">反復の端と見なした辺を繋ぐのに使う、ほかの k の contig の配列 (大文字)。無ければ使わない</param>
         /// <param name="p_Is票の少ない辺だけ">
-        /// 真なら、票が C_印で繋ぐのに要るペア数 に届かず両端に競う相手がほぼ無い候補の辺 (Is票の少ない辺を印で繋ぐ) だけを扱い、埋まらなければ N の列か長さ不明のギャップで繋ぐ (反復を越える辺・縦の反復の片・ほかの k は使わない)<br/>
+        /// 真なら、票が C_票の少ない辺に要るペア数 以上 C_印で繋ぐのに要るペア数 未満で両端に競う相手がほぼ無い候補の辺 (Is票の少ない辺を印で繋ぐ) だけを扱い、埋まらなければ N の列か長さ不明のギャップで繋ぐ (反復を越える辺・縦の反復の片・ほかの k は使わない)。票が C_要るペア数 未満の辺は、繋ぐ端の片が短くない (Is繋ぐ端の片が短い が偽) ものだけを扱う<br/>
         /// 偽なら、票の少ない辺は埋めるか畳めるときだけ繋ぐ
         /// </param>
         /// <returns>
@@ -280,7 +281,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_挿入長 = StatsUtil.Get_中央値(l_標本);
-            var l_候補全体 = p_Is票の少ない辺だけ ? [.. Get_候補の辺(l_票, l_挿入長).Where(static x => Is票の少ない辺を印で繋ぐ(x.A_票数, x.A_次点の票))] : Get_候補の辺(l_票, l_挿入長);
+            var l_候補全体 = p_Is票の少ない辺だけ ? [.. Get_候補の辺(l_票, l_挿入長, C_票の少ない辺に要るペア数).Where(x => Is票の少ない辺を印で繋ぐ(x.A_票数, x.A_次点の票) && (x.A_票数 >= C_要るペア数 || !Is繋ぐ端の片が短い(l_頂点[x.A_u], l_頂点[x.A_x])))] : Get_候補の辺(l_票, l_挿入長, C_要るペア数);
             var l_多コピーの基準 = Get_多コピーの基準密度(l_当たり数, l_頂点);
             var Is反復を越える辺がある = !p_Is票の少ない辺だけ && Get_反復を越える辺群(l_頂点, l_当たり数, l_多コピーの基準, l_票, new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length], Enumerable.Repeat(-1, l_頂点.Length).ToArray()).Count > 0;
             if (l_候補全体.Count == 0 && !Is反復を越える辺がある)
@@ -519,7 +520,7 @@ namespace Tsumiki.Cores.Scaffolding
         private static int V_繋ぐ_ほかのkで反復の端(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, string[] p_頂点, List<(int A_u, int A_x)> p_反復の端の辺, IReadOnlyList<string> p_ほかのkの配列群, ReadMinimizerIndex p_索引, int p_リード長, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る)
         {
             var l_錨表 = OtherKRepeatReplacer.Get_一意な錨の表(p_配列群);
-            var l_ほかのk = string.Join(C_ほかのkの区切り, p_ほかのkの配列群);
+            var l_ほかのk = new OtherKAnchorIndex(p_ほかのkの配列群, p_反復の端の辺.SelectMany(x => OtherKEdgeBridger.Get_錨を探す窓群(p_頂点[x.A_u], p_頂点[x.A_x])));
             string Get_名前(int p_頂点番号)
             {
                 return p_配列群[p_頂点番号 / 2].A_ID + (p_頂点番号 % 2 == 0 ? "+" : "-");
@@ -1212,8 +1213,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_票">正準辺ごとの票 (d1 + d2 の一覧)</param>
         /// <param name="p_挿入長">挿入長の中央値</param>
+        /// <param name="p_要るペア数">相手を決める票数の下限</param>
         /// <returns>候補の辺 (u→x、u は u &lt; x^1 で一度だけ)</returns>
-        private static List<候補の辺> Get_候補の辺(Dictionary<(int A_始, int A_終), List<int>> p_票, int p_挿入長)
+        private static List<候補の辺> Get_候補の辺(Dictionary<(int A_始, int A_終), List<int>> p_票, int p_挿入長, int p_要るペア数)
         {
             var l_向き = new Dictionary<(int A_始, int A_終), List<int>>();
             foreach (var (l_鍵, l_一覧) in p_票)
@@ -1228,7 +1230,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_並び = l_群.OrderByDescending(x => x.Value.Count).ThenBy(x => x.Key.A_終).ToList();
                 var l_首位の票 = l_並び[0].Value.Count;
                 var l_次点の票 = l_並び.Count > 1 ? l_並び[1].Value.Count : 0;
-                if (l_首位の票 >= C_要るペア数 && l_首位の票 >= C_首位の優勢比 * l_次点の票)
+                if (l_首位の票 >= p_要るペア数 && l_首位の票 >= C_首位の優勢比 * l_次点の票)
                 {
                     l_首位[l_群.Key] = (l_並び[0].Key.A_終, l_並び[0].Value, l_次点の票);
                 }
@@ -1455,6 +1457,18 @@ namespace Tsumiki.Cores.Scaffolding
         internal static bool Is票の少ない辺を印で繋ぐ(int p_票数, int p_次点の票)
         {
             return p_票数 < C_印で繋ぐのに要るペア数 && p_次点の票 <= C_票の少ない辺で許す次点の票;
+        }
+
+        /// <summary>
+        /// 繋ぐ端の、ギャップ (N の列か未確認の繋ぎ目の印) の先の片が短いか<br/>
+        /// u の末尾か x の先頭の C_対象の最短長 に N か Consts.未確認の繋ぎ目 があれば真
+        /// </summary>
+        /// <param name="p_u文字列">u の配列 (末尾が繋ぐ端)</param>
+        /// <param name="p_x文字列">x の配列 (先頭が繋ぐ端)</param>
+        /// <returns>どちらかの端の片が短ければ真</returns>
+        internal static bool Is繋ぐ端の片が短い(string p_u文字列, string p_x文字列)
+        {
+            return p_u文字列.AsSpan(Math.Max(0, p_u文字列.Length - C_対象の最短長)).ContainsAny(Consts.塩基コード.N, Consts.未確認の繋ぎ目) || p_x文字列.AsSpan(0, Math.Min(C_対象の最短長, p_x文字列.Length)).ContainsAny(Consts.塩基コード.N, Consts.未確認の繋ぎ目);
         }
 
         /// <summary>

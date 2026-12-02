@@ -578,6 +578,7 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             V_繋ぐ_票の少ない辺をペアで(l_最終パス, p_原入力, p_リード長 ?? 0);
+            V_繋ぐ_リードを辿って端(l_最終パス, AssemblyPipeline.Get_全リードパス(p_原入力));
             RepeatRMerVerifier.V_解放_共有索引();
             V_埋める_リードの合意で継ぎ目(l_最終パス, p_原入力);
             var l_長さ不明の番号 = V_置換_未確認の繋ぎ目(l_最終パス, p_Isログ出力: true);
@@ -1304,6 +1305,34 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             Logger.V_出力(メッセージID.票の少ない辺をペアで橋渡しした, l_統計.A_候補の辺の数, l_統計.A_埋めて繋いだ辺の数 + l_統計.A_端の重なりを削って埋めた数 + l_統計.A_写しをリードで選んで繋いだ数, l_統計.A_重なりで畳んだ辺の数 + l_統計.A_リードに無い重なりを印で繋いだ数, l_統計.A_票の少ない辺を印で繋いだ数, l_統計.A_多コピーの端で除いた数, l_統計.A_反復の端で除いた数, l_配列群.Count, l_繋いだ配列群.Count);
+        }
+
+        /// <summary>
+        /// 配列の端どうしを、リードの 31-mer を 1 塩基ずつ辿った道で繋ぐ (ReadWalkJoiner)<br/>
+        /// 繋いだ組が 1 以上なら、同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_リードパス群">生リードのパス</param>
+        private static void V_繋ぐ_リードを辿って端(string p_最終パス, IEnumerable<string> p_リードパス群)
+        {
+            if (!File.Exists(p_最終パス) || RepeatRMerVerifier.Get_小窓リード索引(p_リードパス群) is not { } l_索引)
+            {
+                return;
+            }
+
+            using var l_計測 = new StageTimer("read-walk-join");
+            var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
+            var l_繋いだ配列群 = ReadWalkJoiner.Get_繋いだ配列群(l_配列群, l_索引, ConfigurationManager.A_実行時引数.A_スレッド数, out var l_統計);
+            if (l_統計.A_繋いだ組数 >= 1)
+            {
+                using var l_書き込み = new FastaWriter(p_最終パス);
+                foreach (var (l_ID, l_配列) in l_繋いだ配列群)
+                {
+                    l_書き込み.V_書き込み(l_ID, l_配列);
+                }
+            }
+
+            Logger.V_出力(メッセージID.リードを辿って端を繋いだ, l_統計.A_対象の端数, l_統計.A_着いた端数, l_統計.A_繋いだ組数, l_統計.A_Nにした塩基数, l_統計.A_端がリードに無い数, l_統計.A_道が無い数, l_統計.A_道が2本以上の数, l_統計.A_ある配列に入った数, l_統計.A_作り物の連なりの数, l_統計.A_打ち切りの数, l_統計.A_戻らない数, l_配列群.Count, l_繋いだ配列群.Count);
         }
 
         /// <summary>

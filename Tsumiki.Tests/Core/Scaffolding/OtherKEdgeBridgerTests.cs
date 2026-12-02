@@ -103,7 +103,7 @@ namespace Tsumiki.Tests.Core
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
             var l_錨表 = OtherKRepeatReplacer.Get_一意な錨の表([("u", l_u), ("x", l_x)]);
 
-            var l_形 = OtherKEdgeBridger.Get_繋ぐ形(l_u, l_x, l_錨表, string.Join('#', l_ほかのk群), l_索引, C_リード長);
+            var l_形 = OtherKEdgeBridger.Get_繋ぐ形(l_u, l_x, l_錨表, new OtherKAnchorIndex(l_ほかのk群, OtherKEdgeBridger.Get_錨を探す窓群(l_u, l_x)), l_索引, C_リード長);
 
             Assert.Equal(p_Is繋ぐ, l_形.HasValue);
             if (l_形 is { } l_繋ぐ形)

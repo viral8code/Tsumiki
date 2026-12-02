@@ -64,6 +64,11 @@ namespace Tsumiki.Cores.Pipeline
             catch (Exception l_例外)
             {
                 Logger.V_出力_エラー(C_項目_Unhandled_Tsumiki_s_method, l_例外);
+                if (Isメモリ不足(l_例外) && ConfigurationManager.A_実行時引数.A_メモリ上限 is { } l_上限)
+                {
+                    Logger.V_出力(メッセージID.メモリ上限で足りなかった, l_上限);
+                }
+
                 return 1;
             }
             finally
@@ -80,6 +85,16 @@ namespace Tsumiki.Cores.Pipeline
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 例外がメモリ不足か (並列処理の中で起きて AggregateException に包まれたものも含む)
+        /// </summary>
+        /// <param name="p_例外">例外</param>
+        /// <returns>メモリ不足なら真</returns>
+        private static bool Isメモリ不足(Exception p_例外)
+        {
+            return p_例外 is OutOfMemoryException || (p_例外 is AggregateException l_束 && l_束.Flatten().InnerExceptions.Any(static x => x is OutOfMemoryException));
+        }
 
         /// <summary>
         /// 引数を解釈してアセンブリを最後まで走らせる
@@ -111,6 +126,11 @@ namespace Tsumiki.Cores.Pipeline
             {
                 Console.WriteLine(HelpText.Get_ヘルプ());
                 return;
+            }
+
+            if (l_引数.A_メモリ上限バイト数 is { } l_上限)
+            {
+                Logger.V_出力(Util.Is成功_適用_ヒープ上限(l_上限) ? メッセージID.メモリ上限を掛けた : メッセージID.メモリ上限を掛けられなかった, l_引数.A_メモリ上限!);
             }
 
             if (l_引数.A_継ぎ目モデル.A_出所 != 継ぎ目モデル.C_組み込みの出所)

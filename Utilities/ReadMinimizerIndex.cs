@@ -74,6 +74,11 @@ namespace Tsumiki.Utilities
         /// </summary>
         private const ulong C_種のマスク = (1UL << (2 * C_種長)) - 1UL;
 
+        /// <summary>
+        /// 数える問い合わせで、最初の窓の種の束がこの項目数を超えたら、問い合わせの中でいちばん小さい束の窓に替える
+        /// </summary>
+        internal const int C_窓を替える束の大きさ = 4_096;
+
         #endregion
 
         #region 内部変数
@@ -271,7 +276,7 @@ namespace Tsumiki.Utilities
                     continue;
                 }
 
-                p_結果[i] = this.Get_出現場所群_種から(p_配列.Slice(i, p_窓長), l_ハッシュ.AsSpan(i, this.A_窓の種数), l_正準値.AsSpan(i, this.A_窓の種数), 1).Count > 0;
+                p_結果[i] = this.Get_出現場所群_束を選んで(p_配列.Slice(i, p_窓長), l_ハッシュ.AsSpan(i, p_窓長 - C_種長 + 1), l_正準値.AsSpan(i, p_窓長 - C_種長 + 1), 1).Count > 0;
             }
         }
 
@@ -283,7 +288,26 @@ namespace Tsumiki.Utilities
         /// <returns>出てくる箇所の数 (上限で頭打ち)</returns>
         public int Get_出現数(ReadOnlySpan<char> p_配列, int p_上限)
         {
-            return this.Get_出現場所群(p_配列, p_上限).Count;
+            if (p_配列.Length < this.A_最短の問い合わせ長)
+            {
+                throw new ArgumentException($"配列は {this.A_最短の問い合わせ長} 塩基以上が要る");
+            }
+
+            Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
+            Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
+            for (var j = 0; j < this.A_窓の種数; j++)
+            {
+                var l_値 = Get_種の値(p_配列.Slice(j, C_種長));
+                if (l_値 < 0L)
+                {
+                    return 0;
+                }
+
+                l_正準値[j] = (uint)l_値;
+                l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
+            }
+
+            return this.Get_出現場所群_束を選んで(p_配列, l_ハッシュ, l_正準値, p_上限).Count;
         }
 
         /// <summary>
@@ -391,27 +415,85 @@ namespace Tsumiki.Utilities
                 l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
             }
 
-            return this.Get_出現場所群_種から(p_配列, l_ハッシュ, l_正準値, p_上限);
+            var (l_最小, l_種) = Get_最小の種(l_ハッシュ, l_正準値);
+            return this.Get_出現場所群_束から(p_配列, l_ハッシュ, l_最小, l_種, Get_下限(this._種, l_種), 0, p_上限);
         }
 
         /// <summary>
-        /// 窓の先頭の種 (15-mer) の正準値とハッシュから、最小ハッシュの種を選んで配列がリードかその逆相補に出てくる場所を、上限まで集める
+        /// 配列がリードかその逆相補に出てくる場所を、上限まで集める (数える問い合わせ用)<br/>
+        /// 最初の窓の種の束が C_窓を替える束の大きさ を超えるときは、配列の中の窓ごとに minimizer の束の大きさを求め、いちばん小さい束の窓で照らす。<br/>
+        /// どの窓の minimizer も、配列を含むリードには索引に入っているので、集まる場所は同じ (並びだけが違いうる)
         /// </summary>
-        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上、A・C・G・T だけ)</param>
-        /// <param name="p_ハッシュ">窓の先頭の A_窓の種数 個の種のハッシュ</param>
-        /// <param name="p_正準値">窓の先頭の A_窓の種数 個の種の正準値</param>
+        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上)</param>
+        /// <param name="p_ハッシュ">配列の先頭からの種のハッシュ (少なくとも A_窓の種数 個。足りなければ要るときに求める)</param>
+        /// <param name="p_正準値">p_ハッシュ と同じ並びの種の正準値</param>
         /// <param name="p_上限">ここまで集めたら打ち切る</param>
         /// <returns>(詰めた配列上の始まり, 逆相補で出てきたか)</returns>
-        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_種から(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ReadOnlySpan<uint> p_正準値, int p_上限)
+        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_束を選んで(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ReadOnlySpan<uint> p_正準値, int p_上限)
+        {
+            var l_窓の種数 = this.A_窓の種数;
+            var (l_最小, l_種) = Get_最小の種(p_ハッシュ[..l_窓の種数], p_正準値[..l_窓の種数]);
+            var l_下 = Get_下限(this._種, l_種);
+            var l_種数 = p_配列.Length - C_種長 + 1;
+            if (l_種数 == l_窓の種数 || !this.Is大きい束(l_種, l_下))
+            {
+                return this.Get_出現場所群_束から(p_配列, p_ハッシュ[..l_窓の種数], l_最小, l_種, l_下, 0, p_上限);
+            }
+
+            var l_全ハッシュ = p_ハッシュ;
+            var l_全正準値 = p_正準値;
+            if (p_ハッシュ.Length < l_種数)
+            {
+                var l_ハッシュ = new ulong[l_種数];
+                var l_正準値 = new uint[l_種数];
+                for (var j = 0; j < l_種数; j++)
+                {
+                    var l_値 = Get_種の値(p_配列.Slice(j, C_種長));
+                    if (l_値 < 0L)
+                    {
+                        return [];
+                    }
+
+                    l_正準値[j] = (uint)l_値;
+                    l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
+                }
+
+                l_全ハッシュ = l_ハッシュ;
+                l_全正準値 = l_正準値;
+            }
+
+            var (l_開始, l_最小の束) = (0, long.MaxValue);
+            for (var s = 0; s + l_窓の種数 <= l_種数 && l_最小の束 > 0L; s++)
+            {
+                var (_, l_窓の種) = Get_最小の種(l_全ハッシュ.Slice(s, l_窓の種数), l_全正準値.Slice(s, l_窓の種数));
+                var l_束 = Get_下限(this._種, l_窓の種 + 1U) - Get_下限(this._種, l_窓の種);
+                if (l_束 < l_最小の束)
+                {
+                    (l_開始, l_最小の束) = (s, l_束);
+                }
+            }
+
+            var l_選んだハッシュ = l_全ハッシュ.Slice(l_開始, l_窓の種数);
+            var (l_選んだ最小, l_選んだ種) = Get_最小の種(l_選んだハッシュ, l_全正準値.Slice(l_開始, l_窓の種数));
+            return this.Get_出現場所群_束から(p_配列, l_選んだハッシュ, l_選んだ最小, l_選んだ種, Get_下限(this._種, l_選んだ種), l_開始, p_上限);
+        }
+
+        /// <summary>
+        /// 窓の種のうちハッシュが最小のもの (同じハッシュなら先のもの) の、ハッシュと正準値
+        /// </summary>
+        /// <param name="p_ハッシュ">窓の種のハッシュ</param>
+        /// <param name="p_正準値">窓の種の正準値</param>
+        /// <returns>最小のハッシュと、その種の正準値</returns>
+        private static (ulong A_最小, uint A_種) Get_最小の種(ReadOnlySpan<ulong> p_ハッシュ, ReadOnlySpan<uint> p_正準値)
         {
             var l_最小 = ulong.MaxValue;
-            for (var j = 0; j < this.A_窓の種数; j++)
+            for (var j = 0; j < p_ハッシュ.Length; j++)
             {
                 l_最小 = Math.Min(l_最小, p_ハッシュ[j]);
             }
 
             var l_種 = uint.MaxValue;
-            for (var j = 0; j < this.A_窓の種数; j++)
+            for (var j = 0; j < p_ハッシュ.Length; j++)
             {
                 if (p_ハッシュ[j] == l_最小)
                 {
@@ -420,21 +502,48 @@ namespace Tsumiki.Utilities
                 }
             }
 
+            return (l_最小, l_種);
+        }
+
+        /// <summary>
+        /// 種の束が C_窓を替える束の大きさ を超えるか (束の先頭からその項目数だけ先が同じ種か)
+        /// </summary>
+        /// <param name="p_種">種の正準値</param>
+        /// <param name="p_下">束の先頭の位置</param>
+        /// <returns>超えれば真</returns>
+        private bool Is大きい束(uint p_種, long p_下)
+        {
+            return p_下 + C_窓を替える束の大きさ < this._種.LongLength && this._種[p_下 + C_窓を替える束の大きさ] == p_種;
+        }
+
+        /// <summary>
+        /// 選んだ窓の minimizer の束を照らし、配列がリードかその逆相補に出てくる場所を、上限まで集める
+        /// </summary>
+        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上、A・C・G・T だけ)</param>
+        /// <param name="p_ハッシュ">選んだ窓の A_窓の種数 個の種のハッシュ</param>
+        /// <param name="p_最小">選んだ窓の最小のハッシュ</param>
+        /// <param name="p_種">最小のハッシュの種の正準値</param>
+        /// <param name="p_下">その種の束の先頭の位置</param>
+        /// <param name="p_窓の開始">選んだ窓の、配列の中での開始 (種の番号)</param>
+        /// <param name="p_上限">ここまで集めたら打ち切る</param>
+        /// <returns>(詰めた配列上の始まり, 逆相補で出てきたか)</returns>
+        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_束から(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ulong p_最小, uint p_種, long p_下, int p_窓の開始, int p_上限)
+        {
             List<(long A_開始, bool A_Is逆鎖)> l_見つけた場所 = [];
             HashSet<(long, bool)> l_見つけた印 = [];
-            var l_下 = Get_下限(this._種, l_種);
-            for (var l_項 = l_下; l_項 < this._種.LongLength && this._種[l_項] == l_種; l_項++)
+            for (var l_項 = p_下; l_項 < this._種.LongLength && this._種[l_項] == p_種; l_項++)
             {
                 var l_場所 = this._位置32?[l_項] ?? this._位置64![l_項];
                 for (var j = 0; j < this.A_窓の種数; j++)
                 {
-                    if (p_ハッシュ[j] != l_最小)
+                    if (p_ハッシュ[j] != p_最小)
                     {
                         continue;
                     }
 
-                    var l_逆鎖の開始 = l_場所 - (p_配列.Length - j - C_種長);
-                    foreach (var (l_開始, l_Is逆鎖) in (ReadOnlySpan<(long, bool)>)[(l_場所 - j, false), (l_逆鎖の開始, true)])
+                    var l_種の位置 = p_窓の開始 + j;
+                    var l_逆鎖の開始 = l_場所 - (p_配列.Length - l_種の位置 - C_種長);
+                    foreach (var (l_開始, l_Is逆鎖) in (ReadOnlySpan<(long, bool)>)[(l_場所 - l_種の位置, false), (l_逆鎖の開始, true)])
                     {
                         if (!this.Is一致(l_開始, p_配列, l_Is逆鎖) || !l_見つけた印.Add((l_開始, l_Is逆鎖)))
                         {

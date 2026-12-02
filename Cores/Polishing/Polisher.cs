@@ -41,6 +41,11 @@ namespace Tsumiki.Cores.Polishing
         private const double C_訂正に必要な占有率 = 0.7D;
 
         /// <summary>
+        /// 対立塩基の占有率が C_訂正に必要な占有率 に届かないとき、票が割れた候補にするのに必要な占有率
+        /// </summary>
+        private const double C_票が割れた候補に要る占有率 = 0.3D;
+
+        /// <summary>
         /// 深度が不足しているとみなす、中央値に対する比
         /// </summary>
         private const double C_深度不足とみなす比 = 0.2D;
@@ -290,7 +295,7 @@ namespace Tsumiki.Cores.Polishing
         }
 
         /// <summary>
-        /// 得票の多数決で書き換える候補を決める (配列はまだ書き換えない)。深度不足の位置と評価できた位置も数える
+        /// 得票の多数決で書き換える候補を決める (配列はまだ書き換えない)。今の塩基のほかで最も多い塩基の占有率が C_訂正に必要な占有率 に届かなくても C_票が割れた候補に要る占有率 以上なら、票が割れた候補にする。深度不足の位置と評価できた位置も数える
         /// </summary>
         /// <param name="p_配列群"></param>
         /// <param name="p_得票"></param>
@@ -330,24 +335,24 @@ namespace Tsumiki.Cores.Polishing
                     }
 
                     var l_起点 = l_位置 * 4;
-                    var l_最多の塩基ID = Consts.塩基ID.A;
-                    var l_最多得票 = l_票[l_起点];
-                    for (var l_塩基ID = Consts.塩基ID.C; l_塩基ID <= Consts.塩基ID.T; l_塩基ID++)
+                    var l_別の塩基ID = Consts.塩基ID.A;
+                    var l_別の塩基の得票 = -1;
+                    for (var l_塩基ID = Consts.塩基ID.A; l_塩基ID <= Consts.塩基ID.T; l_塩基ID++)
                     {
-                        if (l_票[l_起点 + l_塩基ID - 1] > l_最多得票)
+                        if (Util.Get_塩基文字(l_塩基ID) != l_配列[l_位置] && l_票[l_起点 + l_塩基ID - 1] > l_別の塩基の得票)
                         {
-                            l_最多得票 = l_票[l_起点 + l_塩基ID - 1];
-                            l_最多の塩基ID = l_塩基ID;
+                            l_別の塩基の得票 = l_票[l_起点 + l_塩基ID - 1];
+                            l_別の塩基ID = l_塩基ID;
                         }
                     }
 
-                    var l_最多の塩基 = Util.Get_塩基文字(l_最多の塩基ID);
-                    if (l_最多の塩基 == l_配列[l_位置] || l_最多得票 < l_深度 * C_訂正に必要な占有率)
+                    var l_Is票が割れた = l_別の塩基の得票 < l_深度 * C_訂正に必要な占有率;
+                    if (l_Is票が割れた && (l_別の塩基の得票 < C_訂正に必要な深度 || l_別の塩基の得票 < l_深度 * C_票が割れた候補に要る占有率))
                     {
                         continue;
                     }
 
-                    l_候補群.Add(new ポリッシュの書き換え候補(i, l_位置, l_配列[l_位置], l_最多の塩基, l_深度, l_最多得票));
+                    l_候補群.Add(new ポリッシュの書き換え候補(i, l_位置, l_配列[l_位置], Util.Get_塩基文字(l_別の塩基ID), l_深度, l_別の塩基の得票, l_Is票が割れた));
                 }
             }
 
@@ -355,7 +360,7 @@ namespace Tsumiki.Cores.Polishing
         }
 
         /// <summary>
-        /// 候補ごとに写しを見分け、書き換える塩基のリードを別の写しのリードとみた候補を除いて書き換える。候補ごとの見分けと書き換えをログに出す
+        /// 候補ごとに写しを見分け、書き換える塩基のリードを別の写しのリードとみた候補を除いて書き換える。票が割れた候補は、今の塩基のリードを別の写しのリードとみたものだけを書き換える。候補ごとの見分けと書き換えをログに出す
         /// </summary>
         /// <param name="p_ID群">配列の ID (p_配列群 と同じ順)</param>
         /// <param name="p_配列群">書き換える配列</param>
@@ -368,16 +373,29 @@ namespace Tsumiki.Cores.Polishing
         private static long V_書き換え(IReadOnlyList<string> p_ID群, List<char[]> p_配列群, List<ポリッシュの書き換え候補> p_候補群, ReadMapper p_マッパー, string[] p_リードのパス群, int p_最大リード長, int p_スレッド数)
         {
             List<写しの見分けの集計> l_集計群 = p_候補群.Count == 0 ? [] : CopyMixChecker.Get_集計群(p_候補群, p_配列群, p_マッパー, p_リードのパス群, p_最大リード長, p_スレッド数);
-            var l_結果群 = CopyMixChecker.Get_見分けの結果群(l_集計群, C_訂正に必要な深度);
+            var l_結果群 = CopyMixChecker.Get_見分けの結果群(l_集計群, C_訂正に必要な深度, C_訂正に必要な占有率);
             var l_訂正数 = 0L;
             var l_止めた数 = 0;
+            var l_票が割れた数 = 0;
+            var l_票が割れて書き換えた数 = 0;
             for (var i = 0; i < l_集計群.Count; i++)
             {
                 var l_集計 = l_集計群[i];
                 var l_候補 = l_集計.A_候補;
                 var l_ID = p_ID群[l_候補.A_配列番号];
                 Logger.V_出力(メッセージID.ポリッシュの写しの見分け, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_集計.A_書き換える塩基の本数, l_集計.Get_連れた違いの数(true), l_集計.A_今の塩基の本数, l_集計.Get_連れた違いの数(false), l_集計.Get_連れた違いの表記(true), l_集計.Get_連れた違いの表記(false));
-                if (l_結果群[i].A_Is止める)
+                if (l_候補.A_Is票が割れた)
+                {
+                    l_票が割れた数++;
+                    if (l_結果群[i].A_Is止める)
+                    {
+                        continue;
+                    }
+
+                    Logger.V_出力(メッセージID.ポリッシュで票の割れた所を書き換えた, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_集計.Get_連れた違いの数(false, C_訂正に必要な深度, C_訂正に必要な占有率));
+                    l_票が割れて書き換えた数++;
+                }
+                else if (l_結果群[i].A_Is止める)
                 {
                     Logger.V_出力(メッセージID.ポリッシュで別の写しとみて書き換えなかった所, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_候補.A_深度);
                     l_止めた数++;
@@ -395,6 +413,7 @@ namespace Tsumiki.Cores.Polishing
             }
 
             Logger.V_出力(メッセージID.ポリッシュで別の写しとみて止めた数, l_止めた数);
+            Logger.V_出力(メッセージID.ポリッシュで票の割れた候補を書き換えた数, l_票が割れた数, l_票が割れて書き換えた数);
             return l_訂正数;
         }
 

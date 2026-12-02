@@ -15,6 +15,16 @@ namespace Tsumiki.Models.Polishing
         private const int C_連れた違いの最少本数 = 2;
 
         /// <summary>
+        /// 連れた違いとみなすのに要る、その位置に載った組のリードのうち同じ塩基で食い違う割合の下限
+        /// </summary>
+        private const double C_連れた違いの最少占有率 = 0.5D;
+
+        /// <summary>
+        /// 票が割れた候補で、今の塩基のリードを別の写しとみるのに要る、今の塩基の組の揃った連れた違いの数の下限
+        /// </summary>
+        private const int C_今の塩基の組に要る連れた違いの数 = 2;
+
+        /// <summary>
         /// 連れた違いの表記で位置を区切る文字
         /// </summary>
         private const string C_表記の区切り = ",";
@@ -135,6 +145,18 @@ namespace Tsumiki.Models.Polishing
         /// <returns>連れた違いの位置と塩基</returns>
         public List<(int A_位置, char A_塩基)> Get_連れた違い群(bool p_Is書き換える塩基)
         {
+            return this.Get_連れた違い群(p_Is書き換える塩基, C_連れた違いの最少本数, C_連れた違いの最少占有率);
+        }
+
+        /// <summary>
+        /// 候補の位置のほかで、組のリードの p_最少占有率 以上かつ p_最少本数 本以上が同じ塩基で配列と食い違う位置と塩基 (位置の昇順)
+        /// </summary>
+        /// <param name="p_Is書き換える塩基">書き換える塩基の組なら true</param>
+        /// <param name="p_最少本数">食い違うリードの本数の下限</param>
+        /// <param name="p_最少占有率">その位置に載った組のリードのうち、食い違うリードの割合の下限</param>
+        /// <returns>連れた違いの位置と塩基</returns>
+        public List<(int A_位置, char A_塩基)> Get_連れた違い群(bool p_Is書き換える塩基, int p_最少本数, double p_最少占有率)
+        {
             var l_組 = Get_組(p_Is書き換える塩基);
             List<(int A_位置, char A_塩基)> l_違い群 = [];
             for (var l_窓の位置 = 0; l_窓の位置 < this._幅; l_窓の位置++)
@@ -148,7 +170,7 @@ namespace Tsumiki.Models.Polishing
                 for (var l_塩基 = 0; l_塩基 < 4; l_塩基++)
                 {
                     var l_違い = this._違い[l_組][(l_窓の位置 * 4) + l_塩基];
-                    if (l_違い >= C_連れた違いの最少本数 && l_違い * 2 >= l_深さ)
+                    if (l_違い >= p_最少本数 && l_違い >= l_深さ * p_最少占有率)
                     {
                         l_違い群.Add((this._起点 + l_窓の位置, Util.Get_塩基文字((byte)(l_塩基 + Consts.塩基ID.A))));
                     }
@@ -169,6 +191,18 @@ namespace Tsumiki.Models.Polishing
         }
 
         /// <summary>
+        /// 候補の位置のほかで、組のリードの p_最少占有率 以上かつ p_最少本数 本以上が同じ塩基で配列と食い違う位置の数
+        /// </summary>
+        /// <param name="p_Is書き換える塩基">書き換える塩基の組なら true</param>
+        /// <param name="p_最少本数">食い違うリードの本数の下限</param>
+        /// <param name="p_最少占有率">その位置に載った組のリードのうち、食い違うリードの割合の下限</param>
+        /// <returns>連れた違いの数</returns>
+        public int Get_連れた違いの数(bool p_Is書き換える塩基, int p_最少本数, double p_最少占有率)
+        {
+            return this.Get_連れた違い群(p_Is書き換える塩基, p_最少本数, p_最少占有率).Count;
+        }
+
+        /// <summary>
         /// 連れた違いを「位置と塩基」の並びで書く (ログ用)
         /// </summary>
         /// <param name="p_Is書き換える塩基">書き換える塩基の組なら true</param>
@@ -186,6 +220,17 @@ namespace Tsumiki.Models.Polishing
         public bool Is別の写しのリード(int p_今の塩基の最少本数)
         {
             return this.A_今の塩基の本数 >= p_今の塩基の最少本数 && this.Get_連れた違いの数(false) == 0 && this.Get_連れた違いの数(true) > 0;
+        }
+
+        /// <summary>
+        /// 今の塩基のリードを別の写しのリードとみるか (票が割れた候補で使う): 書き換える塩基のリードが p_最少本数 以上あり、そのリードに連れた違いが無く、今の塩基のリードに揃った連れた違い (p_最少本数 本以上かつ p_最少占有率 以上が食い違う位置) が C_今の塩基の組に要る連れた違いの数 か所以上ある
+        /// </summary>
+        /// <param name="p_最少本数">書き換える塩基のリードに要る本数と、揃った連れた違いで食い違うリードに要る本数</param>
+        /// <param name="p_最少占有率">揃った連れた違いで、その位置に載った今の塩基のリードのうち食い違うリードに要る割合</param>
+        /// <returns></returns>
+        public bool Is今の塩基が別の写しのリード(int p_最少本数, double p_最少占有率)
+        {
+            return this.A_書き換える塩基の本数 >= p_最少本数 && this.Get_連れた違いの数(true) == 0 && this.Get_連れた違いの数(false, p_最少本数, p_最少占有率) >= C_今の塩基の組に要る連れた違いの数;
         }
 
         #endregion

@@ -58,19 +58,26 @@ namespace Tsumiki.Cores.Polishing
         }
 
         /// <summary>
-        /// 候補ごとに、書き換える塩基のリードを別の写しとみて書き換えを止めるかを決める。止める条件を満たしても、連れた候補で今の塩基のリードに連れた違いがあれば止めない
+        /// 候補ごとに、書き換える塩基のリードを別の写しとみて書き換えを止めるかを決める。止める条件を満たしても、連れた候補で今の塩基のリードに連れた違いがあれば止めない。票が割れた候補は、今の塩基のリードを別の写しとみなければ止める
         /// </summary>
         /// <param name="p_集計群">候補ごとの集計</param>
-        /// <param name="p_今の塩基の最少本数">今の塩基のリードに要る本数</param>
+        /// <param name="p_最少本数">今の塩基のリードに要る本数 (票が割れた候補では、書き換える塩基のリードに要る本数と、今の塩基のリードの揃った連れた違いに要る本数)</param>
+        /// <param name="p_最少占有率">票が割れた候補で、今の塩基のリードの揃った連れた違いに要る割合</param>
         /// <returns>集計と同じ順の結果</returns>
-        public static 写しの見分けの結果[] Get_見分けの結果群(IReadOnlyList<写しの見分けの集計> p_集計群, int p_今の塩基の最少本数)
+        public static 写しの見分けの結果[] Get_見分けの結果群(IReadOnlyList<写しの見分けの集計> p_集計群, int p_最少本数, double p_最少占有率)
         {
-            var l_位置の集計 = p_集計群.ToDictionary(static x => (x.A_候補.A_配列番号, x.A_候補.A_位置));
+            var l_位置の集計 = p_集計群.Where(static x => !x.A_候補.A_Is票が割れた).ToDictionary(static x => (x.A_候補.A_配列番号, x.A_候補.A_位置));
             var l_結果群 = new 写しの見分けの結果[p_集計群.Count];
             for (var i = 0; i < p_集計群.Count; i++)
             {
                 var l_集計 = p_集計群[i];
-                if (!l_集計.Is別の写しのリード(p_今の塩基の最少本数))
+                if (l_集計.A_候補.A_Is票が割れた)
+                {
+                    l_結果群[i] = new 写しの見分けの結果(!l_集計.Is今の塩基が別の写しのリード(p_最少本数, p_最少占有率), -1);
+                    continue;
+                }
+
+                if (!l_集計.Is別の写しのリード(p_最少本数))
                 {
                     l_結果群[i] = new 写しの見分けの結果(false, -1);
                     continue;

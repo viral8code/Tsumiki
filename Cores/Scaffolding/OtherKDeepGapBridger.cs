@@ -38,11 +38,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_ログの脇の長さ = 60;
 
-        /// <summary>
-        /// ほかの k の contig を連結するときの区切りの文字 (塩基にもギャップ文字にもない文字)
-        /// </summary>
-        private const char C_区切り = '#';
-
         #endregion
 
         #region 公開メソッド
@@ -63,7 +58,7 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_窓長 = Math.Max(ReadMinimizerIndex.C_最短の問い合わせ長, p_リード長 * C_確かめる窓の分子 / C_確かめる窓の分母);
             var l_錨表 = OtherKRepeatReplacer.Get_一意な錨の表(p_配列群);
-            var l_ほかのk = string.Join(C_区切り, p_ほかのkの配列群);
+            var l_ほかのk = new OtherKAnchorIndex(p_ほかのkの配列群, p_配列群.SelectMany(static x => Get_錨を探す窓群(x.A_配列)));
             var l_錨長 = OtherKRepeatReplacer.C_錨長;
             p_繋いだ番号 = [];
             int l_対象数 = 0, l_繋いだ数 = 0, l_畳んだ数 = 0, l_決まらない数 = 0, l_確かめられない数 = 0;
@@ -124,6 +119,21 @@ namespace Tsumiki.Cores.Scaffolding
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// N の列ごとに、元の配列で N の列の左の OtherKEdgeBridger.C_錨を探す長さ と右の C_錨を探す長さ を返す<br/>
+        /// 手前の N の列を繋いで左の片の始めがずれても、ずれた片の錨を探す範囲はこの左の窓に収まる
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <returns>錨を探す窓</returns>
+        private static IEnumerable<string> Get_錨を探す窓群(string p_配列)
+        {
+            foreach (var (l_始め, l_終わり) in OverlapGapFolder.Get_Nの列群(p_配列))
+            {
+                yield return p_配列[Math.Max(0, l_始め - OtherKEdgeBridger.C_錨を探す長さ)..l_始め];
+                yield return p_配列[l_終わり..Math.Min(p_配列.Length, l_終わり + OtherKEdgeBridger.C_錨を探す長さ)];
+            }
+        }
 
         /// <summary>
         /// 左の錨から右の錨まで (左の錨 + 錨の間の配列 + 右の錨) をリードで確かめられるか<br/>

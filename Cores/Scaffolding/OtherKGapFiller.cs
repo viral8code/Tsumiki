@@ -22,7 +22,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 埋める配列の長さの上限
         /// </summary>
-        private const int C_埋める長さの上限 = 2000;
+        internal const int C_埋める長さの上限 = 2000;
 
         /// <summary>
         /// 埋める配列をリードで確かめる窓の長さの、リード長に対する比の分子<br/>

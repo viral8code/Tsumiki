@@ -220,6 +220,57 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 道群・短い順の道群: k-mer があるかを覚える表を 2 つの探しで分け合っても、表を渡さないときと同じ道を返す (U 10 bp × 12 の縦の反復)
+        /// </summary>
+        [Fact]
+        public void 道群_表を分け合っても道は同じ()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_単位 = V_生成_ゲノム(10, C_単位の種);
+            var l_リード = V_リードの窓(Get_反復を挟んだ配列(l_G, l_単位, 12), 150);
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
+            var l_始まり = l_G[(C_反復の位置 - 105)..C_反復の位置];
+            var l_終わり = l_G[C_反復の位置..(C_反復の位置 + 105)];
+            var l_長さの上限 = (2 * 105) + 2000;
+            Dictionary<string, bool> l_表 = [];
+
+            var l_深さ優先 = ReadGraphGapFiller.Get_道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り1);
+            var l_幅優先 = ReadGraphGapFiller.Get_短い順の道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り2);
+            var l_表で深さ優先 = ReadGraphGapFiller.Get_道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り3, l_表);
+            var l_表で幅優先 = ReadGraphGapFiller.Get_短い順の道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り4, l_表);
+
+            Assert.Equal(2, l_深さ優先.Count);
+            Assert.Equal(l_深さ優先, l_表で深さ優先);
+            Assert.Equal(l_幅優先, l_表で幅優先);
+            Assert.Equal((l_Is打ち切り1, l_Is打ち切り2), (l_Is打ち切り3, l_Is打ち切り4));
+            Assert.NotEmpty(l_表);
+        }
+
+        /// <summary>
+        /// 道群: G の連なり (600 bp) に入ると道は上限まで伸びるが、問い合わせる k-mer は連なりの手前の k 個ぶんと連なりの中の 4 つだけなので、表の件数は 4 × (k + 1) 以下に収まる
+        /// </summary>
+        [Fact]
+        public void 道群_同じ塩基の連なりでは同じkmerを表から引く()
+        {
+            const int l_k長 = 45;
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_配列 = l_G[..C_反復の位置] + new string(Consts.塩基コード.G, 600);
+            var l_リード = V_リードの窓(l_配列, 150);
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
+            var l_始まり = l_G[(C_反復の位置 - l_k長)..C_反復の位置];
+            var l_終わり = l_G[(C_反復の位置 - 1000)..(C_反復の位置 - 1000 + l_k長)];
+            var l_長さの上限 = (2 * l_k長) + 2000;
+            Dictionary<string, bool> l_表 = [];
+
+            var l_道群 = ReadGraphGapFiller.Get_道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り, l_表);
+
+            Assert.Empty(l_道群);
+            Assert.False(l_Is打ち切り);
+            Assert.InRange(l_表.Count, 1, 4 * (l_k長 + 1));
+            Assert.True(l_表[new string(Consts.塩基コード.G, l_k長)]);
+        }
+
+        /// <summary>
         /// 埋める形: 左の片の最後の塩基が G と違うと、末尾の k-mer がリードに無いので 10 bp 内へずらし、道を G[1885..2165) にする
         /// </summary>
         [Fact]

@@ -15,7 +15,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// 錨を探す、u の末尾と x の先頭の長さ<br/>
         /// 反復の端では端の近くの k-mer が一意でないので、端から離れた所まで探す
         /// </summary>
-        private const int C_錨を探す長さ = 2000;
+        internal const int C_錨を探す長さ = 2000;
 
         /// <summary>
         /// 試す錨どうしの間隔の下限<br/>
@@ -53,15 +53,15 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_u文字列">u の文字列 (この向きの末尾を繋ぐ)</param>
         /// <param name="p_x文字列">x の文字列 (この向きの先頭を繋ぐ)</param>
         /// <param name="p_錨表">アセンブリの一意な錨の表 (OtherKRepeatReplacer.Get_一意な錨の表)</param>
-        /// <param name="p_ほかのk">ほかの k の contig を区切りで連結した配列</param>
+        /// <param name="p_ほかのk">ほかの k の contig の連結配列と錨の位置の表 (u の末尾と x の先頭の C_錨を探す長さ を窓にしたもの)</param>
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_リード長">代表リード長</param>
         /// <returns>u の末尾から削る長さ、間に入れる配列、x の先頭から削る長さ、左右の錨の位置。繋がなければ null</returns>
-        public static (int A_u側, string A_埋める配列, int A_x側, int A_左の錨, int A_右の錨)? Get_繋ぐ形(string p_u文字列, string p_x文字列, Dictionary<ulong, long> p_錨表, string p_ほかのk, ReadMinimizerIndex p_索引, int p_リード長)
+        public static (int A_u側, string A_埋める配列, int A_x側, int A_左の錨, int A_右の錨)? Get_繋ぐ形(string p_u文字列, string p_x文字列, Dictionary<ulong, long> p_錨表, OtherKAnchorIndex p_ほかのk, ReadMinimizerIndex p_索引, int p_リード長)
         {
             var l_窓長 = Math.Max(ReadMinimizerIndex.C_最短の問い合わせ長, p_リード長 * C_確かめる窓の分子 / C_確かめる窓の分母);
-            var l_左群 = Get_錨の位置群(p_u文字列, p_錨表, true).Where(x => Isほかのkにある(p_ほかのk, p_u文字列.Substring(x, OtherKRepeatReplacer.C_錨長)));
-            var l_右群 = Get_錨の位置群(p_x文字列, p_錨表, false).Where(x => Isほかのkにある(p_ほかのk, p_x文字列.Substring(x, OtherKRepeatReplacer.C_錨長))).ToList();
+            var l_左群 = Get_錨の位置群(p_u文字列, p_錨表, true).Where(x => p_ほかのk.Isある(p_u文字列.Substring(x, OtherKRepeatReplacer.C_錨長)));
+            var l_右群 = Get_錨の位置群(p_x文字列, p_錨表, false).Where(x => p_ほかのk.Isある(p_x文字列.Substring(x, OtherKRepeatReplacer.C_錨長))).ToList();
             foreach (var l_左 in l_左群)
             {
                 var l_左の錨 = p_u文字列.Substring(l_左, OtherKRepeatReplacer.C_錨長);
@@ -69,8 +69,8 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     var l_右の錨 = p_x文字列.Substring(l_右, OtherKRepeatReplacer.C_錨長);
                     HashSet<string> l_間群 = new(StringComparer.Ordinal);
-                    OtherKGapFiller.V_集める_錨の間(p_ほかのk, l_左の錨, l_右の錨, false, l_間群);
-                    OtherKGapFiller.V_集める_錨の間(p_ほかのk, Util.V_逆相補(l_右の錨), Util.V_逆相補(l_左の錨), true, l_間群);
+                    p_ほかのk.V_集める_錨の間(l_左の錨, l_右の錨, false, l_間群);
+                    p_ほかのk.V_集める_錨の間(Util.V_逆相補(l_右の錨), Util.V_逆相補(l_左の錨), true, l_間群);
                     if (l_間群.Count == 0)
                     {
                         continue;
@@ -91,15 +91,16 @@ namespace Tsumiki.Cores.Scaffolding
         #region 内部メソッド
 
         /// <summary>
-        /// 錨か、その逆相補が、ほかの k の連結配列にあるか<br/>
-        /// 無い錨は、どの錨と組んでも錨の間を集められないので、組を試す前に除く
+        /// Get_繋ぐ形 が錨を探す範囲 (u の末尾の C_錨を探す長さ と x の先頭の C_錨を探す長さ) を返す<br/>
+        /// OtherKAnchorIndex に、表に載せる窓として渡す
         /// </summary>
-        /// <param name="p_ほかのk">ほかの k の contig を区切りで連結した配列</param>
-        /// <param name="p_錨">錨</param>
-        /// <returns>あれば真</returns>
-        private static bool Isほかのkにある(string p_ほかのk, string p_錨)
+        /// <param name="p_u文字列">u の文字列</param>
+        /// <param name="p_x文字列">x の文字列</param>
+        /// <returns>u の末尾と x の先頭の窓</returns>
+        internal static IEnumerable<string> Get_錨を探す窓群(string p_u文字列, string p_x文字列)
         {
-            return p_ほかのk.Contains(p_錨, StringComparison.Ordinal) || p_ほかのk.Contains(Util.V_逆相補(p_錨), StringComparison.Ordinal);
+            yield return p_u文字列[Math.Max(0, p_u文字列.Length - C_錨を探す長さ)..];
+            yield return p_x文字列[..Math.Min(C_錨を探す長さ, p_x文字列.Length)];
         }
 
         /// <summary>

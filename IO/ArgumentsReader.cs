@@ -82,6 +82,9 @@ namespace Tsumiki.IO
                         case Consts.引数キー.メモリ予算:
                             l_引数.A_メモリ予算 = p_引数列[l_位置++];
                             break;
+                        case Consts.引数キー.メモリ上限:
+                            l_引数.A_メモリ上限 = p_引数列[l_位置++];
+                            break;
                         case Consts.引数キー.インサートサイズ:
                             l_引数.A_インサートサイズ = int.Parse(p_引数列[l_位置++]);
                             break;
@@ -222,6 +225,11 @@ namespace Tsumiki.IO
                 throw l_例外;
             }
 
+            if (!l_指定済み.Contains(Consts.引数キー.メモリ予算))
+            {
+                l_引数.Set_メモリ上限からのメモリ予算();
+            }
+
             return l_引数;
         }
 
@@ -233,7 +241,7 @@ namespace Tsumiki.IO
         /// <returns>見つかれば理由、無ければ null</returns>
         public static string? Get_相反する指定(IReadOnlySet<string> p_指定済み, Parameters p_引数)
         {
-            return p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.メモリ予算) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.メモリ予算} cannot be used together: {Consts.引数キー.オンメモリ} keeps every k-mer counting run in memory, so the budget would only set the size of each counting pass and would not cap total memory" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.再開) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.再開} cannot be used together: {Consts.引数キー.オンメモリ} leaves no intermediate files to resume from" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.準備のみ) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.準備のみ} cannot be used together: {Consts.引数キー.準備のみ} keeps the prepared reads on disk for a later {Consts.引数キー.再開} run, and {Consts.引数キー.オンメモリ} would discard them" : p_指定済み.Contains(Consts.引数キー.マルチkなし) && p_引数.A_k長一覧.Count > 1 ? $"{Consts.引数キー.マルチkなし} cannot be used with more than one value for {Consts.引数キー.k長}: a comma-separated {Consts.引数キー.k長} asks to try each value and keep the best" : p_指定済み.Contains(Consts.引数キー.インサートサイズ) && p_引数.A_ライブラリ群.Count(x => !string.IsNullOrWhiteSpace(x.A_逆リード)) > 1 ? $"{Consts.引数キー.インサートサイズ} cannot be used with more than one paired library: a single insert size would be applied to every library; omit it to estimate each library separately" : null;
+            return p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.メモリ予算) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.メモリ予算} cannot be used together: {Consts.引数キー.オンメモリ} keeps every k-mer counting run in memory, so the budget would only set the size of each counting pass and would not cap total memory" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.再開) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.再開} cannot be used together: {Consts.引数キー.オンメモリ} leaves no intermediate files to resume from" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.準備のみ) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.準備のみ} cannot be used together: {Consts.引数キー.準備のみ} keeps the prepared reads on disk for a later {Consts.引数キー.再開} run, and {Consts.引数キー.オンメモリ} would discard them" : p_指定済み.Contains(Consts.引数キー.マルチkなし) && p_引数.A_k長一覧.Count > 1 ? $"{Consts.引数キー.マルチkなし} cannot be used with more than one value for {Consts.引数キー.k長}: a comma-separated {Consts.引数キー.k長} asks to try each value and keep the best" : p_指定済み.Contains(Consts.引数キー.インサートサイズ) && p_引数.A_ライブラリ群.Count(x => !string.IsNullOrWhiteSpace(x.A_逆リード)) > 1 ? $"{Consts.引数キー.インサートサイズ} cannot be used with more than one paired library: a single insert size would be applied to every library; omit it to estimate each library separately" : p_引数.A_メモリ上限バイト数 is { } l_上限 && p_指定済み.Contains(Consts.引数キー.メモリ予算) && p_引数.A_メモリ予算バイト数 >= l_上限 ? $"{Consts.引数キー.メモリ予算} must be smaller than {Consts.引数キー.メモリ上限}: the k-mer counting budget is part of the memory under the limit" : null;
         }
 
         #endregion

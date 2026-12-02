@@ -94,6 +94,16 @@ namespace Tsumiki.Models.Foundation
         private const string C_オンメモリのメモリ予算の見出し = "k-mer counting buffer per pass (runs stay in memory, not a total cap)";
 
         /// <summary>
+        /// メモリの上限 (GC のヒープ) の見出し
+        /// </summary>
+        private const string C_メモリ上限の見出し = "memory limit (GC heap)";
+
+        /// <summary>
+        /// メモリの上限を指定しなかったときの表示
+        /// </summary>
+        private const string C_メモリ上限なしの表示 = "none";
+
+        /// <summary>
         /// パス一覧の区切り
         /// </summary>
         private const string C_パス一覧の区切り = ",";
@@ -447,6 +457,16 @@ namespace Tsumiki.Models.Foundation
         public string A_メモリ予算 { get => Util.Get_表示用メモリサイズ(this.A_メモリ予算バイト数); set => this.A_メモリ予算バイト数 = Util.V_変換_メモリサイズ(value); }
 
         /// <summary>
+        /// 実行全体の GC のヒープの上限 (バイト)、指定しなければ null
+        /// </summary>
+        public long? A_メモリ上限バイト数 { get; private set; }
+
+        /// <summary>
+        /// メモリの上限の指定
+        /// </summary>
+        public string? A_メモリ上限 { get => this.A_メモリ上限バイト数 is { } l_バイト数 ? Util.Get_表示用メモリサイズ(l_バイト数) : null; set => this.A_メモリ上限バイト数 = value is null ? null : Util.V_変換_メモリサイズ(value); }
+
+        /// <summary>
         /// 期待インサートサイズ
         /// </summary>
         public int? A_インサートサイズ { get; set; } = null;
@@ -789,6 +809,18 @@ namespace Tsumiki.Models.Foundation
         }
 
         /// <summary>
+        /// k-mer カウント時のメモリ予算を、メモリの上限から決め直す (-mem を指定せず -maxmem を指定したとき)<br/>
+        /// 上限を使えるメモリとみて、その 1/8 を下限と上限の間に収める (Util.Get_メモリ予算)
+        /// </summary>
+        public void Set_メモリ上限からのメモリ予算()
+        {
+            if (this.A_メモリ上限バイト数 is { } l_上限)
+            {
+                this.A_メモリ予算バイト数 = Util.Get_メモリ予算(l_上限, 0L);
+            }
+        }
+
+        /// <summary>
         /// 推定結果から k 長を設定する
         /// </summary>
         /// <param name="p_k長">推定して得られた k 長</param>
@@ -853,6 +885,7 @@ namespace Tsumiki.Models.Foundation
                 quality cutoff: {this.A_クオリティカットオフ}
                 3' quality trimming threshold: {this.A_品質トリム閾値}
                 {(this.A_Isオンメモリ ? C_オンメモリのメモリ予算の見出し : C_メモリ予算の見出し)}: {this.A_メモリ予算}
+                {C_メモリ上限の見出し}: {this.A_メモリ上限 ?? C_メモリ上限なしの表示}
                 insert size: {this.A_インサートサイズ?.ToString() ?? C_インサートサイズ未指定表示}
                 allow ambiguous bases : {this.A_Is曖昧塩基許容}
                 error correction : {this.A_Isエラー訂正}

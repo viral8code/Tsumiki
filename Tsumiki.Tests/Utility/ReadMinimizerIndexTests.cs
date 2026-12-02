@@ -213,6 +213,47 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 最初の窓の種の束が C_窓を替える束の大きさ を超える問い合わせ (G が 45 続いたあとに 20 塩基) も、Get_出現数・Has出現 がリードを総当たりで数えた数と一致する<br/>
+        /// リードは、末尾に G が 60〜110 続く 300 本 (G の 15-mer の束が 4,096 項目を超える) と、問い合わせを 0〜5 本ずつ両方の向きで含む 160 本
+        /// </summary>
+        [Fact]
+        public void Get_出現数_最初の窓の束が大きくても総当たりの数と一致する()
+        {
+            var (l_リード群, l_問い合わせ群) = Get_G_の連なりのデータ(21);
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群);
+
+            foreach (var l_配列 in l_問い合わせ群)
+            {
+                var l_数 = Get_総当たりの数(l_リード群, l_配列);
+                Assert.True(Math.Min(l_数, 1_000) == l_索引.Get_出現数(l_配列, 1_000), l_配列);
+                Assert.True((l_数 > 0) == l_索引.Has出現(l_配列), l_配列);
+            }
+
+            Assert.Contains(l_問い合わせ群, x => Get_総当たりの数(l_リード群, x) > 0);
+            Assert.Contains(l_問い合わせ群, x => Get_総当たりの数(l_リード群, x) == 0);
+        }
+
+        /// <summary>
+        /// 最初の窓の種の束が大きい窓を含む配列でも、全窓の判定がリードを総当たりで探した結果と一致する (問い合わせ 6 つをつないだ配列、窓長 41・52・70)
+        /// </summary>
+        [Fact]
+        public void V_判定_出現_全窓_最初の窓の束が大きくても総当たりと一致する()
+        {
+            var (l_リード群, l_問い合わせ群) = Get_G_の連なりのデータ(22);
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群);
+            var l_配列 = string.Concat(l_問い合わせ群.Take(6));
+            foreach (var l_窓 in new[] { 41, 52, 70 })
+            {
+                var l_結果 = new bool[l_配列.Length - l_窓 + 1];
+                l_索引.V_判定_出現_全窓(l_配列.AsSpan(), l_窓, l_結果.AsSpan());
+                for (var i = 0; i < l_結果.Length; i++)
+                {
+                    Assert.True((Get_総当たりの数(l_リード群, l_配列.Substring(i, l_窓)) > 0) == l_結果[i], $"窓 {l_窓} の開始 {i}");
+                }
+            }
+        }
+
+        /// <summary>
         /// 全窓の判定は、窓長が索引の最短の問い合わせ長に満たない場合と、結果の長さが合わない場合に ArgumentException を投げる
         /// </summary>
         [Fact]
@@ -244,6 +285,61 @@ namespace Tsumiki.Tests.Utility
                 'T' => 'A',
                 _ => 'N'
             })]);
+        }
+
+        /// <summary>
+        /// G の連なりのリードと、G が 45 続いたあとに 20 塩基が続く問い合わせを作る<br/>
+        /// リードは、乱数の 30〜60 塩基のあとに G が 60〜110 続く 300 本 (半分は逆相補) と、乱数の 20 塩基 + 問い合わせ + 乱数の 30 塩基を、問い合わせごとに 0〜5 本 (向きは交互)。<br/>
+        /// 問い合わせは 32 個 (半分は逆相補の向きで問い合わせる)
+        /// </summary>
+        /// <param name="p_種">乱数の種</param>
+        /// <returns>(リード群, 問い合わせ群)</returns>
+        private static (List<string> A_リード群, List<string> A_問い合わせ群) Get_G_の連なりのデータ(int p_種)
+        {
+            var l_乱数 = new Random(p_種);
+            string Get_乱数の配列(int p_長さ) => new([.. Enumerable.Range(0, p_長さ).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
+            var l_リード群 = new List<string>();
+            for (var i = 0; i < 300; i++)
+            {
+                var l_リード = Get_乱数の配列(l_乱数.Next(30, 61)) + new string(Consts.塩基コード.G, l_乱数.Next(60, 111));
+                l_リード群.Add(i % 2 == 0 ? l_リード : Get_逆相補(l_リード));
+            }
+
+            var l_問い合わせ群 = new List<string>();
+            for (var i = 0; i < 32; i++)
+            {
+                var l_配列 = new string(Consts.塩基コード.G, 45) + Get_乱数の配列(20);
+                for (var n = 0; n < i % 6; n++)
+                {
+                    var l_リード = Get_乱数の配列(20) + l_配列 + Get_乱数の配列(30);
+                    l_リード群.Add(n % 2 == 0 ? l_リード : Get_逆相補(l_リード));
+                }
+
+                l_問い合わせ群.Add(i % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
+            }
+
+            return (l_リード群, l_問い合わせ群);
+        }
+
+        /// <summary>
+        /// リードの中に、配列か逆相補が出てくる場所の数を総当たりで数える (重なりも別に数える)
+        /// </summary>
+        /// <param name="p_リード群">リード群</param>
+        /// <param name="p_配列">配列</param>
+        /// <returns>出てくる場所の数</returns>
+        private static int Get_総当たりの数(List<string> p_リード群, string p_配列)
+        {
+            var l_逆 = Get_逆相補(p_配列);
+            var l_数 = 0;
+            foreach (var l_リード in p_リード群)
+            {
+                for (var i = 0; i + p_配列.Length <= l_リード.Length; i++)
+                {
+                    l_数 += (l_リード.AsSpan(i, p_配列.Length).SequenceEqual(p_配列) ? 1 : 0) + (l_リード.AsSpan(i, p_配列.Length).SequenceEqual(l_逆) ? 1 : 0);
+                }
+            }
+
+            return l_数;
         }
 
         /// <summary>
