@@ -143,9 +143,74 @@ namespace Tsumiki.Tests.Utility
             }
         }
 
+        /// <summary>
+        /// 同じ 30 塩基を通って別の場所へ繋がった継ぎ目では、リードが違う配列へ続いていると判定する
+        /// </summary>
+        /// <param name="p_Is逆鎖">配列を逆相補で調べるか</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Has食い違う続き_別の場所へ繋がった継ぎ目はtrue(bool p_Is逆鎖)
+        {
+            var (l_甲, l_同じ, l_乙) = (Get_乱数配列(1, 400), Get_乱数配列(2, 30), Get_乱数配列(3, 400));
+            var l_検証器 = this.Get_検証器(l_甲 + l_同じ + Get_乱数配列(4, 400), Get_乱数配列(5, 400) + l_同じ + l_乙);
+            var l_配列 = p_Is逆鎖 ? Get_逆相補(l_甲 + l_同じ + l_乙) : l_甲 + l_同じ + l_乙;
+            List<(int A_開始, int A_終了)> l_範囲 = [];
+            l_検証器.V_収集_未観測の連続範囲(l_配列, 1, l_範囲);
+            Assert.True(l_検証器.Has食い違う続き(l_配列, Assert.Single(l_範囲)));
+        }
+
+        /// <summary>
+        /// リードが途切れているだけの所は、リードが違う配列へ続いているとは判定しない
+        /// </summary>
+        [Fact]
+        public void Has食い違う続き_リードが途切れているだけならfalse()
+        {
+            var (l_甲, l_乙) = (Get_乱数配列(1, 400), Get_乱数配列(3, 400));
+            var l_検証器 = this.Get_検証器(l_甲 + l_乙[..20], l_甲[^10..] + l_乙);
+            List<(int A_開始, int A_終了)> l_範囲 = [];
+            l_検証器.V_収集_未観測の連続範囲(l_甲 + l_乙, 1, l_範囲);
+            Assert.False(l_検証器.Has食い違う続き(l_甲 + l_乙, Assert.Single(l_範囲)));
+        }
+
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// それぞれの配列を端から端まで覆うリードから、索引を使う検証器を作る
+        /// </summary>
+        /// <param name="p_配列群">リードの元になる配列</param>
+        /// <returns></returns>
+        private RepeatRMerVerifier Get_検証器(params string[] p_配列群)
+        {
+            var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_reads_fq);
+            using (var l_書き込み = new StreamWriter(l_パス))
+            {
+                foreach (var l_配列 in p_配列群)
+                {
+                    for (var i = 0; i + 100 <= l_配列.Length; i += 5)
+                    {
+                        l_書き込み.WriteLine($"@r\n{l_配列.AsSpan(i, 100)}\n+\n{new string('I', 100)}");
+                    }
+                }
+            }
+
+            RepeatRMerVerifier.A_Is索引使用 = true;
+            return RepeatRMerVerifier.V_構築([l_パス], 41);
+        }
+
+        /// <summary>
+        /// 種を決めた乱数の塩基配列
+        /// </summary>
+        /// <param name="p_種">乱数の種</param>
+        /// <param name="p_長さ">長さ</param>
+        /// <returns></returns>
+        private static string Get_乱数配列(int p_種, int p_長さ)
+        {
+            var l_乱数 = new Random(p_種);
+            return new string([..Enumerable.Range(0, p_長さ).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
+        }
 
         /// <summary>
         /// 逆相補

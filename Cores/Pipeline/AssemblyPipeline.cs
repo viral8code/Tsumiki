@@ -161,7 +161,8 @@ namespace Tsumiki.Cores.Pipeline
             if (p_引数.A_Is救済kmer使用)
             {
                 Logger.V_出力(メッセージID.低カバレッジ架橋開始);
-                _ = LowCoverageBridger.Get_架橋kmer数(l_kmerインデックス, p_k長, p_リード長);
+                var l_延長下限 = ConfigurationManager.A_スペクトルモデル is { } l_モデル && l_モデル.A_カットオフ < p_引数.A_kmerカットオフ ? l_モデル.A_カットオフ : 0UL;
+                _ = LowCoverageBridger.Get_架橋kmer数(l_kmerインデックス, p_k長, p_リード長, l_延長下限);
             }
 
             l_kmerインデックス.V_解放_控え();

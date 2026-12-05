@@ -170,20 +170,108 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 合流先の信頼できる k-mer に既に別の入口があるなら架橋しない
+        /// 合流先の信頼できる k-mer に既に別の入口があるときは、谷の k-mer が 3 本以上なら合流させ、2 本なら足さない
         /// </summary>
-        [Fact]
-        public void V_合流先に別の入口があれば架橋しない()
+        /// <param name="p_最も浅い深さ">谷の途中の 1 個の出現回数</param>
+        /// <param name="p_期待数">足されるはずの k-mer の数</param>
+        [Theory]
+        [InlineData(3, 9)]
+        [InlineData(2, 0)]
+        public void V_合流先に別の入口があれば3本以上の道だけ足す(int p_最も浅い深さ, int p_期待数)
         {
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_谷つき(l_索引, C_主配列);
+            for (var i = 0; i + C_k長 <= C_主配列.Length; i++)
+            {
+                V_登録(l_索引, Get_kmer(C_主配列, i), i is < C_谷の先頭 or > C_谷の末尾 ? C_主経路の深さ : i == C_谷の末尾 ? p_最も浅い深さ : C_谷の深さ);
+            }
+
             var l_合流先 = C_主配列.Substring(C_谷の末尾 + 1, C_k長);
             var l_枝 = C_塩基配列_TGTTTGCA + C_項目_G + l_合流先[..^1];
             Assert.NotEqual(C_主配列[C_谷の末尾], l_枝[^C_k長]);
             V_登録_全kmer(l_索引, l_枝, C_主経路の深さ);
             l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
-            var l_追加数 = LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null);
-            Assert.Equal(0, l_追加数);
+            Assert.Equal(p_期待数, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null));
+        }
+
+        /// <summary>
+        /// 延長下限を渡すと、合流しない行き止まりの続きを、出現回数が下限以上のあいだ足す
+        /// </summary>
+        /// <param name="p_延長下限">伸ばす k-mer の出現回数の下限</param>
+        /// <param name="p_期待数">足されるはずの k-mer の数</param>
+        [Theory]
+        [InlineData(3UL, 6)]
+        [InlineData(5UL, 0)]
+        public void V_合流しない続きは延長下限以上なら足す(ulong p_延長下限, int p_期待数)
+        {
+            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
+            V_登録_全kmer(l_索引, C_主配列, C_主経路の深さ);
+            V_登録_全kmer(l_索引, C_主配列[^(C_k長 - 1)..] + C_塩基配列_CGTCGA, C_谷の深さ);
+            l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
+            Assert.Equal(p_期待数, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null, p_延長下限));
+            Assert.Equal(p_期待数 > 0, l_索引.Haskmer(Get_kmer(C_主配列[^(C_k長 - 1)..] + C_塩基配列_CGTCGA, C_塩基配列_CGTCGA.Length - 1)));
+        }
+
+        /// <summary>
+        /// 続きの途中で出現回数が延長下限を割ったら、その手前まで足す
+        /// </summary>
+        [Fact]
+        public void V_延長は出現回数が下限を割る手前で止まる()
+        {
+            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
+            V_登録_全kmer(l_索引, C_主配列, C_主経路の深さ);
+            var l_続き = C_主配列[^(C_k長 - 1)..] + C_塩基配列_CGTCGA;
+            for (var i = 0; i + C_k長 <= l_続き.Length; i++)
+            {
+                V_登録(l_索引, Get_kmer(l_続き, i), i < 4 ? C_谷の深さ : 2);
+            }
+
+            l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
+            Assert.Equal(4, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null, 3UL));
+            Assert.True(l_索引.Haskmer(Get_kmer(l_続き, 3)));
+            Assert.False(l_索引.Haskmer(Get_kmer(l_続き, 4)));
+        }
+
+        /// <summary>
+        /// 続きが、別の入口のある信頼できる k-mer に入るなら、途中で止めずに合流させる
+        /// </summary>
+        [Fact]
+        public void V_続きがほかの配列の途中に入るなら合流させる()
+        {
+            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
+            V_登録_全kmer(l_索引, C_主配列, C_主経路の深さ);
+            V_登録_全kmer(l_索引, C_主配列[^(C_k長 - 1)..] + C_塩基配列_CGTCGA + C_主配列.Substring(C_谷の先頭, C_k長), C_谷の深さ);
+            l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
+            Assert.Equal(12, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null, 3UL));
+        }
+
+        /// <summary>
+        /// 分岐してすぐの行き止まり (読み誤りの枝) は、続きがあっても延長しない
+        /// </summary>
+        [Fact]
+        public void V_短い枝の行き止まりは延長しない()
+        {
+            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
+            V_登録_全kmer(l_索引, C_主配列, C_主経路の深さ);
+            var l_枝 = C_主配列.Substring(10, C_k長 - 1) + C_項目_G + C_塩基配列_CGTCGA;
+            V_登録_全kmer(l_索引, l_枝[..(C_k長 + 2)], C_主経路の深さ);
+            V_登録_全kmer(l_索引, l_枝[3..], C_谷の深さ);
+            l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
+            Assert.Equal(0, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null, 3UL));
+        }
+
+        /// <summary>
+        /// 谷の両側から伸ばした道が途中で重なっても、どちら向きからも一本道に決まらないなら、k-mer を 1 つあけて繋がない
+        /// </summary>
+        [Fact]
+        public void V_両側から伸ばした道どうしは繋がない()
+        {
+            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
+            V_登録_谷つき(l_索引, C_主配列);
+            V_登録(l_索引, Get_kmer(C_主配列[..27] + C_項目_G, 20), C_谷の深さ);
+            V_登録(l_索引, Get_kmer(C_項目_G + C_主配列[17..], 0), C_谷の深さ);
+            l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
+            Assert.Equal(C_谷の末尾 - C_谷の先頭, LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null, 3UL));
+            _ = Assert.Single(Enumerable.Range(C_谷の先頭, C_谷の末尾 - C_谷の先頭 + 1), x => !l_索引.Haskmer(Get_kmer(C_主配列, x)));
         }
 
         #endregion

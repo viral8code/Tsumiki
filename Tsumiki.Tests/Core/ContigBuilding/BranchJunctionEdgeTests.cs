@@ -1,9 +1,10 @@
-﻿using Tsumiki.Core;
+﻿using Tsumiki.Commons;
+using Tsumiki.Core;
 
 namespace Tsumiki.Tests.Core
 {
     /// <summary>
-    /// contig が分岐のある継ぎ目で通った辺を取り出す処理の検証
+    /// グラフの分岐のある継ぎ目の辺を取り出す処理の検証
     /// </summary>
     public class BranchJunctionEdgeTests
     {
@@ -39,7 +40,7 @@ namespace Tsumiki.Tests.Core
         #region 公開メソッド
 
         /// <summary>
-        /// 入次数 2 の頂点へ入る継ぎ目だけを (k+1) -mer で返し、一本道の継ぎ目は返さない
+        /// 入次数 2 の頂点へ入る辺を 2 本とも両向きの (k+1) -mer で返し、一本道の辺は返さない
         /// </summary>
         [Fact]
         public void V_入次数2の頂点へ入る継ぎ目だけを返す()
@@ -51,12 +52,11 @@ namespace Tsumiki.Tests.Core
             var (l_グラフ, l_unitig配列) = RepeatGraphFixture.Get_グラフ(C_k長, l_反復, l_入口1, l_入口2, l_出口);
             Assert.Equal(2, l_グラフ.Get_入次数(Get_頂点(1)));
             Assert.Equal([Get_頂点(4)], l_グラフ.A_出辺[Get_頂点(1)]);
-            var l_辺 = ContigMaker.Get_分岐の継ぎ目(l_グラフ, l_unitig配列, [Get_頂点(2), Get_頂点(1), Get_頂点(4)], C_k長).ToList();
-            Assert.Equal([l_入口1[^C_k長..] + l_反復[C_k長 - 1]], l_辺);
+            Assert.Equal(Get_両向き(l_入口1[^C_k長..] + l_反復[C_k長 - 1], l_入口2[^C_k長..] + l_反復[C_k長 - 1]), [.. ContigMaker.Get_分岐の継ぎ目(l_グラフ, l_unitig配列, C_k長)]);
         }
 
         /// <summary>
-        /// 出次数 2 の頂点から出る継ぎ目を返す
+        /// 出次数 2 の頂点から出る辺を 2 本とも両向きで返し、一本道の辺は返さない
         /// </summary>
         [Fact]
         public void V_出次数2の頂点から出る継ぎ目を返す()
@@ -67,8 +67,7 @@ namespace Tsumiki.Tests.Core
             var l_出口2 = l_反復[^(C_k長 - 1)..] + C_項目_T + RepeatGraphFixture.Get_乱数配列(11, 5204);
             var (l_グラフ, l_unitig配列) = RepeatGraphFixture.Get_グラフ(C_k長, l_反復, l_入口, l_出口1, l_出口2);
             Assert.Equal(2, l_グラフ.A_出辺[Get_頂点(1)].Count);
-            var l_辺 = ContigMaker.Get_分岐の継ぎ目(l_グラフ, l_unitig配列, [Get_頂点(2), Get_頂点(1), Get_頂点(4)], C_k長).ToList();
-            Assert.Equal([l_反復[^C_k長..] + l_出口2[C_k長 - 1]], l_辺);
+            Assert.Equal(Get_両向き(l_反復[^C_k長..] + l_出口1[C_k長 - 1], l_反復[^C_k長..] + l_出口2[C_k長 - 1]), [.. ContigMaker.Get_分岐の継ぎ目(l_グラフ, l_unitig配列, C_k長)]);
         }
 
         #endregion
@@ -83,6 +82,16 @@ namespace Tsumiki.Tests.Core
         private static int Get_頂点(int p_ID)
         {
             return ContigMaker.Get_頂点番号(p_ID);
+        }
+
+        /// <summary>
+        /// 辺とその逆相補の集合
+        /// </summary>
+        /// <param name="p_辺群"></param>
+        /// <returns></returns>
+        private static HashSet<string> Get_両向き(params string[] p_辺群)
+        {
+            return [.. p_辺群, .. p_辺群.Select(Util.V_逆相補)];
         }
 
         #endregion

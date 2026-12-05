@@ -53,6 +53,16 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
+        /// ライブラリごとに、ペアの塩基列の組を順に流す
+        /// </summary>
+        /// <param name="p_ライブラリ群">順リードと逆リードのパス (シングルエンドは逆リードが空)</param>
+        /// <returns>(リード 1, リード 2) の組、シングルエンドは相方を空文字にして流す</returns>
+        public static IEnumerable<(string A_順リード, string A_逆リード)> Get_全ペア塩基列(IEnumerable<(string A_順リード, string A_逆リード)> p_ライブラリ群)
+        {
+            return p_ライブラリ群.SelectMany(x => string.IsNullOrWhiteSpace(x.A_逆リード) ? Get_生リード列(x.A_順リード).Select(y => (y, string.Empty)) : Get_ペア塩基列(x.A_順リード, x.A_逆リード));
+        }
+
+        /// <summary>
         /// 次の 1 リードを読み込んで返す
         /// </summary>
         /// <returns>読み込んだリード</returns>

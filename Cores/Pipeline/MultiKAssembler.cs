@@ -134,6 +134,7 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
+            l_実行結果一覧 = CircleReconciler.Get_環をそろえた結果(l_実行結果一覧, p_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力 ?? p_引数)), p_リード長 ?? 0, FastqReader.Get_全ペア塩基列((p_原入力 ?? p_引数).A_ライブラリ群));
             RepeatRMerVerifier.V_解放_共有索引();
             if (l_実行結果一覧.Count == 0)
             {
@@ -175,7 +176,7 @@ namespace Tsumiki.Cores.Pipeline
                 };
             }
 
-            var l_最良 = AssemblySelector.Get_最良(l_候補)!.Value;
+            var l_最良 = AssemblySelector.Get_最良(l_候補, p_Is骨格: true)!.Value;
             AssemblySelector.V_出力_候補一覧(l_候補, l_最良.A_実行結果);
             Logger.V_出力(メッセージID.採用したk, l_最良.A_実行結果.A_k長);
             var l_採用 = (p_引数.A_Isマージ ? Get_統合結果(l_最良, l_候補, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ, (p_原入力 ?? p_引数).A_ライブラリ群, p_引数.A_継ぎ目モデル) : null) ?? l_最良.A_実行結果 with
@@ -556,7 +557,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.統合前の評価, p_最良.A_評価);
             Logger.V_出力(メッセージID.統合後の評価, l_統合の評価);
             var (l_実行結果, l_評価) = AssemblySelector.Get_最良([p_最良, (l_統合結果, l_統合の評価)])!.Value;
-            if (l_実行結果.A_最終パス != l_統合パス)
+            if (l_実行結果.A_最終パス != l_統合パス && !AssemblySelector.Is本数だけ減った(p_最良.A_評価, l_統合の評価))
             {
                 Logger.V_出力(メッセージID.統合が骨格に勝てず);
                 return null;

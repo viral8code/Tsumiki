@@ -11,7 +11,7 @@ namespace Tsumiki.Core
         #region プロパティ
 
         /// <summary>
-        /// 書き出した contig が分岐のある継ぎ目で通った辺 ((k+1)-mer、両向き)
+        /// グラフの分岐のある継ぎ目の辺 ((k+1)-mer、両向き)
         /// </summary>
         public HashSet<string> A_分岐の継ぎ目 { get; } = new(StringComparer.Ordinal);
 
@@ -20,32 +20,30 @@ namespace Tsumiki.Core
         #region 公開メソッド
 
         /// <summary>
-        /// walk が分岐のある継ぎ目で通った辺を (k+1)-mer で返す
+        /// 出る枝が 2 本以上の unitig から出る辺と、入る枝が 2 本以上の unitig へ入る辺を、(k+1)-mer で返す
         /// </summary>
         /// <param name="p_グラフ"></param>
-        /// <param name="p_unitig配列"></param>
-        /// <param name="p_walk順"></param>
+        /// <param name="p_unitig配列">頂点番号順の配列</param>
         /// <param name="p_k長"></param>
         /// <returns></returns>
-        public static IEnumerable<string> Get_分岐の継ぎ目(UnitigGraph p_グラフ, IReadOnlyList<string> p_unitig配列, IReadOnlyList<int> p_walk順, int p_k長)
+        public static IEnumerable<string> Get_分岐の継ぎ目(UnitigGraph p_グラフ, IReadOnlyList<string> p_unitig配列, int p_k長)
         {
-            for (var w = 1; w < p_walk順.Count; w++)
+            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
             {
-                var l_前 = p_walk順[w - 1];
-                var l_次 = p_walk順[w];
-                if (p_グラフ.A_出辺[l_前].Count < 2 && p_グラフ.Get_入次数(l_次) < 2)
+                var l_前の配列 = p_unitig配列[v];
+                if (l_前の配列.Length < p_k長)
                 {
                     continue;
                 }
 
-                var l_前の配列 = p_unitig配列[l_前];
-                var l_次の配列 = p_unitig配列[l_次];
-                if (l_前の配列.Length < p_k長 || l_次の配列.Length < p_k長)
+                foreach (var l_次 in p_グラフ.A_出辺[v])
                 {
-                    continue;
+                    var l_次の配列 = p_unitig配列[l_次];
+                    if (l_次の配列.Length >= p_k長 && (p_グラフ.A_出辺[v].Count >= 2 || p_グラフ.Get_入次数(l_次) >= 2))
+                    {
+                        yield return string.Concat(l_前の配列.AsSpan(l_前の配列.Length - p_k長), l_次の配列.AsSpan(p_k長 - 1, 1));
+                    }
                 }
-
-                yield return string.Concat(l_前の配列.AsSpan(l_前の配列.Length - p_k長), l_次の配列.AsSpan(p_k長 - 1, 1));
             }
         }
 

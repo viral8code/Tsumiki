@@ -196,27 +196,30 @@ namespace Tsumiki.Tests.Core
         {
             var l_確定辺 = V_構築_鎖の確定辺();
 
-            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false);
+            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false, _ => false);
 
             Assert.Equal(2, l_外した数);
             Assert.All(l_確定辺, x => Assert.Null(x));
         }
 
         /// <summary>
-        /// 多コピーの contig の片端にだけ確定辺があるなら、残す
+        /// 多コピーの contig の片端にだけ確定辺があるとき、もう片端の行き先が分かれていれば外し、そうでなければ残す
         /// </summary>
-        [Fact]
-        public void V_外す_多コピーを通り抜ける辺_片端だけなら残す()
+        /// <param name="p_Is行き先が分かれる">多コピーの contig の、確定辺の無い端の行き先が分かれているか</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void V_外す_多コピーを通り抜ける辺_片端だけなら行き先が分かれるときだけ外す(bool p_Is行き先が分かれる)
         {
             var l_確定辺 = new (int A_行き先, int A_ギャップ長)?[8];
             l_確定辺[2] = (4, 0);
             l_確定辺[5] = (3, 0);
 
-            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false);
+            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false, x => p_Is行き先が分かれる && x == 4);
 
-            Assert.Equal(0, l_外した数);
-            Assert.Equal((4, 0), l_確定辺[2]);
-            Assert.Equal((3, 0), l_確定辺[5]);
+            Assert.Equal(p_Is行き先が分かれる ? 1 : 0, l_外した数);
+            Assert.Equal(p_Is行き先が分かれる ? null : (4, 0), l_確定辺[2]);
+            Assert.Equal(p_Is行き先が分かれる ? null : (3, 0), l_確定辺[5]);
         }
 
         /// <summary>
@@ -227,7 +230,7 @@ namespace Tsumiki.Tests.Core
         {
             var l_確定辺 = V_構築_鎖の確定辺();
 
-            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, _ => false, (_, _) => false);
+            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, _ => false, (_, _) => false, _ => false);
 
             Assert.Equal(0, l_外した数);
             Assert.Equal(V_構築_鎖の確定辺(), l_確定辺);
@@ -241,7 +244,7 @@ namespace Tsumiki.Tests.Core
         {
             var l_確定辺 = V_構築_鎖の確定辺();
 
-            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (x, y) => x == 2 && y == 6);
+            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (x, y) => x == 2 && y == 6, _ => false);
 
             Assert.Equal(0, l_外した数);
             Assert.Equal(V_構築_鎖の確定辺(), l_確定辺);
@@ -258,7 +261,7 @@ namespace Tsumiki.Tests.Core
             l_確定辺[8] = (10, 10);
             l_確定辺[11] = (9, 10);
 
-            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false);
+            var l_外した数 = Scaffolder.V_外す_多コピーを通り抜ける辺(l_確定辺, x => x == 2, (_, _) => false, _ => false);
 
             Assert.Equal(2, l_外した数);
             Assert.All(l_確定辺[..8], x => Assert.Null(x));

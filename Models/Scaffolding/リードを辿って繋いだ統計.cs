@@ -15,5 +15,6 @@
     /// <param name="A_作り物の連なりの数">同じ塩基が長く続く k-mer に入った端の数</param>
     /// <param name="A_打ち切りの数">進めた回数が上限を超えた端の数</param>
     /// <param name="A_戻らない数">着いた端から逆に辿ると同じ形で戻らない端の数</param>
-    internal readonly record struct リードを辿って繋いだ統計(int A_対象の端数, int A_着いた端数, int A_繋いだ組数, int A_Nにした塩基数, int A_端がリードに無い数, int A_道が無い数, int A_道が2本以上の数, int A_ある配列に入った数, int A_作り物の連なりの数, int A_打ち切りの数, int A_戻らない数);
+    /// <param name="A_外した短い配列数">繋いだ道に k-mer がすべて入ったので外した、対象の最短長未満の配列の数</param>
+    internal readonly record struct リードを辿って繋いだ統計(int A_対象の端数, int A_着いた端数, int A_繋いだ組数, int A_Nにした塩基数, int A_端がリードに無い数, int A_道が無い数, int A_道が2本以上の数, int A_ある配列に入った数, int A_作り物の連なりの数, int A_打ち切りの数, int A_戻らない数, int A_外した短い配列数);
 }

@@ -274,7 +274,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_標本 = l_ライブラリ < p_contig構築.A_同一unitig標本群.Count ? p_contig構築.A_同一unitig標本群[l_ライブラリ] : [];
                 var l_リード長群 = ConfigurationManager.A_実行時引数.A_ライブラリのリード長;
                 var l_この長さ = l_ライブラリ < l_リード長群.Count && l_リード長群[l_ライブラリ] > 0 ? l_リード長群[l_ライブラリ] : p_リード長 ?? (l_インサートサイズ群[l_ライブラリ] > 0 ? l_インサートサイズ群[l_ライブラリ] : this.A_有効インサートサイズ!.Value);
-                l_モデル群[l_ライブラリ] = new PairedDistanceModel(l_標本, l_この長さ);
+                l_モデル群[l_ライブラリ] = new PairedDistanceModel(l_標本, l_この長さ, l_unitig長);
                 l_較正器群[l_ライブラリ] = 証拠較正器.Get_較正器(l_標本, l_この長さ, l_unitig長);
                 if (l_ライブラリ数 > 1)
                 {
@@ -308,7 +308,7 @@ namespace Tsumiki.Cores.Scaffolding
                         continue;
                     }
 
-                    var (l_一貫した本数, l_ギャップ長) = l_モデル群[l_ライブラリ].Get_一貫した支持(l_項目.A_既知長標本);
+                    var (l_一貫した本数, l_ギャップ長) = l_モデル群[l_ライブラリ].Get_一貫した支持(l_項目.A_既知長標本, ConfigurationManager.A_実行時引数.A_k長 - 1);
                     l_本数群?[l_ライブラリ] = l_一貫した本数;
                     if (l_一貫した本数 <= l_最良本数)
                     {
@@ -391,7 +391,7 @@ namespace Tsumiki.Cores.Scaffolding
             Logger.V_出力(メッセージID.閾値後のscaffold辺, l_確定数, l_相互一意で棄却した数, l_確定数 - l_相互一意で棄却した数);
             _ = V_外す_環状に触れる辺(l_確定辺, this.Is環状);
             var l_多コピーのcontig = Get_多コピーのcontig(l_配置, p_contig構築.A_多コピー未解決の頂点);
-            var l_多コピーで外した数 = V_外す_多コピーを通り抜ける辺(l_確定辺, l_多コピーのcontig.Contains, (x, y) => l_隣接[x].Exists(z => z.A_行き先 == y && z.A_支持数 >= l_最小証拠数));
+            var l_多コピーで外した数 = V_外す_多コピーを通り抜ける辺(l_確定辺, l_多コピーのcontig.Contains, (x, y) => l_隣接[x].Exists(z => z.A_行き先 == y && z.A_支持数 >= l_最小証拠数), x => l_隣接[x].Count(y => y.A_支持数 >= l_最小証拠数) > 1 && Get_優勢な候補(l_隣接[x], l_優勢閾値, l_最小証拠数) is null);
             if (l_多コピーで外した数 > 0)
             {
                 Logger.V_出力(メッセージID.多コピーのcontigを通り抜ける辺を外した, l_多コピーで外した数);
@@ -1296,13 +1296,15 @@ namespace Tsumiki.Cores.Scaffolding
 
         /// <summary>
         /// 多コピーの contig の両端に確定辺があるとき、その 2 つの継ぎ目を外す (どの入口がどの出口に続くかは分からないので、通り抜けない)<br/>
-        /// 両隣の contig を直接結ぶペアの支持があれば、入口と出口の組が分かっているので外さない
+        /// 両隣の contig を直接結ぶペアの支持があれば、入口と出口の組が分かっているので外さない<br/>
+        /// 片端だけに確定辺があり、もう片端の行き先が 2 つ以上に分かれて決まらないときも、その継ぎ目を外す (手前にも 2 本来るはずで、片方だけを繋ぐと続きが別のコピーのものになる)
         /// </summary>
         /// <param name="p_確定辺">頂点ごとの確定辺 (外した所は null にする)</param>
         /// <param name="p_Is多コピー">contig ID が多コピーの contig か</param>
         /// <param name="p_Has直接の支持">始点の頂点から終点の頂点へ、間の contig を飛び越えて結ぶペアの支持があるか</param>
+        /// <param name="p_Is行き先が分かれる">頂点の行き先の候補が 2 つ以上あり、優劣が付かないか</param>
         /// <returns>外した継ぎ目の数</returns>
-        internal static int V_外す_多コピーを通り抜ける辺((int A_行き先, int A_ギャップ長)?[] p_確定辺, Func<int, bool> p_Is多コピー, Func<int, int, bool> p_Has直接の支持)
+        internal static int V_外す_多コピーを通り抜ける辺((int A_行き先, int A_ギャップ長)?[] p_確定辺, Func<int, bool> p_Is多コピー, Func<int, int, bool> p_Has直接の支持, Func<int, bool> p_Is行き先が分かれる)
         {
             List<int> l_外す頂点 = [];
             for (var v = 2; v + 1 < p_確定辺.Length; v += 2)
@@ -1311,6 +1313,10 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     l_外す頂点.Add(v);
                     l_外す頂点.Add(v + 1);
+                }
+                else if ((p_確定辺[v] is null) != (p_確定辺[v + 1] is null) && p_Is多コピー(v >> 1) && p_Is行き先が分かれる(p_確定辺[v] is null ? v : v + 1))
+                {
+                    l_外す頂点.Add(p_確定辺[v] is null ? v + 1 : v);
                 }
             }
 

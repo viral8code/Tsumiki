@@ -17,6 +17,16 @@
         /// </summary>
         private const int C_既知長のばらつき幅の下限 = 25;
 
+        /// <summary>
+        /// 最長のフラグメント長とみなす分位
+        /// </summary>
+        public const double C_最長のフラグメント長の分位 = 0.999D;
+
+        /// <summary>
+        /// 最長のフラグメント長が標本から分かるとみなす、標本を取った配列の長さの倍率 (短い配列には長いフラグメントが収まらず、標本が短い側に偏る)
+        /// </summary>
+        private const int C_最長が分かる配列長の倍率 = 2;
+
         #endregion
 
         #region 内部変数
@@ -41,6 +51,11 @@
         /// </summary>
         private readonly int _中央フラグメント長;
 
+        /// <summary>
+        /// 最長のフラグメント長 (標本から分からなければ int の最大値)
+        /// </summary>
+        private readonly int _最長フラグメント長;
+
         #endregion
 
         #region プロパティ
@@ -59,7 +74,8 @@
         /// </summary>
         /// <param name="p_フラグメント長標本">フラグメント長の標本</param>
         /// <param name="p_リード長">リード長</param>
-        public PairedDistanceModel(IReadOnlyList<int> p_フラグメント長標本, int p_リード長)
+        /// <param name="p_配列長群">標本を取った配列の長さ。無ければ最長のフラグメント長で標本を落とさない</param>
+        public PairedDistanceModel(IReadOnlyList<int> p_フラグメント長標本, int p_リード長, IReadOnlyCollection<long>? p_配列長群 = null)
         {
             this._リード長 = Math.Max(1, p_リード長);
             var l_並び = p_フラグメント長標本.Where(x => x > 0).OrderBy(x => x).ToArray();
@@ -68,12 +84,15 @@
                 this._分布 = [];
                 this._窓幅 = 1;
                 this._中央フラグメント長 = 0;
+                this._最長フラグメント長 = int.MaxValue;
                 return;
             }
 
             var l_下限 = Get_分位(l_並び, 0.01D);
             var l_上限 = Get_分位(l_並び, 0.99D);
             this._中央フラグメント長 = Get_分位(l_並び, 0.5D);
+            var l_最長 = Get_分位(l_並び, C_最長のフラグメント長の分位);
+            this._最長フラグメント長 = p_配列長群 is not null && 2 * p_配列長群.Where(x => x >= C_最長が分かる配列長の倍率 * l_最長).Sum() >= p_配列長群.Sum() ? l_最長 : int.MaxValue;
             this._窓幅 = Math.Max((l_上限 - l_下限) / 2, C_既知長のばらつき幅の下限);
             var l_件数 = new Dictionary<int, int>();
             var l_総数 = 0;
@@ -97,18 +116,20 @@
         #region 公開メソッド
 
         /// <summary>
-        /// 既知長標本の中で最も密集した窓を選び、その本数と、そこから導かれるギャップ長を返す
+        /// 既知長標本の中で最も密集した窓を選び、その本数と、そこから導かれるギャップ長を返す<br/>
+        /// 重なる長さを引いても最長のフラグメントより長い標本 (端どうしが隣り合うなら起こりえない長さ) は数えない
         /// </summary>
         /// <param name="p_既知長標本">既知長の標本</param>
+        /// <param name="p_重なる長さ">隣り合う配列の端どうしが重なりうる長さ</param>
         /// <returns>最も密集した窓の本数と、そこから導かれるギャップ長</returns>
-        public (int A_本数, int A_ギャップ長) Get_一貫した支持(IReadOnlyList<int> p_既知長標本)
+        public (int A_本数, int A_ギャップ長) Get_一貫した支持(IReadOnlyList<int> p_既知長標本, int p_重なる長さ)
         {
-            if (p_既知長標本.Count == 0)
+            var l_並び = p_既知長標本.Where(x => x - p_重なる長さ <= this._最長フラグメント長).OrderBy(x => x).ToArray();
+            if (l_並び.Length == 0)
             {
                 return (0, 0);
             }
 
-            var l_並び = p_既知長標本.OrderBy(x => x).ToArray();
             var l_幅 = 2 * this._窓幅;
             var l_最良開始 = 0;
             var l_最良数 = 0;

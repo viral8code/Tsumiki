@@ -415,6 +415,27 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// カットオフ未満で控えた k-mer の出現回数を、正規形のパック値で返す (k &lt;= 128)
+        /// </summary>
+        /// <param name="p_上位"></param>
+        /// <param name="p_下位"></param>
+        /// <returns>控えに無ければ 0</returns>
+        public ulong Get_控えカバレッジ_正規形(UInt128 p_上位, UInt128 p_下位)
+        {
+            return this._Is小経路使用 ? this._控えkmer_小?.GetValueOrDefault((ulong)p_下位, 0UL) ?? 0UL : this._Is中経路使用 ? this._控えkmer_中?.GetValueOrDefault(p_下位, 0UL) ?? 0UL : this._控えkmer_長?.GetValueOrDefault((p_上位, p_下位), 0UL) ?? 0UL;
+        }
+
+        /// <summary>
+        /// カットオフ未満で控えた k-mer の出現回数を、正規形のキーで返す (k &gt; 128)
+        /// </summary>
+        /// <param name="p_正規形"></param>
+        /// <returns>控えに無ければ 0</returns>
+        public ulong Get_控えカバレッジ_正規形(KmerKey p_正規形)
+        {
+            return this._控えkmer_大?.GetValueOrDefault(p_正規形, 0UL) ?? 0UL;
+        }
+
+        /// <summary>
         /// 控えた k-mer を手放す
         /// </summary>
         public void V_解放_控え()

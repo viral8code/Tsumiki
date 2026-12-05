@@ -1,4 +1,5 @@
-﻿using Tsumiki.Utilities;
+﻿using Tsumiki.Models.Foundation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Utility
 {
@@ -105,9 +106,60 @@ namespace Tsumiki.Tests.Utility
             Assert.InRange(l_結果!.A_単一コピー平均, l_真のλ * 0.8D, l_真のλ * 1.25D);
         }
 
+        /// <summary>
+        /// 山の帯 (0.6〜2.5 倍) に入る試行があれば、帯の中で尤度が最大のものを採る
+        /// </summary>
+        [Fact]
+        public void Get_採用する試行_帯に入る試行があれば帯の中の最良を採る()
+        {
+            ヒストグラム試行結果?[] l_試行群 = [Get_試行(9D, -200D), Get_試行(279D, -100D), Get_試行(15D, -150D), null];
+            Assert.Equal(15D, KmerSpectrumMixtureModel.Get_採用する試行(l_試行群, 9UL)!.Value.A_λ);
+        }
+
+        /// <summary>
+        /// 帯に入る試行が無く、尤度が最大の試行の平均が帯より上なら採らない
+        /// </summary>
+        [Fact]
+        public void Get_採用する試行_帯に入らず最良が帯より上なら採らない()
+        {
+            ヒストグラム試行結果?[] l_試行群 = [Get_試行(279D, -100D), Get_試行(40D, -150D)];
+            Assert.Null(KmerSpectrumMixtureModel.Get_採用する試行(l_試行群, 9UL));
+        }
+
+        /// <summary>
+        /// 帯に入る試行が無く、尤度が最大の試行の平均が帯より下なら、その試行を採る
+        /// </summary>
+        [Fact]
+        public void Get_採用する試行_帯に入らず最良が帯より下ならその試行を採る()
+        {
+            ヒストグラム試行結果?[] l_試行群 = [Get_試行(20D, -100D), Get_試行(300D, -150D)];
+            Assert.Equal(20D, KmerSpectrumMixtureModel.Get_採用する試行(l_試行群, 100UL)!.Value.A_λ);
+        }
+
+        /// <summary>
+        /// 山が分からなければ、尤度が最大の試行を採る
+        /// </summary>
+        [Fact]
+        public void Get_採用する試行_山が分からなければ尤度が最大の試行を採る()
+        {
+            ヒストグラム試行結果?[] l_試行群 = [Get_試行(279D, -100D), Get_試行(9D, -200D)];
+            Assert.Equal(279D, KmerSpectrumMixtureModel.Get_採用する試行(l_試行群, null)!.Value.A_λ);
+        }
+
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 単一コピー平均と対数尤度だけを決めた試行の結果を作る
+        /// </summary>
+        /// <param name="p_λ">単一コピー平均</param>
+        /// <param name="p_対数尤度">対数尤度</param>
+        /// <returns>試行の結果</returns>
+        private static ヒストグラム試行結果 Get_試行(double p_λ, double p_対数尤度)
+        {
+            return new ヒストグラム試行結果(p_λ, A_誤り平均: 1.5D, A_誤り混合比: 0.5D, A_コピー数減衰率: 0.3D, A_過分散: 50D, p_対数尤度, A_反復回数: 10);
+        }
 
         /// <summary>
         /// 負の二項分布の確率を返す

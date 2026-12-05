@@ -71,11 +71,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_索引">窓 17 のリードの索引 (31 塩基から問い合わせられるもの)</param>
         /// <param name="p_スレッド数">端を辿るスレッド数 (結果は変わらない)</param>
         /// <param name="p_統計">繋いだ結果の統計</param>
-        /// <returns>繋いだ後の配列の ID と配列 (鎖に入らなかった配列は元の順と ID のまま)</returns>
+        /// <returns>繋いだ後の配列の ID と配列 (鎖に入らなかった配列は元の順と ID のまま、道に入った短い配列は外す)</returns>
         public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, int p_スレッド数, out リードを辿って繋いだ統計 p_統計)
         {
             var l_頂点 = Get_頂点群(p_配列群);
-            var l_繋ぎ方群 = Get_繋ぎ方群(p_配列群, l_頂点, p_索引, p_スレッド数, out p_統計);
+            var l_繋ぎ方群 = Get_繋ぎ方群(p_配列群, l_頂点, p_索引, p_スレッド数, out p_統計, out var l_道のkmer);
             var l_出る = new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length];
             var l_入る = new int[l_頂点.Length];
             Array.Fill(l_入る, -1);
@@ -87,7 +87,11 @@ namespace Tsumiki.Cores.Scaffolding
                 l_入る[l_u ^ 1] = l_x ^ 1;
             }
 
-            return ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out _);
+            var l_書き出した配列群 = ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out _);
+            var l_外す前の数 = l_書き出した配列群.Count;
+            _ = l_書き出した配列群.RemoveAll(x => Is道に入った短い配列(x.A_配列, l_道のkmer));
+            p_統計 = p_統計 with { A_外した短い配列数 = l_外す前の数 - l_書き出した配列群.Count };
+            return l_書き出した配列群;
         }
 
         /// <summary>
@@ -99,8 +103,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_索引">窓 17 のリードの索引</param>
         /// <param name="p_スレッド数">端を辿るスレッド数</param>
         /// <param name="p_統計">繋いだ結果の統計</param>
+        /// <param name="p_道のkmer">繋いだ組の道 (N にする前) の k-mer の正準形</param>
         /// <returns>繋ぎ方 (u &lt; x^1 の向きのものだけ)</returns>
-        internal static List<(int A_u, int A_x, int A_u側の削り, string A_道, int A_x側の削り)> Get_繋ぎ方群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, string[] p_頂点, ReadMinimizerIndex p_索引, int p_スレッド数, out リードを辿って繋いだ統計 p_統計)
+        internal static List<(int A_u, int A_x, int A_u側の削り, string A_道, int A_x側の削り)> Get_繋ぎ方群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, string[] p_頂点, ReadMinimizerIndex p_索引, int p_スレッド数, out リードを辿って繋いだ統計 p_統計, out HashSet<ulong> p_道のkmer)
         {
             var l_対象 = new bool[p_配列群.Count];
             for (var i = 0; i < p_配列群.Count; i++)
@@ -125,6 +130,7 @@ namespace Tsumiki.Cores.Scaffolding
             });
 
             List<(int A_u, int A_x, int A_u側の削り, string A_道, int A_x側の削り)> l_繋ぎ方群 = [];
+            p_道のkmer = [];
             var l_理由ごとの数 = new int[Enum.GetValues<リードを辿って繋がない理由>().Length];
             int l_対象の端数 = 0, l_着いた端数 = 0, l_Nにした塩基数 = 0;
             for (var u = 0; u < p_頂点.Length; u++)
@@ -155,6 +161,11 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
+                foreach (var (_, l_正準) in Get_kmer群(l_道))
+                {
+                    _ = p_道のkmer.Add(l_正準);
+                }
+
                 var l_印を付けた道 = Get_1本のリードの塩基をNにした道(l_道, p_索引, out var l_N数);
                 l_Nにした塩基数 += l_N数;
                 l_繋ぎ方群.Add((u, l_x, l_削り[u]!.Value + C_k長, l_印を付けた道, l_削り[l_x ^ 1]!.Value + C_k長));
@@ -164,7 +175,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_理由ごとの数[(int)リードを辿って繋がない理由.端がリードに無い], l_理由ごとの数[(int)リードを辿って繋がない理由.道が無い],
                 l_理由ごとの数[(int)リードを辿って繋がない理由.道が2本以上], l_理由ごとの数[(int)リードを辿って繋がない理由.ある配列に入った],
                 l_理由ごとの数[(int)リードを辿って繋がない理由.作り物の連なり], l_理由ごとの数[(int)リードを辿って繋がない理由.打ち切り],
-                l_理由ごとの数[(int)リードを辿って繋がない理由.戻らない]);
+                l_理由ごとの数[(int)リードを辿って繋がない理由.戻らない], 0);
             return l_繋ぎ方群;
         }
 
@@ -210,7 +221,24 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// 頂点群の A・C・G・T だけからなる k-mer の正準形ごとに、出る数を 2 で頭打ちにして数える
+        /// 道に入った短い配列か (対象の最短長未満で、A・C・G・T だけの k-mer が 1 つ以上あり、どれも道の k-mer にある)
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_道のkmer">繋いだ組の道の k-mer の正準形</param>
+        /// <returns>道に入っていれば真</returns>
+        private static bool Is道に入った短い配列(string p_配列, HashSet<ulong> p_道のkmer)
+        {
+            if (p_配列.Length >= C_対象の最短長 || p_道のkmer.Count == 0)
+            {
+                return false;
+            }
+
+            var l_kmer群 = Get_kmer群(p_配列);
+            return l_kmer群.Count > 0 && l_kmer群.TrueForAll(x => p_道のkmer.Contains(x.A_正準));
+        }
+
+        /// <summary>
+        /// 対象の最短長以上の配列の、A・C・G・T だけからなる k-mer の正準形ごとに、出る数を 2 で頭打ちにして数える (短い配列は道を塞がない)
         /// </summary>
         /// <param name="p_頂点">向き付きの配列 (順向きの頂点だけを数える)</param>
         /// <returns>正準形から出る数 (1 か 2) への表</returns>
@@ -219,6 +247,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_表 = new Dictionary<ulong, byte>();
             for (var v = 0; v < p_頂点.Length; v += 2)
             {
+                if (p_頂点[v].Length < C_対象の最短長)
+                {
+                    continue;
+                }
+
                 foreach (var (_, l_正準) in Get_kmer群(p_頂点[v]))
                 {
                     ref var l_数 = ref CollectionsMarshal.GetValueRefOrAddDefault(l_表, l_正準, out _);

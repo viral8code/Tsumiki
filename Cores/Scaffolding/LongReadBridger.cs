@@ -1181,7 +1181,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_配列">整列する配列</param>
         /// <param name="p_窓">窓</param>
         /// <returns>編集距離と、窓での終わりの位置 (含まない)</returns>
-        private static (int A_距離, int A_終わり) Get_半大域の編集距離(ReadOnlySpan<char> p_配列, ReadOnlySpan<char> p_窓)
+        internal static (int A_距離, int A_終わり) Get_半大域の編集距離(ReadOnlySpan<char> p_配列, ReadOnlySpan<char> p_窓)
         {
             var l_前 = new int[p_窓.Length + 1];
             var l_今 = new int[p_窓.Length + 1];

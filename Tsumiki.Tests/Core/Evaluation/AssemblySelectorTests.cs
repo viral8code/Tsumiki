@@ -137,6 +137,33 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 骨格の k は、ゲノムのごく一部でしかない環の有無では決めず、染色体が閉じたかどうかでは決める (1 行目は K. variicola の実測値)
+        /// </summary>
+        /// <param name="p_環状化率">小さい k だけが閉じた環の、ゲノムに占める割合</param>
+        /// <param name="p_小さいkのNG50">小さい k の NG50</param>
+        /// <param name="p_期待するk長">選ばれる k</param>
+        [Theory]
+        [InlineData(0.0003D, 201_000L, 129)]
+        [InlineData(0.95D, 201_000L, 89)]
+        public void Get_最良_骨格は小さい環の有無で決めない(double p_環状化率, long p_小さいkのNG50, int p_期待するk長)
+        {
+            (アセンブリ実行結果, アセンブリ評価)[] l_候補 = [Get_候補(89, p_小さいkのNG50, 0.99D, p_環状本数: 1, p_環状化率: p_環状化率), Get_候補(129, 220_000L, 0.99D)];
+            Assert.Equal(p_期待するk長, AssemblySelector.Get_最良(l_候補, p_Is骨格: true)!.Value.A_実行結果.A_k長);
+            Assert.Equal(89, AssemblySelector.Get_最良(l_候補)!.Value.A_実行結果.A_k長);
+        }
+
+        /// <summary>
+        /// 骨格の k は、NG50 が最良の候補より完全性が 0.1 ポイント高く NG50 が 2 割以内の差なら、完全性で選ぶ (S. aureus 23235 の実測値)
+        /// </summary>
+        [Fact]
+        public void Get_最良_骨格は完全性が0_1ポイント高ければ乗り換える()
+        {
+            (アセンブリ実行結果, アセンブリ評価)[] l_候補 = [Get_候補(123, 324_965L, 0.8580D, 0.9994D, 1, 0.008D), Get_候補(191, 287_155L, 0.8595D, 0.9994D, 1, 0.008D)];
+            Assert.Equal(191, AssemblySelector.Get_最良(l_候補, p_Is骨格: true)!.Value.A_実行結果.A_k長);
+            Assert.Equal(123, AssemblySelector.Get_最良(l_候補)!.Value.A_実行結果.A_k長);
+        }
+
+        /// <summary>
         /// 環状化の状況が全く同じ (両方 0) なら、これまでどおり NG50 で決める (既存の挙動を壊していないことの確認)
         /// </summary>
         [Fact]
@@ -145,6 +172,33 @@ namespace Tsumiki.Tests.Core
             var l_選択 = AssemblySelector.Get_最良([Get_候補(31, 50_000L, 0.97D), Get_候補(63, 90_000L, 0.97D), ]);
             Assert.NotNull(l_選択);
             Assert.Equal(63, l_選択.Value.A_実行結果.A_k長);
+        }
+
+        /// <summary>
+        /// 統合で NG50 が同じまま本数が減ったときだけ真 (1 行目は C. lari の実測値)
+        /// </summary>
+        /// <param name="p_統合後の本数">統合した後の本数 (統合する前は 35)</param>
+        /// <param name="p_統合後のNG50">統合した後の NG50 (統合する前は 127,828)</param>
+        /// <param name="p_統合後の完全性">統合した後の完全性 (統合する前は 0.9691)</param>
+        /// <param name="p_統合後の正確性">統合した後の正確性 (統合する前は 0.9993)</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(31, 127_828L, 0.9689D, 0.9993D, true)]
+        [InlineData(35, 127_828L, 0.9689D, 0.9993D, false)]
+        [InlineData(31, 127_827L, 0.9689D, 0.9993D, false)]
+        [InlineData(31, 127_828L, 0.9661D, 0.9993D, false)]
+        [InlineData(31, 127_828L, 0.9689D, 0.9933D, false)]
+        public void Is本数だけ減った_NG50と本数と完全性と正確性で決まる(int p_統合後の本数, long p_統合後のNG50, double p_統合後の完全性, double p_統合後の正確性, bool p_期待)
+        {
+            var l_統合前 = Get_候補(129, 127_828L, 0.9691D, 0.9993D).Item2 with
+            {
+                A_本数 = 35
+            };
+            var l_統合後 = Get_候補(129, p_統合後のNG50, p_統合後の完全性, p_統合後の正確性).Item2 with
+            {
+                A_本数 = p_統合後の本数
+            };
+            Assert.Equal(p_期待, AssemblySelector.Is本数だけ減った(l_統合前, l_統合後));
         }
 
         #endregion

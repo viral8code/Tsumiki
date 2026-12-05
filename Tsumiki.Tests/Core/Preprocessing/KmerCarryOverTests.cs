@@ -1,5 +1,6 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Cores.Preprocessing;
+using Tsumiki.Cores.UnitigBuilding;
 using Tsumiki.Core;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
@@ -315,6 +316,33 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 分岐のある継ぎ目の辺を含む k-mer でも、下限に届かないだけでリードに 2 本以上あれば引き継ぐこと
+        /// </summary>
+        /// <param name="p_次のk"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(41)]
+        [InlineData(91)]
+        [InlineData(141)]
+        public void V_分岐の継ぎ目でもリードで数えたkmerは引き継ぐ(int p_次のk)
+        {
+            const int l_前段のk = 21;
+            var l_正解 = V_生成_ランダム配列(3_000, p_シード: 753);
+            using var l_次段 = this.V_構築_インデックス_控えあり(p_次のk, l_正解[..1_200], l_正解[1_800..], l_正解[1_350..1_650]);
+            using var l_前段 = this.V_構築_インデックス(l_前段のk, p_深さ: 20, l_正解);
+            HashSet<string> l_継ぎ目 = new(StringComparer.Ordinal)
+            {
+                l_正解.Substring(1_300, l_前段のk + 1),
+                l_正解.Substring(1_500, l_前段のk + 1)
+            };
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(this.V_書き出し_FASTA(C_ファイル名_junction_fasta, l_正解), l_前段, l_前段のk, l_継ぎ目);
+            _ = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, p_次のk, p_リード長: null);
+            var l_塩基列 = l_正解.Select(Util.Get_塩基ID).ToArray();
+            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(1_300 + l_前段のk + 1 - p_次のk, p_次のk)));
+            Assert.Equal(20UL, l_次段.Get_カバレッジ(l_塩基列.AsSpan(1_500, p_次のk)));
+        }
+
+        /// <summary>
         /// 短い断片は引き継がないこと
         /// </summary>
         [Fact]
@@ -405,6 +433,47 @@ namespace Tsumiki.Tests.Core
             }
         }
 
+        /// <summary>
+        /// 小分けの大きさによらず、足した数と k-mer ごとのカバレッジ (先に足した配列のもの) が同じ
+        /// </summary>
+        /// <param name="p_k長">引き継ぎ先の k</param>
+        [Theory]
+        [InlineData(63)]
+        [InlineData(205)]
+        public void V_引き継ぎ_小分けの大きさによらず結果が同じ(int p_k長)
+        {
+            const int l_前k長 = 21;
+            var l_元 = V_生成_ランダム配列(1_500, p_シード: 2401);
+            var l_引き継ぎ群 = Enumerable.Range(0, 30).Select(i =>
+            {
+                var l_開始 = i * 37 % 900;
+                var l_配列 = l_元.Substring(l_開始, 400 + (i * 53 % 200));
+                return new 引き継ぎ配列(l_配列, Enumerable.Repeat(10 + i, l_配列.Length - l_前k長 + 1).ToArray(), l_前k長);
+            }).ToArray();
+            var l_無関係 = V_生成_ランダム配列(400, p_シード: 2402);
+            using var l_1本ずつ = this.V_構築_インデックス(p_k長, 40, l_無関係);
+            using var l_中くらい = this.V_構築_インデックス(p_k長, 40, l_無関係);
+            using var l_まとめて = this.V_構築_インデックス(p_k長, 40, l_無関係);
+            var l_追加数_1本ずつ = KmerCarryOver.V_引き継ぎ(l_引き継ぎ群, l_1本ずつ, p_k長, p_リード長: null, p_小分けの窓数: 1);
+            var l_追加数_中くらい = KmerCarryOver.V_引き継ぎ(l_引き継ぎ群, l_中くらい, p_k長, p_リード長: null, p_小分けの窓数: 700);
+            var l_追加数_まとめて = KmerCarryOver.V_引き継ぎ(l_引き継ぎ群, l_まとめて, p_k長, p_リード長: null, p_小分けの窓数: int.MaxValue);
+            Assert.Equal(l_追加数_まとめて, l_追加数_1本ずつ);
+            Assert.Equal(l_追加数_まとめて, l_追加数_中くらい);
+            var l_塩基 = Util.V_変換_塩基列(l_元);
+            var l_覆う数 = 0;
+            for (var i = 0; i + p_k長 <= l_塩基.Length; i++)
+            {
+                var l_kmer = l_塩基.AsSpan(i, p_k長);
+                var l_最初の配列 = Array.FindIndex(l_引き継ぎ群, x => x.A_配列.Contains(l_元.Substring(i, p_k長), StringComparison.Ordinal));
+                l_覆う数 += l_最初の配列 < 0 ? 0 : 1;
+                Assert.Equal(l_最初の配列 < 0 ? 0UL : (ulong)(10 + l_最初の配列), l_まとめて.Get_カバレッジ(l_kmer));
+                Assert.Equal(l_まとめて.Get_カバレッジ(l_kmer), l_1本ずつ.Get_カバレッジ(l_kmer));
+                Assert.Equal(l_まとめて.Get_カバレッジ(l_kmer), l_中くらい.Get_カバレッジ(l_kmer));
+            }
+
+            Assert.Equal(l_覆う数, l_追加数_まとめて);
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -451,6 +520,39 @@ namespace Tsumiki.Tests.Core
             }
 
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            return l_インデックス;
+        }
+
+        /// <summary>
+        /// 最後の配列だけを下限に届かない深さで数え、控えに残した k-mer 集合を組み立てる
+        /// </summary>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_配列群">数える配列、最後の 1 本は深さ 3</param>
+        /// <returns>信頼できる k-mer 集合</returns>
+        private TrustedKmerIndex V_構築_インデックス_控えあり(int p_k長, params string[] p_配列群)
+        {
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = p_k長,
+                A_スレッド数 = 1
+            };
+            var l_作業 = Path.Combine(this._作業ディレクトリ, Guid.NewGuid().ToString(C_GUID書式));
+            _ = Directory.CreateDirectory(l_作業);
+            var l_インデックス = new TrustedKmerIndex(l_作業, p_k長);
+            for (var l_番号 = 0; l_番号 < p_配列群.Length; l_番号++)
+            {
+                var l_塩基列 = p_配列群[l_番号].Select(Util.Get_塩基ID).ToArray();
+                var l_深さ = l_番号 == p_配列群.Length - 1 ? 3 : 20;
+                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                {
+                    for (var l_回 = 0; l_回 < l_深さ; l_回++)
+                    {
+                        l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                    }
+                }
+            }
+
+            l_インデックス.V_適用_カットオフ(4UL, LowCoverageBridger.C_控えの最小出現回数);
             return l_インデックス;
         }
 

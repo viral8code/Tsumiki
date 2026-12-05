@@ -237,6 +237,111 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 競う枝が 10 倍深い合流点で、全体の深さの半分以上ある枝は残し、浅い枝だけを端から削る
+        /// </summary>
+        [Fact]
+        public void V_合流点の端は全体の深さの半分以上なら削らない()
+        {
+            const int l_k長 = 12;
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = l_k長,
+                A_スレッド数 = 1
+            };
+            var l_乱数 = new Random(1);
+            var l_合流後 = Get_乱数配列(l_乱数, 60);
+            var l_並の枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 300) + "A" + l_合流後);
+            var l_深い枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 100) + "C" + l_合流後);
+            var l_浅い枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 60) + "G" + l_合流後);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
+            V_登録_全kmer(l_インデックス, l_並の枝, l_k長, 10);
+            V_登録_全kmer(l_インデックス, l_深い枝, l_k長, 100);
+            V_登録_全kmer(l_インデックス, l_浅い枝, l_k長, 2);
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            Assert.All(Enumerable.Range(0, l_並の枝.Length - l_k長 + 1), x => Assert.True(l_インデックス.Haskmer(l_並の枝.AsSpan(x, l_k長).ToArray())));
+            Assert.All(Enumerable.Range(0, 61), x => Assert.False(l_インデックス.Haskmer(l_浅い枝.AsSpan(x, l_k長).ToArray())));
+        }
+
+        /// <summary>
+        /// 1 塩基違いの枝は、全体の深さ (20) の半分以上あっても、競う枝の 4% に届かなければ削り、届けば残す。競う枝が全体の深さの 15 倍以上なら、20% に届かない枝を削る
+        /// </summary>
+        /// <param name="p_競う枝の深さ"></param>
+        /// <param name="p_枝の深さ"></param>
+        /// <param name="p_Is残す"></param>
+        [Theory]
+        [InlineData(280, 11, false)]
+        [InlineData(280, 20, true)]
+        [InlineData(1_000, 150, false)]
+        [InlineData(1_000, 250, true)]
+        public void V_深い配列の上の読み誤りの枝は削る(int p_競う枝の深さ, int p_枝の深さ, bool p_Is残す)
+        {
+            const int l_k長 = 12;
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = l_k長,
+                A_スレッド数 = 1
+            };
+            var l_乱数 = new Random(3);
+            var l_染色体 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 2_000));
+            var l_左 = Get_乱数配列(l_乱数, 60);
+            var l_右 = Get_乱数配列(l_乱数, 60);
+            var l_枝 = V_変換_塩基ID列(l_左[^(l_k長 - 1)..] + "C" + l_右[..(l_k長 - 1)]);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
+            V_登録_全kmer(l_インデックス, l_染色体, l_k長, 20);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_左 + "A" + l_右), l_k長, p_競う枝の深さ);
+            V_登録_全kmer(l_インデックス, l_枝, l_k長, p_枝の深さ);
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            Assert.All(Enumerable.Range(0, l_k長), x => Assert.Equal(p_Is残す, l_インデックス.Haskmer(l_枝.AsSpan(x, l_k長).ToArray())));
+        }
+
+        /// <summary>
+        /// 単一コピーの長い配列が、浅い区間を通って深い反復に合流する所は、行き止まりにしない
+        /// </summary>
+        [Fact]
+        public void V_長い配列が反復へ合流する浅い尾は削らない()
+        {
+            const int l_k長 = 12;
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = l_k長,
+                A_スレッド数 = 1
+            };
+            var l_乱数 = new Random(4);
+            var l_反復 = Get_乱数配列(l_乱数, 60);
+            var l_長い配列 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 300) + "A" + l_反復);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
+            V_登録_全kmer(l_インデックス, l_長い配列[..300], l_k長, 17);
+            V_登録_全kmer(l_インデックス, l_長い配列, l_k長, 3);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(Get_乱数配列(l_乱数, 100) + "C" + l_反復), l_k長, 100);
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            Assert.All(Enumerable.Range(0, l_長い配列.Length - l_k長 + 1), x => Assert.True(l_インデックス.Haskmer(l_長い配列.AsSpan(x, l_k長).ToArray())));
+        }
+
+        /// <summary>
+        /// 行き止まりの端の浅い k-mer は削らない
+        /// </summary>
+        [Fact]
+        public void V_行き止まりの浅い端は削らない()
+        {
+            const int l_k長 = 12;
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = l_k長,
+                A_スレッド数 = 1
+            };
+            var l_配列 = V_変換_塩基ID列(Get_乱数配列(new Random(2), 300));
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
+            V_登録_全kmer(l_インデックス, l_配列[..260], l_k長, 17);
+            V_登録_全kmer(l_インデックス, l_配列, l_k長, 3);
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            Assert.Equal(l_配列.Length - l_k長 + 1, l_インデックス.Get_信頼kmer一覧().Count());
+        }
+
+        /// <summary>
         /// 分岐の無い直鎖配列は tip 除去で変化しない
         /// </summary>
         [Fact]
@@ -476,6 +581,17 @@ namespace Tsumiki.Tests.Core
             V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_tipSeq), p_kmer長, p_末端反復回数);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             return l_インデックス;
+        }
+
+        /// <summary>
+        /// 乱数で塩基配列を作る
+        /// </summary>
+        /// <param name="p_乱数"></param>
+        /// <param name="p_長さ"></param>
+        /// <returns></returns>
+        private static string Get_乱数配列(Random p_乱数, int p_長さ)
+        {
+            return string.Concat(Enumerable.Range(0, p_長さ).Select(_ => Consts.塩基文字[p_乱数.Next(4)]));
         }
 
         /// <summary>

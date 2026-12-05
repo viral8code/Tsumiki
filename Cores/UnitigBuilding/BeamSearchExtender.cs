@@ -96,6 +96,11 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
+                if (Is通り抜けた先がペアと食い違う(p_グラフ, p_unitig配列, p_結合, p_ペア連結, l_足場, l_選択, p_インサートサイズ, p_最小証拠数))
+                {
+                    continue;
+                }
+
                 p_結合[v] = l_選択;
                 p_結合[l_選択 ^ 1] = v ^ 1;
                 l_確定数 += 2;
@@ -132,6 +137,42 @@ namespace Tsumiki.Cores.UnitigBuilding
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 入口が 2 つ以上ある反復へ繋ぐと、反対側から先に決まった結合で、ペアの示す出口とは別の出口へ通り抜けるか
+        /// </summary>
+        /// <param name="p_グラフ"></param>
+        /// <param name="p_unitig配列"></param>
+        /// <param name="p_結合"></param>
+        /// <param name="p_ペア連結"></param>
+        /// <param name="p_足場">分岐元の側の足場</param>
+        /// <param name="p_選択">これから繋ぐ頂点</param>
+        /// <param name="p_インサートサイズ">通り抜けた先を調べる長さの上限</param>
+        /// <param name="p_最小証拠数">別の出口を示すのに要るペアの数</param>
+        /// <returns></returns>
+        private static bool Is通り抜けた先がペアと食い違う(UnitigGraph p_グラフ, List<string> p_unitig配列, int[] p_結合, IReadOnlyDictionary<(int, int), ulong> p_ペア連結, List<(int A_頂点, int A_距離)> p_足場, int p_選択, int p_インサートサイズ, ulong p_最小証拠数)
+        {
+            if (p_グラフ.Get_入次数(p_選択) < 2)
+            {
+                return false;
+            }
+
+            var l_重なり長 = Math.Max(0, ConfigurationManager.A_実行時引数.A_k長 - 1);
+            var l_進んだ長さ = 0;
+            for (var l_現在 = p_選択; p_結合[l_現在] != -1 && l_進んだ長さ < p_インサートサイズ; l_現在 = p_結合[l_現在])
+            {
+                var l_次 = p_結合[l_現在];
+                var l_別の出口の支持 = p_グラフ.A_出辺[l_現在].Where(x => x != l_次).Select(x => Get_スコア(p_足場, x, p_unitig配列, p_ペア連結, null, 0).A_生).DefaultIfEmpty().Max();
+                if (l_別の出口の支持 >= (long)p_最小証拠数 && l_別の出口の支持 > Get_スコア(p_足場, l_次, p_unitig配列, p_ペア連結, null, 0).A_生)
+                {
+                    return true;
+                }
+
+                l_進んだ長さ += Math.Max(1, p_unitig配列[l_現在].Length - l_重なり長);
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// 結合済みの contig 末尾を遡った最も近い単一コピーの頂点から分岐元を通り抜けた並びで、最初の 1 歩を決める

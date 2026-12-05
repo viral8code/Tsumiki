@@ -32,6 +32,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const string C_未観測の連続の書き出し名 = "unobserved_runs.tsv";
 
+        /// <summary>
+        /// 未登録の k-mer をまとめて集める窓の数の上限
+        /// </summary>
+        public const int C_小分けの窓数 = 2_000_000;
+
         #endregion
 
         #region 公開メソッド
@@ -137,7 +142,7 @@ namespace Tsumiki.Cores.Preprocessing
                     p_度数.V_加算(p_配列名, l_連続.A_開始, l_連続.A_終了, Is継ぎ目に掛かる(l_連続, p_継ぎ目位置, p_k長), l_内側, l_外側);
                 }
 
-                if (l_連続.A_終了 - l_連続.A_開始 + 1 >= C_未観測の連続の下限)
+                if (l_連続.A_終了 - l_連続.A_開始 + 1 >= C_未観測の連続の下限 || p_検証器.Has食い違う続き(p_配列, l_連続))
                 {
                     l_範囲.Add(l_連続);
                 }
@@ -171,12 +176,12 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// 分岐のある継ぎ目の辺を丸ごと含む窓の最小カバレッジを 0 にして、足さないようにする
+        /// 分岐のある継ぎ目の辺を丸ごと含む窓の最小カバレッジを負にして、リードで数えた k-mer だけを足す印にする
         /// </summary>
         /// <param name="p_引き継ぎ"></param>
         /// <param name="p_k長">足す先の k</param>
         /// <param name="p_最小値列">窓ごとの最小カバレッジ</param>
-        internal static void V_除外_継ぎ目を含む窓(引き継ぎ配列 p_引き継ぎ, int p_k長, Span<int> p_最小値列)
+        internal static void V_設定_継ぎ目を含む窓の印(引き継ぎ配列 p_引き継ぎ, int p_k長, Span<int> p_最小値列)
         {
             if (p_引き継ぎ.A_分岐の継ぎ目位置 is not { Count: > 0 } l_位置群)
             {
@@ -189,7 +194,7 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_終了 = Math.Min(l_位置, p_最小値列.Length - 1);
                 for (var s = Math.Max(0, l_位置 + l_辺長 - p_k長); s <= l_終了; s++)
                 {
-                    p_最小値列[s] = 0;
+                    p_最小値列[s] = -Math.Abs(p_最小値列[s]);
                 }
             }
         }
@@ -201,11 +206,13 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
+        /// <param name="p_小分けの窓数">未登録の k-mer をまとめて集める窓の数の上限</param>
         /// <returns></returns>
-        public static int V_引き継ぎ(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長)
+        public static int V_引き継ぎ(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, int p_小分けの窓数 = C_小分けの窓数)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(p_小分けの窓数, 1);
             using var l_計測 = new StageTimer($"carry-over k={p_k長}");
-            return p_k長 <= TrustedKmerIndex.C_パック値のk上限 ? Get_追加数_パック値(p_引き継ぎ配列, p_kmerインデックス, p_k長, p_リード長) : Get_追加数_塩基列(p_引き継ぎ配列, p_kmerインデックス, p_k長, p_リード長);
+            return p_k長 <= TrustedKmerIndex.C_パック値のk上限 ? Get_追加数_パック値(p_引き継ぎ配列, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数) : Get_追加数_塩基列(p_引き継ぎ配列, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数);
         }
 
         /// <summary>
@@ -310,25 +317,27 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
+        /// <param name="p_小分けの窓数">未登録の k-mer をまとめて集める窓の数の上限</param>
         /// <returns>足した k-mer の数</returns>
-        private static int Get_追加数_パック値(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長)
+        private static int Get_追加数_パック値(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, int p_小分けの窓数)
         {
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            var l_バッチ長 = (int)Consts.進捗ログ間隔;
-            var l_未登録群 = new List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>?[Math.Min(l_バッチ長, p_引き継ぎ配列.Count)];
             var l_追加数 = 0;
-            for (var l_開始 = 0; l_開始 < p_引き継ぎ配列.Count; l_開始 += l_バッチ長)
+            var l_開始 = 0;
+            while (l_開始 < p_引き継ぎ配列.Count)
             {
-                var l_件数 = Math.Min(l_バッチ長, p_引き継ぎ配列.Count - l_開始);
-                _ = Parallel.For(0, l_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
+                var l_終端 = Get_小分けの終端(p_引き継ぎ配列, l_開始, p_k長, p_小分けの窓数);
+                var l_小分けの開始 = l_開始;
+                var l_未登録群 = new List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>?[l_終端 - l_開始];
+                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
                 {
-                    l_未登録群[i] = Get_未登録kmer(p_引き継ぎ配列[l_開始 + i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
+                    l_未登録群[i] = Get_未登録kmer(p_引き継ぎ配列[l_小分けの開始 + i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
                     return l_作業域;
                 }, _ => { });
 
-                for (var i = 0; i < l_件数; i++)
+                foreach (var l_未登録 in l_未登録群)
                 {
-                    if (l_未登録群[i] is not { } l_未登録)
+                    if (l_未登録 is null)
                     {
                         continue;
                     }
@@ -340,14 +349,10 @@ namespace Tsumiki.Cores.Preprocessing
                             l_追加数++;
                         }
                     }
-
-                    l_未登録群[i] = null;
                 }
 
-                if (l_件数 == l_バッチ長)
-                {
-                    Logger.V_出力(メッセージID.引き継ぎの統合進捗, l_開始 + l_件数, p_引き継ぎ配列.Count);
-                }
+                V_出力_進捗(l_開始, l_終端, p_引き継ぎ配列.Count);
+                l_開始 = l_終端;
             }
 
             return l_追加数;
@@ -382,7 +387,7 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             V_計算_最小値列(p_引き継ぎ.A_カバレッジ, p_k長 - p_引き継ぎ.A_k長 + 1, p_最小値列.AsSpan(0, l_窓数), p_待ち行列);
-            V_除外_継ぎ目を含む窓(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
+            V_設定_継ぎ目を含む窓の印(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>? l_未登録 = null;
             var l_窓 = new RollingKmer(p_k長);
@@ -393,8 +398,9 @@ namespace Tsumiki.Cores.Preprocessing
                     continue;
                 }
 
-                var l_カバレッジ = Get_換算カバレッジ(p_最小値列[i - p_k長 + 1], p_引き継ぎ.A_k長, p_k長, p_リード長);
-                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位))
+                var l_最小 = p_最小値列[i - p_k長 + 1];
+                var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
+                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー.A_上位, l_キー.A_下位) > 0UL))
                 {
                     (l_未登録 ??= []).Add((l_キー.A_上位, l_キー.A_下位, l_カバレッジ));
                 }
@@ -410,25 +416,27 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
+        /// <param name="p_小分けの窓数">未登録の k-mer をまとめて集める窓の数の上限</param>
         /// <returns>足した k-mer の数</returns>
-        private static int Get_追加数_塩基列(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長)
+        private static int Get_追加数_塩基列(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, int p_小分けの窓数)
         {
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            var l_バッチ長 = (int)Consts.進捗ログ間隔;
-            var l_未登録群 = new List<(KmerKey A_キー, ulong A_カバレッジ)>?[Math.Min(l_バッチ長, p_引き継ぎ配列.Count)];
             var l_追加数 = 0;
-            for (var l_開始 = 0; l_開始 < p_引き継ぎ配列.Count; l_開始 += l_バッチ長)
+            var l_開始 = 0;
+            while (l_開始 < p_引き継ぎ配列.Count)
             {
-                var l_件数 = Math.Min(l_バッチ長, p_引き継ぎ配列.Count - l_開始);
-                _ = Parallel.For(0, l_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
+                var l_終端 = Get_小分けの終端(p_引き継ぎ配列, l_開始, p_k長, p_小分けの窓数);
+                var l_小分けの開始 = l_開始;
+                var l_未登録群 = new List<(KmerKey A_キー, ulong A_カバレッジ)>?[l_終端 - l_開始];
+                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
                 {
-                    l_未登録群[i] = Get_未登録kmer_塩基列(p_引き継ぎ配列[l_開始 + i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
+                    l_未登録群[i] = Get_未登録kmer_塩基列(p_引き継ぎ配列[l_小分けの開始 + i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
                     return l_作業域;
                 }, _ => { });
 
-                for (var i = 0; i < l_件数; i++)
+                foreach (var l_未登録 in l_未登録群)
                 {
-                    if (l_未登録群[i] is not { } l_未登録)
+                    if (l_未登録 is null)
                     {
                         continue;
                     }
@@ -440,17 +448,49 @@ namespace Tsumiki.Cores.Preprocessing
                             l_追加数++;
                         }
                     }
-
-                    l_未登録群[i] = null;
                 }
 
-                if (l_件数 == l_バッチ長)
-                {
-                    Logger.V_出力(メッセージID.引き継ぎの統合進捗, l_開始 + l_件数, p_引き継ぎ配列.Count);
-                }
+                V_出力_進捗(l_開始, l_終端, p_引き継ぎ配列.Count);
+                l_開始 = l_終端;
             }
 
             return l_追加数;
+        }
+
+        /// <summary>
+        /// 開始位置から、窓の数の計が上限に届くまでの配列の終端 (最低 1 本、終端の配列は含まない)
+        /// </summary>
+        /// <param name="p_引き継ぎ配列"></param>
+        /// <param name="p_開始">小分けの最初の配列の位置</param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_小分けの窓数">窓の数の上限</param>
+        /// <returns></returns>
+        private static int Get_小分けの終端(IReadOnlyList<引き継ぎ配列> p_引き継ぎ配列, int p_開始, int p_k長, int p_小分けの窓数)
+        {
+            var l_窓数 = 0L;
+            var l_終端 = p_開始;
+            while (l_終端 < p_引き継ぎ配列.Count && l_窓数 < p_小分けの窓数)
+            {
+                l_窓数 += Math.Max(0, p_引き継ぎ配列[l_終端].A_配列.Length - p_k長 + 1);
+                l_終端++;
+            }
+
+            return l_終端;
+        }
+
+        /// <summary>
+        /// 小分けで越えた進捗の区切りごとに、統合の進み具合を出す
+        /// </summary>
+        /// <param name="p_前の終端">小分けの前に済んだ配列の数</param>
+        /// <param name="p_終端">小分けのあとに済んだ配列の数</param>
+        /// <param name="p_総数">引き継ぐ配列の数</param>
+        private static void V_出力_進捗(int p_前の終端, int p_終端, int p_総数)
+        {
+            const int l_間隔 = (int)Consts.進捗ログ間隔;
+            for (var l_区切り = ((p_前の終端 / l_間隔) + 1) * l_間隔; l_区切り <= p_終端; l_区切り += l_間隔)
+            {
+                Logger.V_出力(メッセージID.引き継ぎの統合進捗, l_区切り, p_総数);
+            }
         }
 
         /// <summary>
@@ -482,7 +522,7 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             V_計算_最小値列(p_引き継ぎ.A_カバレッジ, p_k長 - p_引き継ぎ.A_k長 + 1, p_最小値列.AsSpan(0, l_窓数), p_待ち行列);
-            V_除外_継ぎ目を含む窓(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
+            V_設定_継ぎ目を含む窓の印(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(KmerKey A_キー, ulong A_カバレッジ)>? l_未登録 = null;
             var l_窓 = new WideRollingKmer(p_k長);
@@ -493,8 +533,9 @@ namespace Tsumiki.Cores.Preprocessing
                     continue;
                 }
 
-                var l_カバレッジ = Get_換算カバレッジ(p_最小値列[i - p_k長 + 1], p_引き継ぎ.A_k長, p_k長, p_リード長);
-                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー))
+                var l_最小 = p_最小値列[i - p_k長 + 1];
+                var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
+                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー) > 0UL))
                 {
                     (l_未登録 ??= []).Add((l_キー.Get_複製(), l_カバレッジ));
                 }

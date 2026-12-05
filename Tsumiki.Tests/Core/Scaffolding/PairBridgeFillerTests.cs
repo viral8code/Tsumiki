@@ -385,6 +385,31 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 2 か所にある反復の右端を、反復の中に当たったペアだけで繋がない。反復の手前に当たったペアがあれば繋ぐ
+        /// </summary>
+        /// <param name="p_反復長">反復の長さ (断片は 400)</param>
+        /// <param name="p_Is別の写し">反復の手前が、相手と続かないほうの写しか</param>
+        /// <param name="p_Is索引あり">リードの索引があり、写しを見分けるかを調べるか</param>
+        /// <param name="p_配列数">結果の配列の数</param>
+        [Theory]
+        [InlineData(800, true, true, 2)]
+        [InlineData(800, true, false, 1)]
+        [InlineData(800, false, true, 2)]
+        [InlineData(150, false, true, 1)]
+        public void 断片より長い反復の端は写しを見分ける票が無ければ繋がない(int p_反復長, bool p_Is別の写し, bool p_Is索引あり, int p_配列数)
+        {
+            var l_反復 = V_生成_ゲノム(p_反復長, 41000);
+            var l_手前群 = new[] { V_生成_ゲノム(2000, 41001), V_生成_ゲノム(2000, 41002) };
+            var l_X1 = V_生成_ゲノム(2000, 41003);
+            var l_G = l_手前群[0] + l_反復 + l_X1 + V_生成_ゲノム(2000, 41004) + l_手前群[1] + l_反復 + V_生成_ゲノム(2000, 41005);
+            var l_断片群 = V_断片群(Enumerable.Range(0, (l_G.Length - 400) / 10).Select(i => 10 * i), 400);
+            var l_リード = l_断片群.SelectMany(x => new[] { l_G.Substring(x.A_開始, C_リード長), l_G.Substring(x.A_開始 + x.A_断片長 - C_リード長, C_リード長) }).ToList();
+            List<(string A_ID, string A_配列)> l_配列群 = [("U", l_手前群[p_Is別の写し ? 1 : 0] + l_反復), ("X", l_X1)];
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, this.V_書き出し_断片("long_repeat", l_G, l_断片群), out _, p_Is索引あり ? () => ReadMinimizerIndex.V_構築(() => l_リード) : null, C_リード長);
+            Assert.Equal(p_配列数, l_結果.Count);
+        }
+
+        /// <summary>
         /// 反復の端は繋がない: A の末尾 1,000 bp を含む別の配列 C があると、A の右端の種が捨てられ、繋がらない
         /// </summary>
         [Fact]
@@ -833,6 +858,28 @@ namespace Tsumiki.Tests.Core
             Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
             Assert.Equal(0, l_統計.A_票の少ない辺を印で繋いだ数);
             Assert.Equal(1, l_統計.A_反復の端で除いた数);
+        }
+
+        /// <summary>
+        /// 隣り合うなら起こりえない長さのペアだけで結ばれた端は、N で繋がない: A の先にある反復 R のもう 1 つの写しが、B の先頭から 450 bp 入った所にある。
+        /// A と R を結ぶ断片 (300 bp) は B の中の R に当たるが、A と B が隣り合うなら 700 bp を超える断片になる
+        /// </summary>
+        [Fact]
+        public void 票の少ない辺_隣り合うなら長すぎるペアだけならNで繋がない()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_A = l_G[..C_A長];
+            var l_R = V_生成_ゲノム(300, 4244);
+            var l_B = l_G[C_A長..(C_A長 + 450)] + l_R + l_G[(C_A長 + 450)..];
+            var l_全体 = l_A + l_R + l_B;
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_全体.Length - C_挿入長, C_間隔_密).Where(s => s + C_挿入長 <= l_A.Length || s >= l_A.Length + l_R.Length), C_挿入長);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2610, 2690, 10), C_挿入長));
+            var l_ライブラリ = V_書き出し_断片("impossible_pair", l_全体, l_断片群);
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(1, l_統計.A_候補の辺の数);
+            Assert.Equal([l_A, l_B], l_結果.Select(x => x.A_配列));
         }
 
         /// <summary>
@@ -1673,7 +1720,7 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_位置">期待する位置</param>
         /// <param name="p_頂点群">頂点の文字列</param>
         /// <param name="p_d">期待する d</param>
-        private static void V_当たりを確かめる((int A_頂点, int A_位置)? p_当たり, int p_頂点, int p_位置, string[] p_頂点群, int p_d)
+        private static void V_当たりを確かめる((int A_頂点, int A_位置, int A_種のずれ)? p_当たり, int p_頂点, int p_位置, string[] p_頂点群, int p_d)
         {
             Assert.True(p_当たり.HasValue);
             Assert.Equal(p_頂点, p_当たり.Value.A_頂点);

@@ -8,6 +8,15 @@ namespace Tsumiki.Tests.Core
     /// </summary>
     public class PairedDistanceModelTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 隣り合う配列の端どうしが重なりうる長さ
+        /// </summary>
+        private const int C_重なる長さ = 20;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -18,7 +27,7 @@ namespace Tsumiki.Tests.Core
         {
             var l_モデル = Get_モデル();
             List<int> l_標本 = [295, 300, 302, 298, 305, 300];
-            var (l_本数, l_ギャップ) = l_モデル.Get_一貫した支持(l_標本);
+            var (l_本数, l_ギャップ) = l_モデル.Get_一貫した支持(l_標本, C_重なる長さ);
             Assert.Equal(6, l_本数);
             Assert.InRange(l_ギャップ, 90, 110);
         }
@@ -32,9 +41,41 @@ namespace Tsumiki.Tests.Core
             var l_モデル = Get_モデル();
             List<int> l_峰 = [295, 300, 302, 298, 305, 300];
             List<int> l_裾 = [2_300, 4_100, 6_907, 8_000, 11_269, 15_000, 3_050, 5_200];
-            var (l_本数, l_ギャップ) = l_モデル.Get_一貫した支持([..l_峰, ..l_裾]);
+            var (l_本数, l_ギャップ) = l_モデル.Get_一貫した支持([..l_峰, ..l_裾], C_重なる長さ);
             Assert.Equal(6, l_本数);
             Assert.InRange(l_ギャップ, 90, 110);
+        }
+
+        /// <summary>
+        /// 重なりを引いても最長のフラグメント (450) より長い標本は、密集していても数えない。重なりの分だけ長い標本は数える
+        /// </summary>
+        [Fact]
+        public void Get_一貫した支持_フラグメントより長い標本は密集していても数えない()
+        {
+            var l_モデル = Get_モデル();
+            List<int> l_長い標本 = [1_700, 1_702, 1_705, 1_710, 1_720];
+
+            Assert.Equal((0, 0), l_モデル.Get_一貫した支持(l_長い標本, C_重なる長さ));
+            Assert.Equal(2, l_モデル.Get_一貫した支持([300, 310, ..l_長い標本], C_重なる長さ).A_本数);
+            Assert.Equal((1, 0), (l_モデル.Get_一貫した支持([465], C_重なる長さ).A_本数, l_モデル.Get_一貫した支持([480], C_重なる長さ).A_本数));
+        }
+
+        /// <summary>
+        /// 標本を取った配列の大半が短く、長いフラグメントが標本に入らないときは、長さで外さない
+        /// </summary>
+        [Fact]
+        public void Get_一貫した支持_標本を取った配列が短ければ長さで外さない()
+        {
+            Assert.Equal(2, new PairedDistanceModel(Get_分布(), p_リード長: 100, [1_000, 800, 800]).Get_一貫した支持([1_700, 1_702], C_重なる長さ).A_本数);
+        }
+
+        /// <summary>
+        /// フラグメント長の標本が無ければ、長さで外さない
+        /// </summary>
+        [Fact]
+        public void Get_一貫した支持_フラグメント長の標本が無ければ長さで外さない()
+        {
+            Assert.Equal(2, new PairedDistanceModel([], p_リード長: 100).Get_一貫した支持([1_700, 1_702], C_重なる長さ).A_本数);
         }
 
         /// <summary>
@@ -43,7 +84,7 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_一貫した支持_標本が空なら支持本数は0になる()
         {
-            Assert.Equal(0, Get_モデル().Get_一貫した支持([]).A_本数);
+            Assert.Equal(0, Get_モデル().Get_一貫した支持([], C_重なる長さ).A_本数);
         }
 
         /// <summary>
@@ -119,7 +160,7 @@ namespace Tsumiki.Tests.Core
         /// 検証に使う断片長のモデル
         /// </summary>
         /// <returns>断片長のモデル</returns>
-        private static PairedDistanceModel Get_モデル() => new(Get_分布(), p_リード長: 100);
+        private static PairedDistanceModel Get_モデル() => new(Get_分布(), p_リード長: 100, [10_000]);
 
         #endregion
     }

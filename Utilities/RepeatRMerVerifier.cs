@@ -31,6 +31,31 @@ namespace Tsumiki.Utilities
         /// </summary>
         internal const int C_分割数 = 1 << C_分割のビット数;
 
+        /// <summary>
+        /// 未観測の範囲の先で、リードと配列を比べる長さの上限
+        /// </summary>
+        private const int C_続きを比べる長さ = 25;
+
+        /// <summary>
+        /// 未観測の範囲の先で、リードと配列を比べるのに要る長さ
+        /// </summary>
+        private const int C_続きを比べる最短長 = 10;
+
+        /// <summary>
+        /// 違う配列へ続いているとみなす、比べた塩基のうち違うものの割合
+        /// </summary>
+        private const double C_食い違いとみなす割合 = 0.4D;
+
+        /// <summary>
+        /// 違う配列へ続いているとみなすのに要るリードの数
+        /// </summary>
+        private const int C_食い違いに要るリード数 = 3;
+
+        /// <summary>
+        /// 続きを見るリードの数の上限
+        /// </summary>
+        private const int C_続きを見るリード数の上限 = 200;
+
         #endregion
 
         #region 内部変数
@@ -299,6 +324,17 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 未観測の範囲のすぐ手前か後ろの r-mer を持つリードが、その先で配列と違う並びへ続いているか<br/>リードの索引が無ければ false
+        /// </summary>
+        /// <param name="p_配列">調べる配列</param>
+        /// <param name="p_範囲">未観測の窓が続く範囲 (窓の開始位置、終了位置は含む)</param>
+        /// <returns></returns>
+        public bool Has食い違う続き(string p_配列, (int A_開始, int A_終了) p_範囲)
+        {
+            return this.Has食い違う続き(p_配列, p_範囲.A_開始 - 1, true) || this.Has食い違う続き(p_配列, p_範囲.A_終了 + 1, false);
+        }
+
+        /// <summary>
         /// 配列とその逆相補のうち、順鎖と逆鎖どちらから読んでも同一になるキーを返す
         /// </summary>
         /// <param name="p_配列">元の配列</param>
@@ -409,6 +445,53 @@ namespace Tsumiki.Utilities
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 窓を持つリードが、その先 (手前) で配列と違う並びへ続いているか
+        /// </summary>
+        /// <param name="p_配列">調べる配列</param>
+        /// <param name="p_窓の位置">錨にする r-mer の開始位置</param>
+        /// <param name="p_Is先">先を比べるなら true、手前を比べるなら false</param>
+        /// <returns></returns>
+        private bool Has食い違う続き(string p_配列, int p_窓の位置, bool p_Is先)
+        {
+            if (this._索引 is null || p_窓の位置 < 0 || p_窓の位置 + this._r長 > p_配列.Length || p_配列.AsSpan(p_窓の位置, this._r長).IndexOfAnyExcept(Consts.塩基文字) >= 0)
+            {
+                return false;
+            }
+
+            var l_続き = p_Is先 ? p_配列.AsSpan(p_窓の位置 + this._r長) : p_配列.AsSpan(0, p_窓の位置);
+            var l_曖昧な位置 = p_Is先 ? l_続き.IndexOfAnyExcept(Consts.塩基文字) : l_続き.LastIndexOfAnyExcept(Consts.塩基文字);
+            l_続き = l_曖昧な位置 < 0 ? l_続き : p_Is先 ? l_続き[..l_曖昧な位置] : l_続き[(l_曖昧な位置 + 1)..];
+            var l_合う = 0;
+            var l_違う = 0;
+            foreach (var (l_前, l_後) in this._索引.Get_前後群(p_配列.AsSpan(p_窓の位置, this._r長), C_続きを比べる長さ, C_続きを見るリード数の上限))
+            {
+                var l_リード = p_Is先 ? l_後 : l_前;
+                var l_長さ = Math.Min(l_リード.Length, l_続き.Length);
+                if (l_長さ < C_続きを比べる最短長)
+                {
+                    continue;
+                }
+
+                var l_違う塩基 = 0;
+                for (var i = 0; i < l_長さ; i++)
+                {
+                    l_違う塩基 += (p_Is先 ? l_リード[i] != l_続き[i] : l_リード[^(i + 1)] != l_続き[^(i + 1)]) ? 1 : 0;
+                }
+
+                if (l_違う塩基 >= C_食い違いとみなす割合 * l_長さ)
+                {
+                    l_違う++;
+                }
+                else
+                {
+                    l_合う++;
+                }
+            }
+
+            return l_違う >= C_食い違いに要るリード数 && l_違う >= 2 * l_合う;
+        }
 
         /// <summary>
         /// head → repeat → tail の経路上で、head-repeat 接合点と repeat-tail 接合点の両方を実際に跨いだ r-mer のうち、生リード由来の集合に見つかった本数を返す

@@ -282,6 +282,33 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 入口と出口が 2 つずつある反復で、先に反対側から出口 1 と結合していても、ペアが入口 1 と出口 2 の組を示すなら入口 1 を繋がず、示さなければ繋ぐ
+        /// </summary>
+        /// <param name="p_出口1のペア数">入口 1 と出口 1 のペアの数</param>
+        /// <param name="p_出口2のペア数">入口 1 と出口 2 のペアの数</param>
+        /// <param name="p_Is繋ぐ">繋ぐか</param>
+        [Theory]
+        [InlineData(0UL, 12UL, false)]
+        [InlineData(12UL, 3UL, true)]
+        [InlineData(0UL, 3UL, true)]
+        public void V_反復を通り抜けた先がペアと食い違うなら繋がない(ulong p_出口1のペア数, ulong p_出口2のペア数, bool p_Is繋ぐ)
+        {
+            var (l_unitig一覧, l_グラフ) = V_構築(["CCAGATAGCGTTTCCCATCC", "CTGTTTCGGTGTACCCATCC", "CCCATCCACAGCTC", "ACAGCTCATTGTA", "CATTGTAGGTGCTAATCGAC", "CATTGTATATGCTACTGCGG"]);
+            var (l_入口1, l_反復, l_反復の後半, l_出口1, l_出口2) = (ContigMaker.Get_頂点番号(1), ContigMaker.Get_頂点番号(3), ContigMaker.Get_頂点番号(4), ContigMaker.Get_頂点番号(5), ContigMaker.Get_頂点番号(6));
+            Dictionary<(int, int), ulong> l_ペア連結 = new()
+            {
+                [(l_入口1, l_反復)] = 30UL,
+                [(l_入口1, l_出口1)] = p_出口1のペア数,
+                [(l_入口1, l_出口2)] = p_出口2のペア数
+            };
+            var l_merge = V_構築_未結合表(l_グラフ);
+            (l_merge[l_反復], l_merge[l_反復の後半 ^ 1]) = (l_反復の後半, l_反復 ^ 1);
+            (l_merge[l_反復の後半], l_merge[l_出口1 ^ 1]) = (l_出口1, l_反復の後半 ^ 1);
+            _ = BeamSearchExtender.V_延長_先読み(l_グラフ, l_unitig一覧, l_merge, l_ペア連結, new Dictionary<int, int>(), p_インサートサイズ: 400, p_優勢閾値: 0.8M, p_最小証拠数: 5UL);
+            Assert.Equal(p_Is繋ぐ ? l_反復 : -1, l_merge[l_入口1]);
+        }
+
+        /// <summary>
         /// 出次数 1 の始点から入次数 1 の終点への辺だけを、コピー数に依らず結合できる辺とみなす
         /// </summary>
         [Fact]
@@ -305,6 +332,16 @@ namespace Tsumiki.Tests.Core
         /// <returns>unitig 一覧とグラフ</returns>
         private static (List<string> A_unitig一覧, UnitigGraph A_グラフ) V_構築()
         {
+            return V_構築([C_unitigA, C_unitigB, C_unitigC, C_unitigD, C_unitigE]);
+        }
+
+        /// <summary>
+        /// unitig の配列からグラフを作る
+        /// </summary>
+        /// <param name="p_配列群">unitig の配列</param>
+        /// <returns>unitig 一覧とグラフ</returns>
+        private static (List<string> A_unitig一覧, UnitigGraph A_グラフ) V_構築(string[] p_配列群)
+        {
             ConfigurationManager.A_実行時引数 = new Parameters
             {
                 A_k長 = C_k長,
@@ -313,16 +350,7 @@ namespace Tsumiki.Tests.Core
             List<string> l_unitig一覧 = [string.Empty, string.Empty];
             Dictionary<KmerKey, (int A_unitigID, int A_位置)> l_kmer辞書 = [];
             var l_ID = 1;
-            foreach (var l_配列 in new[]
-            {
-                C_unitigA,
-                C_unitigB,
-                C_unitigC,
-                C_unitigD,
-                C_unitigE
-            }
-
-            )
+            foreach (var l_配列 in p_配列群)
             {
                 l_unitig一覧.Add(l_配列);
                 l_unitig一覧.Add(Util.V_逆相補(l_配列));

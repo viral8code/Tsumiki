@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using Tsumiki.Commons;
+using Tsumiki.Cores.Evidence;
 using Tsumiki.Cores.Pipeline;
 using Tsumiki.IO;
 using Tsumiki.Models.Evidence;
@@ -54,6 +55,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// 相手を決める票数の下限
         /// </summary>
         private const int C_要るペア数 = 5;
+
+        /// <summary>
+        /// 端が反復の出口の辺を繋ぐのに要る、反復の写しを見分ける票数の下限 (票数がこれより少ない辺では、すべての票)
+        /// </summary>
+        private const int C_写しを見分けるのに要るペア数 = 3;
 
         /// <summary>
         /// 票の少ない辺だけの橋渡しで、相手を決める票数の下限<br/>
@@ -273,7 +279,7 @@ namespace Tsumiki.Cores.Scaffolding
             var l_表 = Get_種の索引(l_頂点, l_対象);
             var l_並列数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
 
-            var (l_標本, l_票, l_当たり数) = Get_1回目の集計(l_頂点, l_表, p_ライブラリ群, l_並列数);
+            var (l_標本, l_票, l_読んだ範囲, l_当たり数) = Get_1回目の集計(l_頂点, l_表, p_ライブラリ群, l_並列数);
             if (l_標本.Count < C_挿入長の最少標本数)
             {
                 p_統計 = default;
@@ -281,6 +287,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_挿入長 = StatsUtil.Get_中央値(l_標本);
+            var l_見込みの下限 = l_挿入長 - StatsUtil.Get_分位点([.. l_標本.Order()], PairedDistanceModel.C_最長のフラグメント長の分位) - (2 * C_N列の両側で削る長さ);
             var l_候補全体 = p_Is票の少ない辺だけ ? [.. Get_候補の辺(l_票, l_挿入長, C_票の少ない辺に要るペア数).Where(x => Is票の少ない辺を印で繋ぐ(x.A_票数, x.A_次点の票) && (x.A_票数 >= C_要るペア数 || !Is繋ぐ端の片が短い(l_頂点[x.A_u], l_頂点[x.A_x])))] : Get_候補の辺(l_票, l_挿入長, C_要るペア数);
             var l_多コピーの基準 = Get_多コピーの基準密度(l_当たり数, l_頂点);
             var Is反復を越える辺がある = !p_Is票の少ない辺だけ && Get_反復を越える辺群(l_頂点, l_当たり数, l_多コピーの基準, l_票, new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length], Enumerable.Repeat(-1, l_頂点.Length).ToArray()).Count > 0;
@@ -301,8 +308,28 @@ namespace Tsumiki.Cores.Scaffolding
             var l_票の少ない短い反復の辺 = new List<候補の辺>();
             var l_多コピーの辺 = new List<(候補の辺 A_辺, bool A_Is反復の端)>();
             var l_片端だけ濃い数 = 0;
+            var l_Is索引を作った = false;
+            ReadMinimizerIndex? l_索引 = null;
+
+            ReadMinimizerIndex? Get_索引()
+            {
+                if (p_リード索引 is not null && p_リード長 > 0 && !l_Is索引を作った)
+                {
+                    l_索引 = p_リード索引();
+                    l_Is索引を作った = true;
+                }
+
+                return l_索引;
+            }
+
             foreach (var l_辺 in l_候補全体)
             {
+                if (Get_索引() is { } l_反復を見る索引 && Get_写しを見分ける票の数(l_辺, l_読んだ範囲, l_反復を見る索引, l_頂点, p_リード長) < Math.Min(l_辺.A_票数, C_写しを見分けるのに要るペア数))
+                {
+                    l_多コピーの端で除いた数++;
+                    continue;
+                }
+
                 var l_u文字列 = l_頂点[l_辺.A_u];
                 var l_x文字列 = l_頂点[l_辺.A_x];
                 var l_重なり = Get_重なりの長さ(l_u文字列, l_x文字列);
@@ -378,20 +405,7 @@ namespace Tsumiki.Cores.Scaffolding
             var l_重なりと食い違う埋め方の数 = 0;
             var l_削って埋めた数 = 0;
             var l_写しで繋いだ数 = 0;
-            var l_Is索引を作った = false;
-            ReadMinimizerIndex? l_索引 = null;
             var l_未確認の印 = Consts.未確認の繋ぎ目.ToString();
-
-            ReadMinimizerIndex? Get_索引()
-            {
-                if (p_リード索引 is not null && p_リード長 > 0 && !l_Is索引を作った)
-                {
-                    l_索引 = p_リード索引();
-                    l_Is索引を作った = true;
-                }
-
-                return l_索引;
-            }
 
             for (var i = 0; i < l_候補.Count; i++)
             {
@@ -474,7 +488,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 var l_Is票の少ない辺 = p_Is票の少ない辺だけ && Is票の少ない辺を印で繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票);
-                if (l_候補[i].A_票数 >= C_印で繋ぐのに要るペア数 || l_Is票の少ない辺)
+                if (l_候補[i].A_間の長さ >= l_見込みの下限 && (l_候補[i].A_票数 >= C_印で繋ぐのに要るペア数 || l_Is票の少ない辺))
                 {
                     var l_削る長さ = Math.Min(l_頂点[l_u].Length, l_頂点[l_x].Length) >= C_削るのに要る片の長さ ? C_N列の両側で削る長さ : 0;
                     var l_N列 = new string('N', Math.Max(C_N列の最小数, l_候補[i].A_間の長さ) + (2 * l_削る長さ));
@@ -911,10 +925,10 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_表">種の索引</param>
         /// <param name="p_頂点">頂点の文字列</param>
         /// <returns>
-        /// (頂点 u, 頂点 u の文字列でのリードの 5' 端の位置 q)<br/>
+        /// (頂点 u, 頂点 u の文字列でのリードの 5' 端の位置 q, リードの 5' 端から当たった種までの長さ)<br/>
         /// q は負や長さ以上になることもある。当たりが無ければ null
         /// </returns>
-        internal static (int A_頂点, int A_位置)? Get_当たり(string p_リード, IReadOnlyDictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> p_表, string[] p_頂点)
+        internal static (int A_頂点, int A_位置, int A_種のずれ)? Get_当たり(string p_リード, IReadOnlyDictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> p_表, string[] p_頂点)
         {
             const ulong l_マスク = (1UL << (2 * C_種長)) - 1UL;
             var l_順 = 0UL;
@@ -949,11 +963,11 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_読みの向き = l_順 == l_正準;
                 if (l_読みの向き == l_当たり.A_順向き)
                 {
-                    return (l_当たり.A_頂点, l_当たり.A_位置 - l_r);
+                    return (l_当たり.A_頂点, l_当たり.A_位置 - l_r, l_r);
                 }
 
                 var l_長さ = p_頂点[l_当たり.A_頂点].Length;
-                return (l_当たり.A_頂点 ^ 1, l_長さ - l_当たり.A_位置 - C_種長 - l_r);
+                return (l_当たり.A_頂点 ^ 1, l_長さ - l_当たり.A_位置 - C_種長 - l_r, l_r);
             }
 
             return null;
@@ -979,10 +993,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_ライブラリ群">ペアのファイル</param>
         /// <param name="p_並列数">並列数</param>
         /// <returns>挿入長の標本と、正準辺ごとの票と、頂点ごとの窓に当たったリードの数</returns>
-        private static (List<int> 標本, Dictionary<(int A_始, int A_終), List<int>> 票, int[] 当たり数) Get_1回目の集計(string[] p_頂点, IReadOnlyDictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> p_表, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_並列数)
+        private static (List<int> 標本, Dictionary<(int A_始, int A_終), List<int>> 票, Dictionary<(int A_始, int A_終), List<((int A_距離, int A_長さ) A_始側, (int A_距離, int A_長さ) A_終側)>> 読んだ範囲, int[] 当たり数) Get_1回目の集計(string[] p_頂点, IReadOnlyDictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> p_表, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_並列数)
         {
             var l_標本 = new List<int>();
             var l_票 = new Dictionary<(int A_始, int A_終), List<int>>();
+            var l_読んだ範囲 = new Dictionary<(int A_始, int A_終), List<((int A_距離, int A_長さ) A_始側, (int A_距離, int A_長さ) A_終側)>>();
             var l_当たり数 = new int[p_頂点.Length];
             var l_結果群 = Get_全ペア(p_ライブラリ群)
                 .AsParallel()
@@ -1016,12 +1031,14 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     l_一覧 = [];
                     l_票[l_鍵] = l_一覧;
+                    l_読んだ範囲[l_鍵] = [];
                 }
 
                 l_一覧.Add(l_結果.A_和);
+                l_読んだ範囲[l_鍵].Add((l_結果.A_始側, l_結果.A_終側));
             }
 
-            return (l_標本, l_票, l_当たり数);
+            return (l_標本, l_票, l_読んだ範囲, l_当たり数);
         }
 
         /// <summary>
@@ -1056,10 +1073,25 @@ namespace Tsumiki.Cores.Scaffolding
             if (l_u1 / 2 != l_u2 / 2 && l_d1 > 0 && l_d1 <= C_窓長 && l_d2 > 0 && l_d2 <= C_窓長)
             {
                 var (l_始, l_終) = Get_正準辺(l_u1, l_u2 ^ 1);
-                return new 組の結果(false, 0, true, l_始, l_終, l_d1 + l_d2, l_窓1, l_窓2);
+                var l_範囲1 = Get_読んだ範囲(p_順リード, l_当たり1.Value, p_頂点);
+                var l_範囲2 = Get_読んだ範囲(p_逆リード, l_当たり2.Value, p_頂点);
+                return new 組の結果(false, 0, true, l_始, l_終, l_d1 + l_d2, l_窓1, l_窓2, l_始 == l_u1 ? l_範囲1 : l_範囲2, l_始 == l_u1 ? l_範囲2 : l_範囲1);
             }
 
             return new 組の結果(false, 0, false, 0, 0, 0, l_窓1, l_窓2);
+        }
+
+        /// <summary>
+        /// リードが当たった種から、頂点と一致し続ける範囲を求める
+        /// </summary>
+        /// <param name="p_リード">リードの配列</param>
+        /// <param name="p_当たり">リードの当たり</param>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <returns>頂点の右端から種の左端の塩基までの距離 (右端の塩基を 1 とする) と、一致した長さ</returns>
+        private static (int A_距離, int A_長さ) Get_読んだ範囲(string p_リード, (int A_頂点, int A_位置, int A_種のずれ) p_当たり, string[] p_頂点)
+        {
+            var l_頂点 = p_頂点[p_当たり.A_頂点].AsSpan(p_当たり.A_位置 + p_当たり.A_種のずれ);
+            return (l_頂点.Length, l_頂点.CommonPrefixLength(p_リード.AsSpan(p_当たり.A_種のずれ)));
         }
 
         /// <summary>
@@ -1068,7 +1100,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_当たり">当たりの頂点と位置、無ければ null</param>
         /// <param name="p_頂点">頂点の文字列</param>
         /// <returns>窓に当たった頂点、当たらなければ null</returns>
-        private static int? Get_窓の頂点((int A_頂点, int A_位置)? p_当たり, string[] p_頂点)
+        private static int? Get_窓の頂点((int A_頂点, int A_位置, int A_種のずれ)? p_当たり, string[] p_頂点)
         {
             if (p_当たり is not { } l_当たり)
             {
@@ -1263,6 +1295,24 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 候補の辺の票のうち、両端のどちらでも、反復の写しを見分けるものを数える<br/>
+        /// 写しの間で同じ塩基だけを読んだペアは、どの写しから来たかを示さない
+        /// </summary>
+        /// <param name="p_辺">候補の辺 u→x</param>
+        /// <param name="p_読んだ範囲">正準辺ごとの、端へ向かって読んだ範囲 (読み始めの塩基の距離と、配列と一致した長さ)</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <returns>写しを見分ける票の数</returns>
+        private static int Get_写しを見分ける票の数(候補の辺 p_辺, Dictionary<(int A_始, int A_終), List<((int A_距離, int A_長さ) A_始側, (int A_距離, int A_長さ) A_終側)>> p_読んだ範囲, ReadMinimizerIndex p_索引, string[] p_頂点, int p_リード長)
+        {
+            var l_鍵 = Get_正準辺(p_辺.A_u, p_辺.A_x);
+            var l_始側 = RepeatEntranceFinder.Get_反復の出口(p_索引, p_頂点[l_鍵.A_始], p_リード長);
+            var l_終側 = RepeatEntranceFinder.Get_反復の出口(p_索引, p_頂点[l_鍵.A_終 ^ 1], p_リード長);
+            return p_読んだ範囲[l_鍵].Count(x => l_始側?.Is見分ける(x.A_始側.A_距離, x.A_始側.A_長さ) != false && l_終側?.Is見分ける(x.A_終側.A_距離, x.A_終側.A_長さ) != false);
+        }
+
+        /// <summary>
         /// 2 回目の走査で、候補の辺ごとに、端に当たったペアの両方のリードを集める<br/>
         /// 1 つの辺につき C_局所リード数の上限 本まで、読んだ順に集める
         /// </summary>
@@ -1372,7 +1422,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_頂点">頂点の文字列</param>
         /// <param name="p_片側の鍵">端の重なりを削る辺の u と x^1 から、候補の辺の番号と u の側かへの表</param>
         /// <returns>候補の辺の番号と局所リードの組、当たらなければ null</returns>
-        private static (int A_候補, 読取証拠 A_読取, bool A_Is片側)[]? Get_片側の読み((int A_頂点, int A_位置)? p_当たり, string p_当てたリード, string p_相方, string p_ペアID, string[] p_頂点, Dictionary<int, (int A_候補, bool A_Isu)> p_片側の鍵)
+        private static (int A_候補, 読取証拠 A_読取, bool A_Is片側)[]? Get_片側の読み((int A_頂点, int A_位置, int A_種のずれ)? p_当たり, string p_当てたリード, string p_相方, string p_ペアID, string[] p_頂点, Dictionary<int, (int A_候補, bool A_Isu)> p_片側の鍵)
         {
             if (p_当たり is not { } l_当たり || !p_片側の鍵.TryGetValue(l_当たり.A_頂点, out var l_片側))
             {
@@ -1876,7 +1926,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="A_和">d1 + d2</param>
         /// <param name="A_窓の頂点1">順リードが窓 (右端 C_窓長) に当たったときの頂点、当たらなければ null</param>
         /// <param name="A_窓の頂点2">逆リードが窓 (右端 C_窓長) に当たったときの頂点、当たらなければ null</param>
-        private readonly record struct 組の結果(bool A_標本あり, int A_挿入長, bool A_票あり, int A_始, int A_終, int A_和, int? A_窓の頂点1, int? A_窓の頂点2);
+        /// <param name="A_始側">始点の右端へ向かって読んだ範囲 (読み始めの塩基の距離と、配列と一致した長さ)</param>
+        /// <param name="A_終側">終点の左端へ向かって読んだ範囲</param>
+        private readonly record struct 組の結果(bool A_標本あり, int A_挿入長, bool A_票あり, int A_始, int A_終, int A_和, int? A_窓の頂点1, int? A_窓の頂点2, (int A_距離, int A_長さ) A_始側 = default, (int A_距離, int A_長さ) A_終側 = default);
 
         /// <summary>
         /// 候補の辺 (u→x) と、u と x の端の間の見込み

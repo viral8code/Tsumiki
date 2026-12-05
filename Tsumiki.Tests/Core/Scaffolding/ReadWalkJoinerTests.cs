@@ -113,6 +113,40 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 穴の中の 60 bp (G[1820..1880)) だけの短い配列 S があっても A と B を繋ぎ、k-mer がすべて道に入った S は外す
+        /// </summary>
+        [Fact]
+        public void 繋いだ配列群_穴の中の短い配列は塞がず道に入れば外す()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            List<(string A_ID, string A_配列)> l_配列群 = [.. Get_配列群(l_G), ("S", l_G[1820..1880])];
+
+            var l_結果 = ReadWalkJoiner.Get_繋いだ配列群(l_配列群, Get_索引(Get_リード群(l_G)), 1, out var l_統計);
+
+            Assert.Single(l_結果);
+            Assert.Equal(Get_期待する配列(l_G), l_結果[0].A_配列);
+            Assert.Equal((1, 1), (l_統計.A_繋いだ組数, l_統計.A_外した短い配列数));
+        }
+
+        /// <summary>
+        /// 穴の中の 40 bp (G[1860..1900)) に乱数の 100 bp を足した短い配列は、A と B を繋いでも道に入りきらないので残す
+        /// </summary>
+        [Fact]
+        public void 繋いだ配列群_道に入りきらない短い配列は残す()
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_S = l_G[1860..1900] + V_生成_ゲノム(100, 9);
+            List<(string A_ID, string A_配列)> l_配列群 = [.. Get_配列群(l_G), ("S", l_S)];
+
+            var l_結果 = ReadWalkJoiner.Get_繋いだ配列群(l_配列群, Get_索引(Get_リード群(l_G)), 1, out var l_統計);
+
+            Assert.Equal(2, l_結果.Count);
+            Assert.Equal(Get_期待する配列(l_G), l_結果[0].A_配列);
+            Assert.Equal(("S", l_S), l_結果[1]);
+            Assert.Equal((1, 0), (l_統計.A_繋いだ組数, l_統計.A_外した短い配列数));
+        }
+
+        /// <summary>
         /// R1 と、G[1810] だけ違う R1' が 1 本ずつあると、穴を通る道が 2 本になるので繋がない
         /// </summary>
         [Fact]

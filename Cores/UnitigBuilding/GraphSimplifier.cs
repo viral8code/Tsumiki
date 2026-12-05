@@ -17,6 +17,21 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// </summary>
         private const double C_tipとみなすカバレッジ比 = 0.5D;
 
+        /// <summary>
+        /// 全体の基準カバレッジに対してこの比以上の k-mer は、端から削らない
+        /// </summary>
+        private const double C_端を削らないカバレッジ比 = 0.5D;
+
+        /// <summary>
+        /// k-mer が k 個以下の枝は、合流点で競う枝のカバレッジのこの比に届かなければ、単一コピーの深さがあっても削る
+        /// </summary>
+        private const double C_読み誤りの枝とみなす比 = 0.04D;
+
+        /// <summary>
+        /// 合流点で競う枝が全体の基準カバレッジのこの倍以上なら、コピー数の多いプラスミドとみなし、k-mer が k 個以下の枝に単一コピーの深さの下限を当てない
+        /// </summary>
+        private const double C_プラスミドとみなす深さの比 = 15D;
+
         #endregion
 
         #region 公開メソッド
@@ -204,7 +219,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                 return null;
             }
 
-            var (l_先頭から, l_末尾から) = Get_低カバレッジ端の数(p_kmerインデックス, p_塩基列, p_k長, p_低カバレッジ比, l_先頭次数, l_末尾次数);
+            var (l_先頭から, l_末尾から) = Get_低カバレッジ端の数(p_kmerインデックス, p_塩基列, p_k長, p_低カバレッジ比, p_基準値, l_先頭次数, l_末尾次数);
             return l_先頭から + l_末尾から == 0 ? null : new 整理判定(p_塩基列, p_平均カバレッジ, false, l_先頭から, l_末尾から, Get_合流側kmer群(p_塩基列, p_k長, l_先頭から > 0 && l_先頭次数 > 0, l_末尾から > 0 && l_末尾次数 > 0));
         }
 
@@ -332,16 +347,18 @@ namespace Tsumiki.Cores.UnitigBuilding
         }
 
         /// <summary>
-        /// unitig の両端から、カバレッジが閾値未満の k-mer が続く数を数える
+        /// unitig の合流点に接する端から、カバレッジが閾値未満の k-mer が続く数を数える<br/>
+        /// 行き止まりの端と、削っても k 個以上残る長い unitig の端は、浅くても実在する配列がほとんどなので削らない
         /// </summary>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_塩基列"></param>
         /// <param name="p_k長"></param>
-        /// <param name="p_低カバレッジ比"></param>
+        /// <param name="p_低カバレッジ比">合流点で競う枝のカバレッジに掛けて閾値にする比</param>
+        /// <param name="p_基準値">全体の基準カバレッジ</param>
         /// <param name="p_先頭次数"></param>
         /// <param name="p_末尾次数"></param>
         /// <returns>先頭から削る数と末尾から削る数</returns>
-        private static (int A_先頭から, int A_末尾から) Get_低カバレッジ端の数(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, int p_k長, double p_低カバレッジ比, int p_先頭次数, int p_末尾次数)
+        private static (int A_先頭から, int A_末尾から) Get_低カバレッジ端の数(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, int p_k長, double p_低カバレッジ比, double p_基準値, int p_先頭次数, int p_末尾次数)
         {
             var l_kmer数 = p_塩基列.Length - p_k長 + 1;
             if (l_kmer数 <= 0)
@@ -349,9 +366,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 return (0, 0);
             }
 
-            double? l_自身の中央値 = null;
-            var l_先頭閾値 = p_低カバレッジ比 * (p_先頭次数 == 0 ? l_自身の中央値 ??= Get_中央カバレッジ(p_kmerインデックス, p_塩基列, p_k長) : Get_対抗カバレッジ(p_kmerインデックス, Get_逆相補(p_塩基列.AsSpan(0, p_k長))));
-            var l_末尾閾値 = p_低カバレッジ比 * (p_末尾次数 == 0 ? l_自身の中央値 ?? Get_中央カバレッジ(p_kmerインデックス, p_塩基列, p_k長) : Get_対抗カバレッジ(p_kmerインデックス, p_塩基列.AsSpan(p_塩基列.Length - p_k長, p_k長).ToArray()));
+            var l_Is短い = l_kmer数 <= p_k長;
+            var l_先頭閾値 = p_先頭次数 == 0 ? 0D : Get_端の閾値(Get_対抗カバレッジ(p_kmerインデックス, Get_逆相補(p_塩基列.AsSpan(0, p_k長))), p_低カバレッジ比, p_基準値, l_Is短い);
+            var l_末尾閾値 = p_末尾次数 == 0 ? 0D : Get_端の閾値(Get_対抗カバレッジ(p_kmerインデックス, p_塩基列.AsSpan(p_塩基列.Length - p_k長, p_k長).ToArray()), p_低カバレッジ比, p_基準値, l_Is短い);
             var l_先頭から = 0;
             while (l_先頭から < l_kmer数 && p_kmerインデックス.Get_カバレッジ(p_塩基列.AsSpan(l_先頭から, p_k長)) < l_先頭閾値)
             {
@@ -364,25 +381,21 @@ namespace Tsumiki.Cores.UnitigBuilding
                 l_末尾から++;
             }
 
-            return (l_先頭から, l_末尾から);
+            return l_kmer数 - l_先頭から - l_末尾から >= p_k長 ? (0, 0) : (l_先頭から, l_末尾から);
         }
 
         /// <summary>
-        /// unitig を構成する全 k-mer のカバレッジの中央値
+        /// 合流点に接する端で、これ未満の k-mer を削る閾値
         /// </summary>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_塩基列"></param>
-        /// <param name="p_k長"></param>
+        /// <param name="p_対抗カバレッジ">合流点で競う枝のカバレッジ</param>
+        /// <param name="p_低カバレッジ比">競うカバレッジに掛けて閾値にする比</param>
+        /// <param name="p_基準値">全体の基準カバレッジ</param>
+        /// <param name="p_Is短い">unitig の k-mer が k 個以下か</param>
         /// <returns></returns>
-        private static double Get_中央カバレッジ(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, int p_k長)
+        private static double Get_端の閾値(ulong p_対抗カバレッジ, double p_低カバレッジ比, double p_基準値, bool p_Is短い)
         {
-            var l_カバレッジ = new List<double>(p_塩基列.Length - p_k長 + 1);
-            for (var i = 0; i + p_k長 <= p_塩基列.Length; i++)
-            {
-                l_カバレッジ.Add(p_kmerインデックス.Get_カバレッジ(p_塩基列.AsSpan(i, p_k長)));
-            }
-
-            return l_カバレッジ.Count == 0 ? 0D : StatsUtil.Get_中央値(l_カバレッジ);
+            var l_必ず削る比 = !p_Is短い ? 0D : p_対抗カバレッジ >= C_プラスミドとみなす深さの比 * p_基準値 ? p_低カバレッジ比 : C_読み誤りの枝とみなす比;
+            return Math.Max(Math.Min(C_端を削らないカバレッジ比 * p_基準値, p_低カバレッジ比 * p_対抗カバレッジ), l_必ず削る比 * p_対抗カバレッジ);
         }
 
         /// <summary>

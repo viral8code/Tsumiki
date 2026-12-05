@@ -171,12 +171,12 @@ namespace Tsumiki.Utilities
         #region 内部メソッド
 
         /// <summary>
-        /// 試行の中から採用する 1 つを選ぶ
+        /// 試行の中から採用する 1 つを選ぶ (山が分かり、山の帯に入る試行が無く、最良の平均が帯より上なら採らない)
         /// </summary>
         /// <param name="p_試行群"></param>
         /// <param name="p_山">観測された山の出現回数、求められなければ null</param>
-        /// <returns>採用する試行、1 つも収束していなければ null</returns>
-        private static ヒストグラム試行結果? Get_採用する試行(ヒストグラム試行結果?[] p_試行群, ulong? p_山)
+        /// <returns>採用する試行、1 つも収束していないか、反復の成分を単一コピーと取り違えた試行しか無ければ null</returns>
+        internal static ヒストグラム試行結果? Get_採用する試行(ヒストグラム試行結果?[] p_試行群, ulong? p_山)
         {
             ヒストグラム試行結果? l_最良 = null;
             ヒストグラム試行結果? l_帯内の最良 = null;
@@ -206,7 +206,7 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            return l_帯内の最良 ?? l_最良;
+            return l_帯内の最良 ?? (p_山 is not null && l_最良 is { } l_帯外の最良 && l_帯外の最良.A_λ > l_上限 ? null : l_最良);
         }
 
         /// <summary>

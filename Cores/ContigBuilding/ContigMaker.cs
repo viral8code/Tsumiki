@@ -532,6 +532,12 @@ namespace Tsumiki.Core
                 V_実行_walk(p_unitig配列, p_結合, l_訪問済み, p_重なり長, v, l_contig群, l_walk順群, l_環状フラグ群);
             }
 
+            foreach (var l_辺 in Get_分岐の継ぎ目(p_グラフ, p_unitig配列, p_重なり長 + 1))
+            {
+                _ = this.A_分岐の継ぎ目.Add(l_辺);
+                _ = this.A_分岐の継ぎ目.Add(Util.V_逆相補(l_辺));
+            }
+
             using var l_書き込み = new FastaWriter(p_contigパス);
             var l_ID = 1;
             var l_総延長 = 0L;
@@ -550,12 +556,6 @@ namespace Tsumiki.Core
                 }
 
                 l_書き込み.V_書き込み(l_名前, l_出力配列);
-                foreach (var l_辺 in Get_分岐の継ぎ目(p_グラフ, p_unitig配列, l_walk順, p_重なり長 + 1))
-                {
-                    _ = this.A_分岐の継ぎ目.Add(l_辺);
-                    _ = this.A_分岐の継ぎ目.Add(Util.V_逆相補(l_辺));
-                }
-
                 for (var w = 0; w < l_walk順.Count; w++)
                 {
                     var l_頂点番号 = l_walk順[w];
