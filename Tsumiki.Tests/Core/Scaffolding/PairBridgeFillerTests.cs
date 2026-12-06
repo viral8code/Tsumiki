@@ -787,7 +787,7 @@ namespace Tsumiki.Tests.Core
 
         /// <summary>
         /// 反復の端は繋がない (共有の 25-mer): B の先頭に A の末尾 300 bp と同じ配列を置く。票があっても反復の端として除き、繋がない。
-        /// 票は 10 組未満で競う相手も無いが、ペアの間の見込みが 100 bp を超える重なりなので、票の少ない辺だけの橋渡しでも繋がない
+        /// 票は 10 組未満で競う相手も無いが、ペアの間の見込みが 100 bp を超える重なりで、隣り合うならライブラリに無い長さの断片が要るので、票の少ない辺だけの橋渡しでも繋がない
         /// </summary>
         /// <param name="p_Is票の少ない辺だけ">票の少ない辺だけの橋渡しか</param>
         [Theory]
@@ -839,7 +839,7 @@ namespace Tsumiki.Tests.Core
 
         /// <summary>
         /// 票の少ない短い反復の端は、重なる見込みなら繋がない: 上と同じ縦列反復の場面 (A と B は 200 bp 重なる) で、跨ぐペアを 8 組に減らす。
-        /// 両端に競う相手の票は無いが、ペアの間の見込みが 100 bp を超える重なりなので、反復の端として除き 2 本のまま
+        /// 両端に競う相手の票は無いが、ペアの間の見込みが 100 bp を超える重なりで、隣り合うならライブラリに無い長さの断片が要るので、反復の端として除き 2 本のまま
         /// </summary>
         [Fact]
         public void 短い反復の端_票が10組未満でペアの見込みで重なるなら繋がない()
@@ -861,20 +861,111 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 隣り合うなら起こりえない長さのペアだけで結ばれた端は、N で繋がない: A の先にある反復 R のもう 1 つの写しが、B の先頭から 450 bp 入った所にある。
-        /// A と R を結ぶ断片 (300 bp) は B の中の R に当たるが、A と B が隣り合うなら 700 bp を超える断片になる
+        /// 競う相手の無い反復の端は、長さ不明のギャップで繋ぐ: 上と同じ縦列反復の場面 (A と B は 200 bp 重なる) に、片の中の 500 bp の断片を足す。
+        /// A の末尾 250 bp と B の先頭 250 bp が反復で、250 bp まで重なりうるので、ペアの間の見込み (約 −400) は、断片長の上限で決めた下限 (約 −260) から 250 を引いた値より大きい。A + N 100 個 + B の 1 本にする (片は削らない)。
+        /// A の末尾と別の配列 C の先頭を結ぶペアが 2 組あれば、票が 2 位の 10 倍に届かないので繋がない
         /// </summary>
-        [Fact]
-        public void 票の少ない辺_隣り合うなら長すぎるペアだけならNで繋がない()
+        /// <param name="p_競う組数">A と C を結ぶペアの数</param>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        public void 競う相手の無い反復の端_長さ不明のギャップで繋ぐ(int p_競う組数)
         {
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
-            var l_A = l_G[..C_A長];
+            var l_単位 = V_生成_ゲノム(100, 4242);
+            var l_Gt = l_G[..C_A長] + l_単位 + l_単位 + l_単位 + l_G[C_A長..];
+            var l_A = l_Gt[..(C_A長 + 250)];
+            var l_B = l_Gt[(C_A長 + 50)..];
+            var l_C = V_生成_ゲノム(C_挟むB長, C_ゲノムの種 + 1);
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_Gt.Length - C_挿入長, C_間隔_密).Where(s => s + C_挿入長 <= l_A.Length || s >= C_A長 + 50), C_挿入長);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(0, 2000, 50), 500));
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2600, 2770, 3).Where(static (s, i) => i % 8 == 0), 500));
+            var l_ライブラリ = V_書き出し_断片("repeat_alone_" + p_競う組数, l_Gt, l_断片群);
+            l_ライブラリ.AddRange(V_書き出し_断片("repeat_alone_c_" + p_競う組数, l_C, V_断片群(V_断片の開始群(0, l_C.Length - C_挿入長, C_間隔_密), C_挿入長)));
+            l_ライブラリ.AddRange(V_書き出し_断片("repeat_alone_ac_" + p_競う組数, l_A + l_C, V_断片群(new[] { 2650, 2662 }.Take(p_競う組数), 500)));
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B), ("c", l_C)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
+
+            Assert.Equal(p_競う組数 == 0 ? [l_A + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_B, l_C] : [l_A, l_B, l_C], l_結果.Select(x => x.A_配列));
+            Assert.Equal(p_競う組数 == 0 ? 1 : 0, l_統計.A_票の少ない辺を印で繋いだ数);
+        }
+
+        /// <summary>
+        /// 辺に競う相手が無いかの判定: 票が 5 以上で、次点の 10 倍以上のときだけ真
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_次点の票">両端の次点の票の大きいほう</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(5, 0, true)]
+        [InlineData(4, 0, false)]
+        [InlineData(10, 1, true)]
+        [InlineData(9, 1, false)]
+        [InlineData(51, 9, false)]
+        public void 競う相手の無い辺の判定_票が5以上で次点の10倍以上のときだけ真(int p_票数, int p_次点の票, bool p_期待)
+        {
+            Assert.Equal(p_期待, PairBridgeFiller.Is競う相手の無い辺(p_票数, p_次点の票));
+        }
+
+        /// <summary>
+        /// 票が濃さに見合わないかの判定: 薄いほうの端の比が 1.5 未満なら票によらず偽。1.5 以上なら、票が 5 × 比 に届かないときだけ真
+        /// </summary>
+        /// <param name="p_比">薄いほうの端の密度 ÷ 基準の密度</param>
+        /// <param name="p_票数">辺の票数</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(1.04, 5, false)]
+        [InlineData(1.49, 2, false)]
+        [InlineData(1.5, 7, true)]
+        [InlineData(1.5, 8, false)]
+        [InlineData(6.0, 17, true)]
+        [InlineData(6.0, 30, false)]
+        [InlineData(0.9, 1, false)]
+        public void 票が濃さに見合わないかの判定_比が1点5以上で票が5倍の比に届かないときだけ真(double p_比, int p_票数, bool p_期待)
+        {
+            Assert.Equal(p_期待, PairBridgeFiller.Is票が濃さの比に見合わない(p_比, p_票数));
+        }
+
+        /// <summary>
+        /// 重なりうる長さ: u の末尾と x の先頭に同じ 100 bp を、端からの余りの長さを変えて置く。u の端から共有の始まりまでと、x の先頭から共有の終わりまでの、短いほう。共有が無ければ 0
+        /// </summary>
+        /// <param name="p_u余り">u の共有より後ろの長さ</param>
+        /// <param name="p_x余り">x の共有より前の長さ</param>
+        /// <param name="p_Is共有あり">共有を置くか</param>
+        /// <param name="p_期待">期待する長さ</param>
+        [Theory]
+        [InlineData(10, 60, true, 110)]
+        [InlineData(80, 60, true, 160)]
+        [InlineData(0, 0, true, 100)]
+        [InlineData(10, 60, false, 0)]
+        public void 重なりうる長さ_共有の端からの広がりの短いほう(int p_u余り, int p_x余り, bool p_Is共有あり, int p_期待)
+        {
+            var l_共有 = V_生成_ゲノム(100, 4245);
+            var l_u文字列 = V_生成_ゲノム(1000, 4246) + (p_Is共有あり ? l_共有 : V_生成_ゲノム(100, 4250)) + V_生成_ゲノム(p_u余り, 4247);
+            var l_x文字列 = V_生成_ゲノム(p_x余り, 4248) + l_共有 + V_生成_ゲノム(1000, 4249);
+
+            Assert.Equal(p_期待, PairBridgeFiller.Get_重なりうる長さ(l_u文字列, l_x文字列));
+        }
+
+        /// <summary>
+        /// 隣り合うなら起こりえない長さのペアだけで結ばれた端は、N で繋がない: A の先にある反復 R のもう 1 つの写しが、B の先頭から 450 bp 入った所にある。
+        /// A と R を結ぶ断片 (300 bp) は B の中の R に当たるが、A と B が隣り合うなら 700 bp を超える断片になる。
+        /// A の末尾が R の中へ 100 bp 入り込み、反復の端になっているときも繋がない
+        /// </summary>
+        /// <param name="p_入り込む長さ">A の末尾が R の中へ入り込む長さ</param>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(100)]
+        public void 票の少ない辺_隣り合うなら長すぎるペアだけならNで繋がない(int p_入り込む長さ)
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_R = V_生成_ゲノム(300, 4244);
+            var l_A = l_G[..C_A長] + l_R[..p_入り込む長さ];
             var l_B = l_G[C_A長..(C_A長 + 450)] + l_R + l_G[(C_A長 + 450)..];
-            var l_全体 = l_A + l_R + l_B;
-            var l_断片群 = V_断片群(V_断片の開始群(0, l_全体.Length - C_挿入長, C_間隔_密).Where(s => s + C_挿入長 <= l_A.Length || s >= l_A.Length + l_R.Length), C_挿入長);
-            l_断片群.AddRange(V_断片群(V_断片の開始群(2610, 2690, 10), C_挿入長));
-            var l_ライブラリ = V_書き出し_断片("impossible_pair", l_全体, l_断片群);
+            var l_全体 = l_G[..C_A長] + l_R + l_B;
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_全体.Length - C_挿入長, C_間隔_密).Where(s => s + C_挿入長 <= l_A.Length || s >= C_A長 + l_R.Length), C_挿入長);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2610 + p_入り込む長さ, 2690 + p_入り込む長さ, 10), C_挿入長));
+            var l_ライブラリ = V_書き出し_断片("impossible_pair_" + p_入り込む長さ, l_全体, l_断片群);
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, p_Is票の少ない辺だけ: true);
 
