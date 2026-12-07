@@ -1,6 +1,8 @@
-﻿using Tsumiki.Commons;
+﻿using System.Text;
+using Tsumiki.Commons;
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.Cores.Pipeline;
+using Tsumiki.Cores.Preprocessing;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Reporting;
@@ -79,6 +81,21 @@ namespace Tsumiki.Tests.Core
         /// テストで使う署名
         /// </summary>
         private const string C_署名 = "signature-1";
+
+        /// <summary>
+        /// 合成リードの庫のファイル名
+        /// </summary>
+        private const string C_ファイル名_superreads_store = "superreads.store";
+
+        /// <summary>
+        /// 合成リードの記録のファイル名
+        /// </summary>
+        private const string C_ファイル名_superreads_bin = "superreads.bin";
+
+        /// <summary>
+        /// 記録の形式の版
+        /// </summary>
+        private const int C_形式の版 = 1;
 
         #endregion
 
@@ -169,11 +186,32 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_合成リードは本数が一致したときだけ読み戻す()
         {
-            List<引き継ぎ配列> l_合成リード = [new(C_塩基配列_ACGTAC, [9, 9], 5), new(C_塩基配列_GGGCCC, [4, 4], 5)];
-            MultiKCheckpoint.V_保存_合成リード(this._作業パス, C_署名, l_合成リード);
-            Assert.True(MultiKCheckpoint.Is成功_読込_合成リード(this._作業パス, C_署名, 2, out var l_読んだ));
-            Assert.Equal([C_塩基配列_ACGTAC, C_塩基配列_GGGCCC], l_読んだ.Select(x => x.A_配列));
-            Assert.False(MultiKCheckpoint.Is成功_読込_合成リード(this._作業パス, C_署名, 3, out _));
+            var l_庫 = new 合成リード庫(Path.Combine(this._作業パス, C_ファイル名_superreads_store));
+            l_庫.V_書き込み([new(C_塩基配列_ACGTAC, [9, 9], 5), new(C_塩基配列_GGGCCC, [4, 4], 5)]);
+            MultiKCheckpoint.V_保存_合成リード(this._作業パス, C_署名, l_庫);
+            l_庫.V_削除();
+            Assert.False(MultiKCheckpoint.Is成功_読込_合成リード(this._作業パス, C_署名, 3, l_庫));
+            Assert.Equal(0, l_庫.A_本数);
+            Assert.True(MultiKCheckpoint.Is成功_読込_合成リード(this._作業パス, C_署名, 2, l_庫));
+            Assert.Equal([C_塩基配列_ACGTAC, C_塩基配列_GGGCCC], l_庫.Get_列().Select(x => x.A_配列));
+            Assert.Equal([5, 5], l_庫.Get_列().Select(x => x.A_k長));
+        }
+
+        /// <summary>
+        /// 庫から書いた合成リードの記録が、一覧から書いていた前の形とバイト単位で同じこと (前の記録から再開できる)
+        /// </summary>
+        [Fact]
+        public void V_合成リードの記録は前の形と同じ()
+        {
+            List<引き継ぎ配列> l_合成リード = [
+                new(C_塩基配列_ACGTACGT, [5, 6, 7, 300_000], 5, A_分岐の継ぎ目位置: [1, 3], A_未観測の連続範囲: [(0, 2), (3, 3)]),
+                new(C_塩基配列_TTTTGGGG, [1, 128, 16_384, 1], 5),
+                new(C_塩基配列_ACGTAC, [9, 9], 5, A_未観測の連続範囲: []),
+            ];
+            var l_庫 = new 合成リード庫(Path.Combine(this._作業パス, C_ファイル名_superreads_store));
+            l_庫.V_書き込み(l_合成リード);
+            MultiKCheckpoint.V_保存_合成リード(this._作業パス, C_署名, l_庫);
+            Assert.Equal(Get_前の形の合成リードの記録(l_合成リード), File.ReadAllBytes(Path.Combine(this._作業パス, C_ファイル名_superreads_bin)));
         }
 
         /// <summary>
@@ -195,6 +233,56 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 一覧から合成リードの記録を書いていた前の形で、記録のバイト列を作る
+        /// </summary>
+        /// <param name="p_合成リード"></param>
+        /// <returns>記録のバイト列</returns>
+        private static byte[] Get_前の形の合成リードの記録(IReadOnlyList<引き継ぎ配列> p_合成リード)
+        {
+            using var l_中身 = new MemoryStream();
+            using (var l_書き込み = new BinaryWriter(l_中身, Encoding.UTF8, leaveOpen: true))
+            {
+                l_書き込み.Write(C_形式の版);
+                l_書き込み.Write(C_署名);
+                l_書き込み.Write(p_合成リード.Count);
+                foreach (var l_配列 in p_合成リード)
+                {
+                    l_書き込み.Write(l_配列.A_配列);
+                    l_書き込み.Write7BitEncodedInt(l_配列.A_k長);
+                    l_書き込み.Write(l_配列.A_Is確定経路);
+                    l_書き込み.Write7BitEncodedInt(l_配列.A_カバレッジ.Length);
+                    foreach (var l_値 in l_配列.A_カバレッジ)
+                    {
+                        l_書き込み.Write7BitEncodedInt(l_値);
+                    }
+
+                    l_書き込み.Write(l_配列.A_分岐の継ぎ目位置 is not null);
+                    if (l_配列.A_分岐の継ぎ目位置 is { } l_継ぎ目)
+                    {
+                        l_書き込み.Write7BitEncodedInt(l_継ぎ目.Count);
+                        foreach (var l_位置 in l_継ぎ目)
+                        {
+                            l_書き込み.Write7BitEncodedInt(l_位置);
+                        }
+                    }
+
+                    l_書き込み.Write(l_配列.A_未観測の連続範囲 is not null);
+                    if (l_配列.A_未観測の連続範囲 is { } l_範囲群)
+                    {
+                        l_書き込み.Write7BitEncodedInt(l_範囲群.Count);
+                        foreach (var (l_開始, l_終了) in l_範囲群)
+                        {
+                            l_書き込み.Write7BitEncodedInt(l_開始);
+                            l_書き込み.Write7BitEncodedInt(l_終了);
+                        }
+                    }
+                }
+            }
+
+            return l_中身.ToArray();
+        }
 
         /// <summary>
         /// ファイルを伴う k の結果を作る

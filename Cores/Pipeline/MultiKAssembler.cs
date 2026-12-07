@@ -31,6 +31,11 @@ namespace Tsumiki.Cores.Pipeline
         private const string C_区切り = ",";
 
         /// <summary>
+        /// 合成リードの庫のファイル名
+        /// </summary>
+        private const string C_合成リード庫ファイル名 = "superreads.store";
+
+        /// <summary>
         /// 自動で試す k のリード長に対する上限比
         /// </summary>
         private const double C_マルチk上限のリード長比 = 0.9D;
@@ -80,7 +85,9 @@ namespace Tsumiki.Cores.Pipeline
             アセンブリ実行結果? l_直前 = null;
             List<引き継ぎ配列> l_引き継ぎ = [];
             List<引き継ぎ配列> l_次への引き継ぎ = [];
-            List<引き継ぎ配列> l_合成リードの控え = [];
+            var l_合成リードの控え = new 合成リード庫(Path.Combine(p_一時ディレクトリ, C_合成リード庫ファイル名));
+            var l_Is引き継ぎに合成リード込み = false;
+            var l_Is次への引き継ぎに合成リード込み = false;
             var l_再開署名 = 中間データ置き場.A_Is有効 ? null : Get_再開署名(p_引数, l_k候補);
             var l_Is再利用中 = p_引数.A_Is再開 && l_再開署名 is not null;
             var l_Is合成リード保存済み = false;
@@ -93,13 +100,14 @@ namespace Tsumiki.Cores.Pipeline
                 }
 
                 var l_k作業ディレクトリ = Path.Combine(p_一時ディレクトリ, $"k{l_k長}");
-                if (l_Is再利用中 && Is成功_再利用(p_引数, l_k作業ディレクトリ, p_一時ディレクトリ, l_再開署名!, l_合成リードの控え, out var l_再利用結果, out var l_再利用引き継ぎ))
+                if (l_Is再利用中 && Is成功_再利用(p_引数, l_k作業ディレクトリ, p_一時ディレクトリ, l_再開署名!, l_合成リードの控え, out var l_再利用結果, out var l_再利用引き継ぎ, out var l_Is再利用に合成リード込み))
                 {
                     Logger.V_出力(メッセージID.再開_kの結果を再利用, l_k長);
-                    l_Is合成リード保存済み |= l_合成リードの控え.Count > 0;
+                    l_Is合成リード保存済み |= l_合成リードの控え.A_本数 > 0;
                     l_実行結果一覧.Add(l_再利用結果!);
                     l_直前 = l_再利用結果;
                     l_引き継ぎ = l_再利用引き継ぎ;
+                    l_Is引き継ぎに合成リード込み = l_Is再利用に合成リード込み;
                     continue;
                 }
 
@@ -111,7 +119,8 @@ namespace Tsumiki.Cores.Pipeline
 
                 Logger.V_出力_空行();
                 Logger.V_出力(メッセージID.kの開始見出し, l_k長);
-                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, p_引数.A_Is引き継ぎ ? l_引き継ぎ : null, Is次段引き継ぎ必要(p_引数, l_k候補, l_k長) ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力);
+                var l_Is次段引き継ぎ必要 = Is次段引き継ぎ必要(p_引数, l_k候補, l_k長);
+                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, p_引数.A_Is引き継ぎ ? l_引き継ぎ : null, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, p_引数.A_Is引き継ぎ && l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null);
                 if (l_結果 is null)
                 {
                     Logger.V_出力(メッセージID.kでアセンブリできず, l_k長);
@@ -120,19 +129,26 @@ namespace Tsumiki.Cores.Pipeline
 
                 l_実行結果一覧.Add(l_結果);
                 l_直前 = l_結果;
+                if (l_Is次段引き継ぎ必要)
+                {
+                    l_Is次への引き継ぎに合成リード込み = p_引数.A_IsSuperRead作成 && p_引数.A_Hasペア && l_合成リードの控え.A_本数 > 0;
+                }
+
                 l_引き継ぎ = [.. l_次への引き継ぎ];
+                l_Is引き継ぎに合成リード込み = l_Is次への引き継ぎに合成リード込み;
                 if (l_再開署名 is not null)
                 {
-                    if (!l_Is合成リード保存済み && l_合成リードの控え.Count > 0)
+                    if (!l_Is合成リード保存済み && l_合成リードの控え.A_本数 > 0)
                     {
                         MultiKCheckpoint.V_保存_合成リード(p_一時ディレクトリ, l_再開署名, l_合成リードの控え);
                         l_Is合成リード保存済み = true;
                     }
 
-                    var l_合成リード数 = l_合成リードの控え.Count > 0 && l_引き継ぎ.Count >= l_合成リードの控え.Count && ReferenceEquals(l_引き継ぎ[^l_合成リードの控え.Count], l_合成リードの控え[0]) ? l_合成リードの控え.Count : 0;
-                    MultiKCheckpoint.V_保存_k(l_k作業ディレクトリ, l_再開署名, l_結果, l_引き継ぎ[..^l_合成リード数], l_合成リード数);
+                    MultiKCheckpoint.V_保存_k(l_k作業ディレクトリ, l_再開署名, l_結果, l_引き継ぎ, l_Is引き継ぎに合成リード込み ? l_合成リードの控え.A_本数 : 0);
                 }
             }
+
+            l_合成リードの控え.V_削除();
 
             l_実行結果一覧 = CircleReconciler.Get_環をそろえた結果(l_実行結果一覧, p_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力 ?? p_引数)), p_リード長 ?? 0, FastqReader.Get_全ペア塩基列((p_原入力 ?? p_引数).A_ライブラリ群));
             RepeatRMerVerifier.V_解放_共有索引();
@@ -391,34 +407,32 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_署名"></param>
         /// <param name="p_合成リードの控え">まだ空なら保存した合成リードで埋める</param>
         /// <param name="p_結果"></param>
-        /// <param name="p_引き継ぎ">次の k への引き継ぎ (合成リードを含む)</param>
+        /// <param name="p_引き継ぎ">次の k への引き継ぎ (合成リードを除く)</param>
+        /// <param name="p_Is合成リード込み">次の k へ、引き継ぎに続けて合成リードも渡すか</param>
         /// <returns>読み戻せたら true</returns>
-        private static bool Is成功_再利用(Parameters p_引数, string p_k作業ディレクトリ, string p_一時ディレクトリ, string p_署名, List<引き継ぎ配列> p_合成リードの控え, out アセンブリ実行結果? p_結果, out List<引き継ぎ配列> p_引き継ぎ)
+        private static bool Is成功_再利用(Parameters p_引数, string p_k作業ディレクトリ, string p_一時ディレクトリ, string p_署名, 合成リード庫 p_合成リードの控え, out アセンブリ実行結果? p_結果, out List<引き継ぎ配列> p_引き継ぎ, out bool p_Is合成リード込み)
         {
             p_引き継ぎ = [];
+            p_Is合成リード込み = false;
             if (!MultiKCheckpoint.Is成功_読込_k(p_k作業ディレクトリ, p_署名, out p_結果, out var l_引き継ぎ, out var l_合成リード数) || p_結果 is null)
             {
                 return false;
             }
 
-            if (l_合成リード数 > 0 && p_合成リードの控え.Count == 0)
-            {
-                if (!MultiKCheckpoint.Is成功_読込_合成リード(p_一時ディレクトリ, p_署名, l_合成リード数, out var l_合成リード))
-                {
-                    p_結果 = null;
-                    return false;
-                }
-
-                p_合成リードの控え.AddRange(l_合成リード);
-            }
-
-            if (l_合成リード数 > 0 && p_合成リードの控え.Count != l_合成リード数)
+            if (l_合成リード数 > 0 && p_合成リードの控え.A_本数 == 0 && !MultiKCheckpoint.Is成功_読込_合成リード(p_一時ディレクトリ, p_署名, l_合成リード数, p_合成リードの控え))
             {
                 p_結果 = null;
                 return false;
             }
 
-            p_引き継ぎ = l_合成リード数 > 0 ? [.. l_引き継ぎ, .. p_合成リードの控え] : l_引き継ぎ;
+            if (l_合成リード数 > 0 && p_合成リードの控え.A_本数 != l_合成リード数)
+            {
+                p_結果 = null;
+                return false;
+            }
+
+            p_引き継ぎ = l_引き継ぎ;
+            p_Is合成リード込み = l_合成リード数 > 0;
             p_引数.Set_推定k長(p_結果.A_k長);
             p_引数.Set_推定kmerカットオフ(p_結果.A_kmerカットオフ);
             AmbiguityRecorder.V_読込(p_k作業ディレクトリ, p_結果.A_k長);

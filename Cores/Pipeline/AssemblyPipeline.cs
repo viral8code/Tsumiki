@@ -101,10 +101,11 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_リード長"></param>
         /// <param name="p_引き継ぎ"></param>
         /// <param name="p_次への引き継ぎ"></param>
-        /// <param name="p_合成リードの控え"></param>
+        /// <param name="p_合成リードの控え">最初の k で作った合成リードを置く庫、空ならこの k で作って書く</param>
         /// <param name="p_原入力">反復検査に使う加工前の入力</param>
+        /// <param name="p_引き継ぐ合成リード">p_引き継ぎ に続けてこの k へ引き継ぐ合成リード</param>
         /// <returns></returns>
-        public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, int p_k長, string p_一時ディレクトリ, int? p_リード長, IReadOnlyList<引き継ぎ配列>? p_引き継ぎ = null, List<引き継ぎ配列>? p_次への引き継ぎ = null, List<引き継ぎ配列>? p_合成リードの控え = null, Parameters? p_原入力 = null)
+        public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, int p_k長, string p_一時ディレクトリ, int? p_リード長, IReadOnlyList<引き継ぎ配列>? p_引き継ぎ = null, List<引き継ぎ配列>? p_次への引き継ぎ = null, 合成リード庫? p_合成リードの控え = null, Parameters? p_原入力 = null, 合成リード庫? p_引き継ぐ合成リード = null)
         {
             using var l_計測 = new StageTimer($"assembly k={p_k長}");
             if (p_引数.A_k長 != p_k長)
@@ -115,7 +116,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_作業ディレクトリ = Path.Combine(p_一時ディレクトリ, $"k{p_k長}");
             _ = Directory.CreateDirectory(l_作業ディレクトリ);
             var l_断片パス = Path.Combine(p_一時ディレクトリ, C_合成リードファイル名);
-            if (p_合成リードの控え is not { Count: > 0 })
+            if (p_合成リードの控え is not { A_本数: > 0 })
             {
                 foreach (var l_パス in Get_断片パス群(l_断片パス, p_引数.A_ライブラリ数).Where(中間データ置き場.Is存在))
                 {
@@ -151,10 +152,11 @@ namespace Tsumiki.Cores.Pipeline
                 _ = MercyKmerRescuer.Get_救済数(p_引数, l_kmerインデックス, p_k長);
             }
 
-            if (p_引き継ぎ is { Count: > 0 })
+            var l_引き継ぎ総数 = (p_引き継ぎ?.Count ?? 0) + (p_引き継ぐ合成リード?.A_本数 ?? 0);
+            if (l_引き継ぎ総数 > 0)
             {
-                Logger.V_出力(メッセージID.引き継ぎの統合開始, p_引き継ぎ.Count);
-                var l_追加数 = KmerCarryOver.V_引き継ぎ(p_引き継ぎ, l_kmerインデックス, p_k長, p_リード長);
+                Logger.V_出力(メッセージID.引き継ぎの統合開始, l_引き継ぎ総数);
+                var l_追加数 = KmerCarryOver.V_引き継ぎ((p_引き継ぎ ?? []).Concat(p_引き継ぐ合成リード?.Get_列() ?? []), l_引き継ぎ総数, l_kmerインデックス, p_k長, p_リード長);
                 Logger.V_出力(メッセージID.引き継ぎで追加したkmer数, l_追加数);
             }
 
@@ -416,13 +418,13 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_k長"></param>
         /// <param name="p_引数"></param>
         /// <param name="p_バブル敗者"></param>
-        /// <param name="p_合成リードの控え"></param>
+        /// <param name="p_合成リードの控え">最初の k で作った合成リードを置く庫、null なら作った合成リードを引き継ぎに足す</param>
         /// <param name="p_断片長標本">合成リードの橋渡し長の上限を見積もる断片長</param>
         /// <param name="p_分岐の継ぎ目">この k の contig が分岐のある継ぎ目で通った辺 ( (k+1) -mer、両向き)</param>
         /// <param name="p_断片パス"></param>
         /// <param name="p_原入力">r-mer の裏付けを数える元のリードを持つ設定</param>
         /// <param name="p_リード長">代表リード長</param>
-        private static void V_用意_次段引き継ぎ(List<引き継ぎ配列>? p_次への引き継ぎ, string p_FASTAパス, TrustedKmerIndex p_kmerインデックス, int p_k長, Parameters p_引数, IReadOnlyList<string> p_バブル敗者, List<引き継ぎ配列>? p_合成リードの控え, List<int> p_断片長標本, HashSet<string> p_分岐の継ぎ目, string p_断片パス, Parameters? p_原入力 = null, int? p_リード長 = null)
+        private static void V_用意_次段引き継ぎ(List<引き継ぎ配列>? p_次への引き継ぎ, string p_FASTAパス, TrustedKmerIndex p_kmerインデックス, int p_k長, Parameters p_引数, IReadOnlyList<string> p_バブル敗者, 合成リード庫? p_合成リードの控え, List<int> p_断片長標本, HashSet<string> p_分岐の継ぎ目, string p_断片パス, Parameters? p_原入力 = null, int? p_リード長 = null)
         {
             if (p_次への引き継ぎ is null)
             {
@@ -456,16 +458,16 @@ namespace Tsumiki.Cores.Pipeline
                 return;
             }
 
-            if (p_合成リードの控え is { Count: > 0 })
+            if (p_合成リードの控え is { A_本数: > 0 })
             {
-                Logger.V_出力(メッセージID.合成リードを再利用, p_合成リードの控え.Count);
-                p_次への引き継ぎ.AddRange(p_合成リードの控え);
+                Logger.V_出力(メッセージID.合成リードを再利用, p_合成リードの控え.A_本数);
                 return;
             }
 
             var l_整列した断片長 = p_断片長標本.Count > 0 ? p_断片長標本.Order().ToArray() : null;
             int? l_断片長上限 = l_整列した断片長 is null ? null : StatsUtil.Get_分位点(l_整列した断片長, C_橋渡しに使う断片長の分位);
             int? l_断片長下限 = l_整列した断片長 is null ? null : StatsUtil.Get_分位点(l_整列した断片長, C_重なりに使う断片長の分位);
+            List<引き継ぎ配列> l_作った合成リード = [];
             for (var i = 0; i < p_引数.A_ライブラリ数; i++)
             {
                 var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
@@ -476,8 +478,16 @@ namespace Tsumiki.Cores.Pipeline
 
                 var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, i)), p_原入力 ?? p_引数, p_リード長);
                 SuperReadJoiner.V_出力_統計(l_統計);
-                p_次への引き継ぎ.AddRange(l_合成リード);
-                p_合成リードの控え?.AddRange(l_合成リード);
+                l_作った合成リード.AddRange(l_合成リード);
+            }
+
+            if (p_合成リードの控え is null)
+            {
+                p_次への引き継ぎ.AddRange(l_作った合成リード);
+            }
+            else
+            {
+                p_合成リードの控え.V_書き込み(l_作った合成リード);
             }
 
             Logger.V_出力_タイムスタンプ();

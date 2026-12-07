@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Tsumiki.Cores.Preprocessing;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Models.UnitigBuilding;
@@ -106,30 +107,44 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 最初の k で作った合成リードを保存する
+        /// 最初の k で作った合成リードを、庫から読んで保存する
         /// </summary>
         /// <param name="p_一時ディレクトリ"></param>
         /// <param name="p_署名"></param>
         /// <param name="p_合成リード"></param>
-        public static void V_保存_合成リード(string p_一時ディレクトリ, string p_署名, IReadOnlyList<引き継ぎ配列> p_合成リード)
+        public static void V_保存_合成リード(string p_一時ディレクトリ, string p_署名, 合成リード庫 p_合成リード)
         {
-            V_書き込み(Path.Combine(p_一時ディレクトリ, C_合成リード記録ファイル名), p_署名, l_書き込み => V_書き込み_引き継ぎ群(l_書き込み, p_合成リード));
+            V_書き込み(Path.Combine(p_一時ディレクトリ, C_合成リード記録ファイル名), p_署名, l_書き込み =>
+            {
+                l_書き込み.Write(p_合成リード.A_本数);
+                foreach (var l_配列 in p_合成リード.Get_列())
+                {
+                    合成リード庫.V_書き込み_1本(l_書き込み, l_配列);
+                }
+            });
         }
 
         /// <summary>
-        /// 保存した合成リードを読み戻す
+        /// 保存した合成リードを、本数が一致するときだけ庫に読み戻す
         /// </summary>
         /// <param name="p_一時ディレクトリ"></param>
         /// <param name="p_署名"></param>
         /// <param name="p_本数">k の記録にある本数</param>
-        /// <param name="p_合成リード"></param>
+        /// <param name="p_合成リード">読み戻す先、読めなければ書き換えない</param>
         /// <returns>署名と本数が一致すれば true</returns>
-        public static bool Is成功_読込_合成リード(string p_一時ディレクトリ, string p_署名, int p_本数, out List<引き継ぎ配列> p_合成リード)
+        public static bool Is成功_読込_合成リード(string p_一時ディレクトリ, string p_署名, int p_本数, 合成リード庫 p_合成リード)
         {
-            List<引き継ぎ配列> l_合成リード = [];
-            var l_読めたか = Is成功_読み込み(Path.Combine(p_一時ディレクトリ, C_合成リード記録ファイル名), p_署名, l_読み込み => l_合成リード = Get_引き継ぎ群(l_読み込み));
-            p_合成リード = l_読めたか && l_合成リード.Count == p_本数 ? l_合成リード : [];
-            return l_読めたか && l_合成リード.Count == p_本数;
+            var l_本数が合うか = false;
+            var l_読めたか = Is成功_読み込み(Path.Combine(p_一時ディレクトリ, C_合成リード記録ファイル名), p_署名, l_読み込み =>
+            {
+                var l_本数 = l_読み込み.ReadInt32();
+                l_本数が合うか = l_本数 == p_本数;
+                if (l_本数が合うか)
+                {
+                    p_合成リード.V_書き込み(Get_順に読んだ引き継ぎ(l_読み込み, l_本数));
+                }
+            });
+            return l_読めたか && l_本数が合うか;
         }
 
         #endregion
@@ -243,35 +258,7 @@ namespace Tsumiki.Cores.Pipeline
             p_書き込み.Write(p_引き継ぎ群.Count);
             foreach (var l_配列 in p_引き継ぎ群)
             {
-                p_書き込み.Write(l_配列.A_配列);
-                p_書き込み.Write7BitEncodedInt(l_配列.A_k長);
-                p_書き込み.Write(l_配列.A_Is確定経路);
-                p_書き込み.Write7BitEncodedInt(l_配列.A_カバレッジ.Length);
-                foreach (var l_値 in l_配列.A_カバレッジ)
-                {
-                    p_書き込み.Write7BitEncodedInt(l_値);
-                }
-
-                p_書き込み.Write(l_配列.A_分岐の継ぎ目位置 is not null);
-                if (l_配列.A_分岐の継ぎ目位置 is { } l_継ぎ目)
-                {
-                    p_書き込み.Write7BitEncodedInt(l_継ぎ目.Count);
-                    foreach (var l_位置 in l_継ぎ目)
-                    {
-                        p_書き込み.Write7BitEncodedInt(l_位置);
-                    }
-                }
-
-                p_書き込み.Write(l_配列.A_未観測の連続範囲 is not null);
-                if (l_配列.A_未観測の連続範囲 is { } l_範囲群)
-                {
-                    p_書き込み.Write7BitEncodedInt(l_範囲群.Count);
-                    foreach (var (l_開始, l_終了) in l_範囲群)
-                    {
-                        p_書き込み.Write7BitEncodedInt(l_開始);
-                        p_書き込み.Write7BitEncodedInt(l_終了);
-                    }
-                }
+                合成リード庫.V_書き込み_1本(p_書き込み, l_配列);
             }
         }
 
@@ -283,42 +270,21 @@ namespace Tsumiki.Cores.Pipeline
         private static List<引き継ぎ配列> Get_引き継ぎ群(BinaryReader p_読み込み)
         {
             var l_本数 = p_読み込み.ReadInt32();
-            var l_結果 = new List<引き継ぎ配列>(l_本数);
-            for (var i = 0; i < l_本数; i++)
+            return [.. Get_順に読んだ引き継ぎ(p_読み込み, l_本数)];
+        }
+
+        /// <summary>
+        /// 引き継ぎ配列を本数だけ順に読む
+        /// </summary>
+        /// <param name="p_読み込み"></param>
+        /// <param name="p_本数"></param>
+        /// <returns></returns>
+        private static IEnumerable<引き継ぎ配列> Get_順に読んだ引き継ぎ(BinaryReader p_読み込み, int p_本数)
+        {
+            for (var i = 0; i < p_本数; i++)
             {
-                var l_配列 = p_読み込み.ReadString();
-                var l_k長 = p_読み込み.Read7BitEncodedInt();
-                var l_Is確定経路 = p_読み込み.ReadBoolean();
-                var l_カバレッジ = new int[p_読み込み.Read7BitEncodedInt()];
-                for (var j = 0; j < l_カバレッジ.Length; j++)
-                {
-                    l_カバレッジ[j] = p_読み込み.Read7BitEncodedInt();
-                }
-
-                List<int>? l_継ぎ目 = null;
-                if (p_読み込み.ReadBoolean())
-                {
-                    l_継ぎ目 = new List<int>(p_読み込み.Read7BitEncodedInt());
-                    for (var j = l_継ぎ目.Capacity; j > 0; j--)
-                    {
-                        l_継ぎ目.Add(p_読み込み.Read7BitEncodedInt());
-                    }
-                }
-
-                List<(int A_開始, int A_終了)>? l_範囲群 = null;
-                if (p_読み込み.ReadBoolean())
-                {
-                    l_範囲群 = new List<(int, int)>(p_読み込み.Read7BitEncodedInt());
-                    for (var j = l_範囲群.Capacity; j > 0; j--)
-                    {
-                        l_範囲群.Add((p_読み込み.Read7BitEncodedInt(), p_読み込み.Read7BitEncodedInt()));
-                    }
-                }
-
-                l_結果.Add(new 引き継ぎ配列(l_配列, l_カバレッジ, l_k長, l_Is確定経路, l_継ぎ目, l_範囲群));
+                yield return 合成リード庫.Get_読み込み_1本(p_読み込み);
             }
-
-            return l_結果;
         }
 
         /// <summary>

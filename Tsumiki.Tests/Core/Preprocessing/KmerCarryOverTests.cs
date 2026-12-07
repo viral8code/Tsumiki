@@ -66,6 +66,11 @@ namespace Tsumiki.Tests.Core
         private const string C_ファイル名_tail_fq = "tail.fq";
 
         /// <summary>
+        /// ファイル名 superreads store
+        /// </summary>
+        private const string C_ファイル名_superreads_store = "superreads.store";
+
+        /// <summary>
         /// 書式 r0
         /// </summary>
         private const string C_書式_r0 = "@r0\n";
@@ -472,6 +477,40 @@ namespace Tsumiki.Tests.Core
             }
 
             Assert.Equal(l_覆う数, l_追加数_まとめて);
+        }
+
+        /// <summary>
+        /// 一覧に続けて庫の合成リードを列で渡しても、全部を一覧で渡したときと足した数・k-mer ごとのカバレッジが同じ
+        /// </summary>
+        /// <param name="p_k長">引き継ぎ先の k</param>
+        [Theory]
+        [InlineData(63)]
+        [InlineData(205)]
+        public void V_引き継ぎ_庫から列で渡しても一覧と同じ(int p_k長)
+        {
+            const int l_前k長 = 21;
+            var l_元 = V_生成_ランダム配列(1_500, p_シード: 2411);
+            var l_引き継ぎ群 = Enumerable.Range(0, 30).Select(i =>
+            {
+                var l_開始 = i * 41 % 900;
+                var l_配列 = l_元.Substring(l_開始, 400 + (i * 59 % 200));
+                return new 引き継ぎ配列(l_配列, Enumerable.Range(0, l_配列.Length - l_前k長 + 1).Select(j => 10 + i + (j % 7)).ToArray(), l_前k長, A_未観測の連続範囲: i % 5 == 0 ? [(30, 60)] : null);
+            }).ToArray();
+            var l_庫 = new 合成リード庫(Path.Combine(this._作業ディレクトリ, C_ファイル名_superreads_store));
+            l_庫.V_書き込み(l_引き継ぎ群[12..]);
+            var l_無関係 = V_生成_ランダム配列(400, p_シード: 2412);
+            using var l_一覧で = this.V_構築_インデックス(p_k長, 40, l_無関係);
+            using var l_列で = this.V_構築_インデックス(p_k長, 40, l_無関係);
+            var l_追加数_一覧で = KmerCarryOver.V_引き継ぎ(l_引き継ぎ群, l_一覧で, p_k長, p_リード長: null, p_小分けの窓数: int.MaxValue);
+            var l_追加数_列で = KmerCarryOver.V_引き継ぎ(l_引き継ぎ群[..12].Concat(l_庫.Get_列()), 12 + l_庫.A_本数, l_列で, p_k長, p_リード長: null, p_小分けの窓数: 700);
+            Assert.Equal(18, l_庫.A_本数);
+            Assert.Equal(l_追加数_一覧で, l_追加数_列で);
+            Assert.True(l_追加数_一覧で > 0);
+            var l_塩基 = Util.V_変換_塩基列(l_元);
+            for (var i = 0; i + p_k長 <= l_塩基.Length; i++)
+            {
+                Assert.Equal(l_一覧で.Get_カバレッジ(l_塩基.AsSpan(i, p_k長)), l_列で.Get_カバレッジ(l_塩基.AsSpan(i, p_k長)));
+            }
         }
 
         #endregion
