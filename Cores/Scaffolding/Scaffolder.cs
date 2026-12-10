@@ -391,10 +391,15 @@ namespace Tsumiki.Cores.Scaffolding
             Logger.V_出力(メッセージID.閾値後のscaffold辺, l_確定数, l_相互一意で棄却した数, l_確定数 - l_相互一意で棄却した数);
             _ = V_外す_環状に触れる辺(l_確定辺, this.Is環状);
             var l_多コピーのcontig = Get_多コピーのcontig(l_配置, p_contig構築.A_多コピー未解決の頂点);
-            var l_多コピーで外した数 = V_外す_多コピーを通り抜ける辺(l_確定辺, l_多コピーのcontig.Contains, (x, y) => l_隣接[x].Exists(z => z.A_行き先 == y && z.A_支持数 >= l_最小証拠数), x => l_隣接[x].Count(y => y.A_支持数 >= l_最小証拠数) > 1 && Get_優勢な候補(l_隣接[x], l_優勢閾値, l_最小証拠数) is null);
+            var (l_多コピーで外した数, l_直のペアで繋いだ数) = V_外す_多コピーを通り抜ける辺(l_確定辺, l_多コピーのcontig.Contains, (x, y) => l_隣接[x].Exists(z => z.A_行き先 == y && z.A_支持数 >= l_最小証拠数), x => l_隣接[x].Count(y => y.A_支持数 >= l_最小証拠数) > 1 && Get_優勢な候補(l_隣接[x], l_優勢閾値, l_最小証拠数) is null, x => [.. l_隣接[x].Where(y => y.A_支持数 >= l_最小証拠数 && this._contig配列.ContainsKey(y.A_行き先 >> 1)).Select(y => (y.A_行き先, y.A_ギャップ長))]);
             if (l_多コピーで外した数 > 0)
             {
                 Logger.V_出力(メッセージID.多コピーのcontigを通り抜ける辺を外した, l_多コピーで外した数);
+            }
+
+            if (l_直のペアで繋いだ数 > 0)
+            {
+                Logger.V_出力(メッセージID.多コピーのcontigの片側を直のペアで繋いだ, l_直のペアで繋いだ数);
             }
 
             if (l_ライブラリ別本数 is not null)
@@ -1297,16 +1302,19 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 多コピーの contig の両端に確定辺があるとき、その 2 つの継ぎ目を外す (どの入口がどの出口に続くかは分からないので、通り抜けない)<br/>
         /// 両隣の contig を直接結ぶペアの支持があれば、入口と出口の組が分かっているので外さない<br/>
-        /// 片端だけに確定辺があり、もう片端の行き先が 2 つ以上に分かれて決まらないときも、その継ぎ目を外す (手前にも 2 本来るはずで、片方だけを繋ぐと続きが別のコピーのものになる)
+        /// 片端だけに確定辺があり、もう片端の行き先が 2 つ以上に分かれて決まらないときも、その継ぎ目を外す (手前にも 2 本来るはずで、片方だけを繋ぐと続きが別のコピーのものになる)<br/>
+        /// ただし、もう片端の候補のうちちょうど 1 本だけが、確定辺の行き先とペアで直接結ばれていれば、外さずにその候補へも確定辺を置く
         /// </summary>
-        /// <param name="p_確定辺">頂点ごとの確定辺 (外した所は null にする)</param>
+        /// <param name="p_確定辺">頂点ごとの確定辺 (外した所は null にし、繋いだ所は両向きに置く)</param>
         /// <param name="p_Is多コピー">contig ID が多コピーの contig か</param>
         /// <param name="p_Has直接の支持">始点の頂点から終点の頂点へ、間の contig を飛び越えて結ぶペアの支持があるか</param>
         /// <param name="p_Is行き先が分かれる">頂点の行き先の候補が 2 つ以上あり、優劣が付かないか</param>
-        /// <returns>外した継ぎ目の数</returns>
-        internal static int V_外す_多コピーを通り抜ける辺((int A_行き先, int A_ギャップ長)?[] p_確定辺, Func<int, bool> p_Is多コピー, Func<int, int, bool> p_Has直接の支持, Func<int, bool> p_Is行き先が分かれる)
+        /// <param name="p_候補群">頂点の行き先の候補 (支持数が最小証拠数以上のもの) の行き先とギャップ長</param>
+        /// <returns>外した継ぎ目の数と、片端だけの形で直接の支持により繋いだ継ぎ目の数</returns>
+        internal static (int A_外した数, int A_繋いだ数) V_外す_多コピーを通り抜ける辺((int A_行き先, int A_ギャップ長)?[] p_確定辺, Func<int, bool> p_Is多コピー, Func<int, int, bool> p_Has直接の支持, Func<int, bool> p_Is行き先が分かれる, Func<int, IReadOnlyList<(int A_行き先, int A_ギャップ長)>> p_候補群)
         {
             List<int> l_外す頂点 = [];
+            List<(int A_確定辺のある端, int A_空いた端, int A_行き先, int A_ギャップ長)> l_繋ぐ辺 = [];
             for (var v = 2; v + 1 < p_確定辺.Length; v += 2)
             {
                 if (p_確定辺[v] is { } l_先 && p_確定辺[v + 1] is { } l_手前 && p_Is多コピー(v >> 1) && !p_Has直接の支持(l_手前.A_行き先 ^ 1, l_先.A_行き先))
@@ -1316,8 +1324,34 @@ namespace Tsumiki.Cores.Scaffolding
                 }
                 else if ((p_確定辺[v] is null) != (p_確定辺[v + 1] is null) && p_Is多コピー(v >> 1) && p_Is行き先が分かれる(p_確定辺[v] is null ? v : v + 1))
                 {
-                    l_外す頂点.Add(p_確定辺[v] is null ? v + 1 : v);
+                    var l_確定辺のある端 = p_確定辺[v] is null ? v + 1 : v;
+                    var l_空いた端 = l_確定辺のある端 ^ 1;
+                    var l_行き先 = p_確定辺[l_確定辺のある端]!.Value.A_行き先;
+                    var l_直の候補群 = p_候補群(l_空いた端).Where(x => p_Has直接の支持(x.A_行き先 ^ 1, l_行き先)).ToList();
+                    if (l_直の候補群.Count == 1 && (l_直の候補群[0].A_行き先 >> 1) != (v >> 1) && (l_直の候補群[0].A_行き先 ^ 1) < p_確定辺.Length && p_確定辺[l_直の候補群[0].A_行き先 ^ 1] is null)
+                    {
+                        l_繋ぐ辺.Add((l_確定辺のある端, l_空いた端, l_直の候補群[0].A_行き先, l_直の候補群[0].A_ギャップ長));
+                    }
+                    else
+                    {
+                        l_外す頂点.Add(l_確定辺のある端);
+                    }
                 }
+            }
+
+            var l_ぶつかる端 = l_繋ぐ辺.SelectMany(x => new[] { x.A_空いた端, x.A_行き先 ^ 1 }).GroupBy(x => x).Where(x => x.Count() > 1).Select(x => x.Key).ToHashSet();
+            var l_繋いだ数 = 0;
+            foreach (var l_辺 in l_繋ぐ辺)
+            {
+                if (l_ぶつかる端.Contains(l_辺.A_空いた端) || l_ぶつかる端.Contains(l_辺.A_行き先 ^ 1))
+                {
+                    l_外す頂点.Add(l_辺.A_確定辺のある端);
+                    continue;
+                }
+
+                p_確定辺[l_辺.A_空いた端] = (l_辺.A_行き先, l_辺.A_ギャップ長);
+                p_確定辺[l_辺.A_行き先 ^ 1] = (l_辺.A_確定辺のある端, l_辺.A_ギャップ長);
+                l_繋いだ数++;
             }
 
             var l_外した数 = 0;
@@ -1338,7 +1372,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_外した数++;
             }
 
-            return l_外した数;
+            return (l_外した数, l_繋いだ数);
         }
 
         /// <summary>
