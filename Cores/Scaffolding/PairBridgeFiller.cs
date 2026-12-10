@@ -437,7 +437,7 @@ namespace Tsumiki.Cores.Scaffolding
                 if (l_削り群[i] is { } l_削る長さ群)
                 {
                     var l_Is埋めた = l_埋める配列 is not null && !(Get_索引() is { } l_削りを確かめる索引 && Is削って埋めた形がリードに無い(l_削りを確かめる索引, l_頂点[l_u][..^l_削る長さ群.A_u側], l_埋める配列, l_頂点[l_x][l_削る長さ群.A_x側..], p_リード長));
-                    var l_繋ぐ配列 = l_Is埋めた ? l_埋める配列 : l_埋める配列 is null && Get_索引() is { } l_写しの索引 ? Get_リードで選んだ写し(l_写しの索引, l_頂点[l_u], l_頂点[l_x], l_削る長さ群, p_リード長) : null;
+                    var l_繋ぐ配列 = l_Is埋めた ? l_埋める配列 : l_埋める配列 is null && !l_短い反復の辺.Contains(l_候補[i]) && Get_索引() is { } l_写しの索引 ? Get_リードで選んだ写し(l_写しの索引, l_頂点[l_u], l_頂点[l_x], l_削る長さ群, p_リード長) : null;
                     if (l_繋ぐ配列 is not null)
                     {
                         if (l_Is埋めた)
