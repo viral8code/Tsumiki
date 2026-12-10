@@ -199,7 +199,7 @@ namespace Tsumiki.Cores.Pipeline
             {
                 A_固定アンカー評価 = l_最良.A_評価
             };
-            return (Get_補完結果(l_採用, l_候補, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ) ?? l_採用) with
+            return Get_重複した短い配列を除いた結果(Get_補完結果(l_採用, l_候補, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ) ?? l_採用, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ) with
             {
                 A_ほかのkのcontigパス群 = [.. l_候補.Where(x => x.A_実行結果.A_k長 != l_最良.A_実行結果.A_k長).Select(x => x.A_実行結果.A_contigパス)],
                 A_ほかのkのscaffoldパス群 = [.. l_候補.Where(x => x.A_実行結果.A_k長 != l_最良.A_実行結果.A_k長).Select(x => x.A_実行結果.A_scaffoldパス).OfType<string>()]
@@ -458,6 +458,61 @@ namespace Tsumiki.Cores.Pipeline
 
                 return KmerHistogram.Get_期待コピー数(p_アンカー.Get_カバレッジ(l_kmer), p_解析.A_単一コピー基準値, p_解析.A_単一コピー上限);
             };
+        }
+
+        /// <summary>
+        /// 採用結果から、長い配列と重複した短い配列 (AssemblyMerger.Get_重複した短い配列) を除く
+        /// </summary>
+        /// <param name="p_採用">採用結果</param>
+        /// <param name="p_アンカー">アンカー k-mer 集合</param>
+        /// <param name="p_アンカーk長">アンカー k 長</param>
+        /// <param name="p_解析">アンカーのスペクトル解析結果</param>
+        /// <param name="p_一時ディレクトリ">一時ディレクトリ</param>
+        /// <returns>除いた結果、除くものが無ければ元の結果</returns>
+        private static アセンブリ実行結果 Get_重複した短い配列を除いた結果(アセンブリ実行結果 p_採用, TrustedKmerIndex p_アンカー, int p_アンカーk長, スペクトル解析結果 p_解析, string p_一時ディレクトリ)
+        {
+            if (p_採用.A_scaffoldパス is not { } l_パス)
+            {
+                return p_採用;
+            }
+
+            var l_エントリ群 = FastaReader.Get_全エントリ(l_パス);
+            var l_除く = AssemblyMerger.Get_重複した短い配列([.. l_エントリ群.Select(x => x.A_配列)], p_アンカーk長, Get_期待コピー数(p_アンカー, p_アンカーk長, p_解析));
+            if (l_除く.Count == 0)
+            {
+                return p_採用;
+            }
+
+            Logger.V_出力(メッセージID.採用結果から重複した短い配列を除いた, l_除く.Count, l_除く.Sum(i => (long)l_エントリ群[i].A_配列.Length));
+            var l_scaffoldパス = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_重複除去接頭辞 + Consts.Scaffoldファイル名);
+            V_書き出し_除いた配列(l_パス, l_scaffoldパス, l_除く);
+            var l_contigパス = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_重複除去接頭辞 + AssemblyPipeline.C_Contigファイル名);
+            V_書き出し_N分割(l_scaffoldパス, l_contigパス);
+            return p_採用 with
+            {
+                A_contigパス = l_contigパス,
+                A_scaffoldパス = l_scaffoldパス
+            };
+        }
+
+        /// <summary>
+        /// FASTA から、指定した番号 (0 始まり、見出しの順) のエントリを除いて、残りの行をそのまま書き出す
+        /// </summary>
+        /// <param name="p_入力パス">元の FASTA</param>
+        /// <param name="p_出力パス">書き出す FASTA</param>
+        /// <param name="p_除く番号">除くエントリの番号</param>
+        internal static void V_書き出し_除いた配列(string p_入力パス, string p_出力パス, IReadOnlySet<int> p_除く番号)
+        {
+            using var l_書き手 = new StreamWriter(p_出力パス);
+            var l_番号 = -1;
+            foreach (var l_行 in File.ReadLines(p_入力パス))
+            {
+                l_番号 += l_行.StartsWith('>') ? 1 : 0;
+                if (!p_除く番号.Contains(l_番号))
+                {
+                    l_書き手.WriteLine(l_行);
+                }
+            }
         }
 
         /// <summary>

@@ -908,6 +908,29 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 短い側に競う相手が無いかの判定: 長さ 1,000 bp 以下の頂点の、繋ぐ側の端の次点だけを見て、票がその 10 倍以上なら真
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_u長">u の長さ</param>
+        /// <param name="p_x長">x の長さ</param>
+        /// <param name="p_u端の次点">u の端での次点の票数</param>
+        /// <param name="p_x端の次点">x の左端での次点の票数</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(25, 1000, 50000, 7, 9, false)]   // u だけ短い: 次点 7、25 < 70
+        [InlineData(25, 1001, 50000, 7, 9, true)]    // どちらも長い: 次点を数えない
+        [InlineData(89, 50000, 1000, 7, 9, false)]   // x だけ短い: 次点 9、89 < 90
+        [InlineData(90, 50000, 1000, 7, 9, true)]    // ちょうど 10 倍
+        [InlineData(30, 147474, 634, 5, 0, true)]    // 長い u の端の次点 5 (短い x をまたいだペア) は数えない
+        [InlineData(25, 1758, 526, 0, 7, false)]     // 短い x の左端に別の配列が 7 票で入る
+        [InlineData(70, 1000, 1000, 7, 3, true)]     // 両方短い: 大きいほう 7 の、ちょうど 10 倍
+        [InlineData(69, 1000, 1000, 3, 7, false)]
+        public void 短い側に競う相手が無いかの判定_短い頂点の端の次点だけを見る(int p_票数, int p_u長, int p_x長, int p_u端の次点, int p_x端の次点, bool p_期待)
+        {
+            Assert.Equal(p_期待, PairBridgeFiller.Is短い側に競う相手が無い(p_票数, p_u長, p_x長, p_u端の次点, p_x端の次点));
+        }
+
+        /// <summary>
         /// 票が濃さに見合わないかの判定: 薄いほうの端の比が 1.5 未満なら票によらず偽。1.5 以上なら、票が 5 × 比 に届かないときだけ真
         /// </summary>
         /// <param name="p_比">薄いほうの端の密度 ÷ 基準の密度</param>

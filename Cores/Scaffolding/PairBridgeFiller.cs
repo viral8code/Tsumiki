@@ -369,7 +369,7 @@ namespace Tsumiki.Cores.Scaffolding
                     else
                     {
                         l_反復の端の辺.Add((l_辺.A_u, l_辺.A_x));
-                        if (l_辺.A_票数 >= C_印で繋ぐのに要るペア数 && Is共有が入り組む(l_u文字列, l_x文字列))
+                        if (l_辺.A_票数 >= C_印で繋ぐのに要るペア数 && Is短い側に競う相手が無い(l_辺.A_票数, l_u文字列.Length, l_x文字列.Length, l_辺.A_u端の次点, l_辺.A_x端の次点) && Is共有が入り組む(l_u文字列, l_x文字列))
                         {
                             l_入り組んだ反復の端の辺.Add(l_辺);
                         }
@@ -1333,7 +1333,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_候補.Add(new 候補の辺(l_u, l_x, l_間の見込み, l_首位[l_u].A_一覧.Count, Math.Max(l_首位[l_u].A_次点の票, l_逆.A_次点の票)));
+                l_候補.Add(new 候補の辺(l_u, l_x, l_間の見込み, l_首位[l_u].A_一覧.Count, Math.Max(l_首位[l_u].A_次点の票, l_逆.A_次点の票), l_首位[l_u].A_次点の票, l_逆.A_次点の票));
             }
 
             return l_候補;
@@ -1529,7 +1529,7 @@ namespace Tsumiki.Cores.Scaffolding
 
         /// <summary>
         /// 反復の端の辺を、短い反復として長さ不明のギャップで繋ぐか<br/>
-        /// 票が C_短い反復で繋ぐのに要るペア数 以上で、共有が端の近くに限られ (Is短い反復の端)、多コピーの端でもないときだけ真
+        /// 票が C_短い反復で繋ぐのに要るペア数 以上で、短い側の端に競う相手が無く (Is短い側に競う相手が無い)、共有が端の近くに限られ (Is短い反復の端)、多コピーの端でもないときだけ真
         /// </summary>
         /// <param name="p_辺">候補の辺</param>
         /// <param name="p_u文字列">u の文字列</param>
@@ -1539,7 +1539,22 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>短い反復として繋ぐなら真</returns>
         private static bool Is短い反復で繋ぐ辺(候補の辺 p_辺, string p_u文字列, string p_x文字列, int? p_重なり, bool p_Is多コピー)
         {
-            return p_辺.A_票数 >= C_短い反復で繋ぐのに要るペア数 && Is短い反復の端(p_u文字列, p_x文字列, p_重なり) && !p_Is多コピー;
+            return p_辺.A_票数 >= C_短い反復で繋ぐのに要るペア数 && Is短い側に競う相手が無い(p_辺.A_票数, p_u文字列.Length, p_x文字列.Length, p_辺.A_u端の次点, p_辺.A_x端の次点) && Is短い反復の端(p_u文字列, p_x文字列, p_重なり) && !p_Is多コピー;
+        }
+
+        /// <summary>
+        /// 反復の端の辺で、長さ C_窓長 以下の頂点の繋ぐ側の端に入ってくる次点の、C_反復の端に要る優勢比 倍以上の票があるか
+        /// </summary>
+        /// <param name="p_票数">首位の辺の票数</param>
+        /// <param name="p_u長">u の長さ</param>
+        /// <param name="p_x長">x の長さ</param>
+        /// <param name="p_u端の次点">u の端での次点の票数</param>
+        /// <param name="p_x端の次点">x の左端での次点の票数</param>
+        /// <returns>短い側の次点に負けなければ真 (両方とも C_窓長 より長ければ真)</returns>
+        internal static bool Is短い側に競う相手が無い(int p_票数, int p_u長, int p_x長, int p_u端の次点, int p_x端の次点)
+        {
+            var l_短い側の次点 = Math.Max(p_u長 <= C_窓長 ? p_u端の次点 : 0, p_x長 <= C_窓長 ? p_x端の次点 : 0);
+            return p_票数 >= C_反復の端に要る優勢比 * l_短い側の次点;
         }
 
         /// <summary>
@@ -2034,7 +2049,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="A_間の長さ">間の見込み (挿入長 − d1 − d2 の中央値)</param>
         /// <param name="A_票数">首位の辺の票数 (ペアの数)</param>
         /// <param name="A_次点の票">u の端と x の左端での次点の票数の大きいほう (次点が無ければ 0)</param>
-        private readonly record struct 候補の辺(int A_u, int A_x, int A_間の長さ, int A_票数, int A_次点の票 = 0);
+        /// <param name="A_u端の次点">u の端での次点の票数 (次点が無ければ 0)</param>
+        /// <param name="A_x端の次点">x の左端での次点の票数 (次点が無ければ 0)</param>
+        private readonly record struct 候補の辺(int A_u, int A_x, int A_間の長さ, int A_票数, int A_次点の票 = 0, int A_u端の次点 = 0, int A_x端の次点 = 0);
 
         #endregion
     }

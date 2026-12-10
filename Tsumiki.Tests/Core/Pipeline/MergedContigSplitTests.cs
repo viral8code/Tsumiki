@@ -55,6 +55,16 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_書式_SCAFFOLD1_NNACGTACGTN = ">SCAFFOLD1\nNNACGTACGTN\n";
 
+        /// <summary>
+        /// 3 本の FASTA (1 本目は 2 行に折り返し、3 本目は見出しに説明つき)
+        /// </summary>
+        private const string C_書式_3本 = ">SCAFFOLD1\nACGT\nACGT\n>SCAFFOLD2\nTTTTAAAA\n>SCAFFOLD3 len=8\nGGTTCCAA\n";
+
+        /// <summary>
+        /// ファイル名 dedup scaffolds fasta
+        /// </summary>
+        private const string C_ファイル名_dedup_scaffolds_fasta = "dedup_scaffolds.fasta";
+
         #endregion
 
         #region 内部変数
@@ -115,6 +125,24 @@ namespace Tsumiki.Tests.Core
             MultiKAssembler.V_書き出し_N分割(l_入力, l_出力);
             var l_配列 = Assert.Single(FastaReader.Get_全エントリ(l_出力).Select(x => x.A_配列));
             Assert.Equal(C_塩基配列_ACGTACGT, l_配列);
+        }
+
+        /// <summary>
+        /// 指定した番号のエントリだけを除き、残りの行 (折り返しと見出しの説明) をそのまま写す
+        /// </summary>
+        /// <param name="p_除く番号">除くエントリの番号 (0 始まり)</param>
+        /// <param name="p_期待">書き出す行</param>
+        [Theory]
+        [InlineData(new[] { 1 }, new[] { ">SCAFFOLD1", "ACGT", "ACGT", ">SCAFFOLD3 len=8", "GGTTCCAA" })]
+        [InlineData(new[] { 0, 2 }, new[] { ">SCAFFOLD2", "TTTTAAAA" })]
+        [InlineData(new int[0], new[] { ">SCAFFOLD1", "ACGT", "ACGT", ">SCAFFOLD2", "TTTTAAAA", ">SCAFFOLD3 len=8", "GGTTCCAA" })]
+        public void V_書き出し_除いた配列_指定した番号のエントリだけを除く(int[] p_除く番号, string[] p_期待)
+        {
+            var l_入力 = Path.Combine(this._作業パス, C_ファイル名_merged_scaffolds_fasta);
+            var l_出力 = Path.Combine(this._作業パス, C_ファイル名_dedup_scaffolds_fasta);
+            File.WriteAllText(l_入力, C_書式_3本);
+            MultiKAssembler.V_書き出し_除いた配列(l_入力, l_出力, p_除く番号.ToHashSet());
+            Assert.Equal(p_期待, File.ReadAllLines(l_出力));
         }
 
         #endregion
