@@ -889,6 +889,35 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 削って埋めた所に見込みの幅より長い道もあり、両脇と繋いだ形をリードで確かめられなければ埋めない: G の 2,800 の所に写し R を、間 M をおいて 2 つ入れる。A = P + R + M[..10)、B = M[^10..) + R + Q を、跨ぐ 900 bp の断片で繋ぐ。<br/>
+        /// 重なりを削ると R を 1 つに畳んだ道が見込みの幅に収まって埋まるが、本当の R + M + R は幅の外にあり、長い道を探すと届く。両脇 30 bp と繋いだ形はリード長 (100) を超えて確かめられない。<br/>
+        /// 畳んだ配列では繋がず、A + 長さ不明のギャップ (N 100 個) + B の 1 本にする
+        /// </summary>
+        /// <param name="p_間">M の長さ</param>
+        /// <param name="p_写し長">R の長さ</param>
+        [Theory]
+        [InlineData(200, 120)]
+        [InlineData(150, 150)]
+        [InlineData(250, 100)]
+        public void 削って埋める_長い道もありリードで確かめられなければ畳んで埋めない(int p_間, int p_写し長)
+        {
+            var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
+            var l_写し = V_生成_ゲノム(p_写し長, 4243);
+            var l_Gt = l_G[..C_A長] + l_写し + V_生成_ゲノム(p_間, 4244) + l_写し + l_G[C_A長..];
+            var l_A = l_Gt[..(C_A長 + p_写し長 + 10)];
+            var l_B = l_Gt[(C_A長 + p_写し長 + p_間 - 10)..];
+            var l_断片群 = V_断片群(V_断片の開始群(0, l_Gt.Length - C_挿入長, C_間隔_密), C_挿入長);
+            l_断片群.AddRange(V_断片群(V_断片の開始群(2500, 2700, 3), 900));
+            var l_ライブラリ = V_書き出し_断片($"longpath_{p_間}_{p_写し長}", l_Gt, l_断片群);
+            var l_リード = l_断片群.SelectMany(x => new[] { l_Gt.Substring(x.A_開始, C_リード長), l_Gt.Substring(x.A_開始 + x.A_断片長 - C_リード長, C_リード長) }).ToList();
+
+            var l_結果 = PairBridgeFiller.Get_繋いだ配列群([("a", l_A), ("b", l_B)], l_ライブラリ, out var l_統計, () => ReadMinimizerIndex.V_構築(() => l_リード), C_リード長);
+
+            Assert.Equal((0, 0, 1), (l_統計.A_端の重なりを削って埋めた数, l_統計.A_写しをリードで選んで繋いだ数, l_統計.A_短い反復を印で繋いだ数));
+            Assert.Equal(l_A + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_B, Assert.Single(l_結果).A_配列);
+        }
+
+        /// <summary>
         /// 票の少ない短い反復の端は、重なる見込みなら繋がない: 上と同じ縦列反復の場面 (A と B は 200 bp 重なる) で、跨ぐペアを 8 組に減らす。
         /// 両端に競う相手の票は無いが、ペアの間の見込みが 100 bp を超える重なりで、隣り合うならライブラリに無い長さの断片が要るので、反復の端として除き 2 本のまま
         /// </summary>
@@ -1243,6 +1272,36 @@ namespace Tsumiki.Tests.Core
 
             Assert.Equal(202, l_繋いだ配列.Length);
             Assert.Equal(p_期待, PairBridgeFiller.Is重なりと食い違う埋め方(l_索引, l_u, l_渡す埋めた配列, l_x, 80, p_リード長));
+        }
+
+        /// <summary>
+        /// 長い道もある埋め方の確かめ: 削った後の u の末尾 30 bp、埋めた 40 bp、削った後の x の先頭 30 bp を繋いだ配列 (100 bp) を含むリードが 2 本あれば真、1 本以下なら偽。<br/>
+        /// リード長が 100 bp 未満、u が 30 bp より短い、埋めた配列に N がある、索引が無いときは確かめられないので偽
+        /// </summary>
+        /// <param name="p_リード数">索引に入れる、繋いだ配列そのもののリードの本数</param>
+        /// <param name="p_リード長">渡すリード長</param>
+        /// <param name="p_u長">削った後の u の長さ</param>
+        /// <param name="p_IsNを含む">埋めた配列の先頭を N にするか</param>
+        /// <param name="p_Is索引あり">索引を渡すか</param>
+        /// <param name="p_期待">期待する戻り値</param>
+        [Theory]
+        [InlineData(2, 100, 300, false, true, true)]
+        [InlineData(1, 100, 300, false, true, false)]
+        [InlineData(0, 100, 300, false, true, false)]
+        [InlineData(2, 99, 300, false, true, false)]
+        [InlineData(2, 100, 29, false, true, false)]
+        [InlineData(2, 100, 300, true, true, false)]
+        [InlineData(2, 100, 300, false, false, false)]
+        public void 長い道もある埋め方の確かめ_両脇30bpと繋いだ形がリードに2本以上あれば真(int p_リード数, int p_リード長, int p_u長, bool p_IsNを含む, bool p_Is索引あり, bool p_期待)
+        {
+            var l_u = V_生成_ゲノム(p_u長, 5161);
+            var l_x = V_生成_ゲノム(300, 5162);
+            var l_埋めた配列 = V_生成_ゲノム(40, 5163);
+            var l_繋いだ配列 = l_u[^Math.Min(30, l_u.Length)..] + l_埋めた配列 + l_x[..30];
+            var l_索引 = p_Is索引あり ? ReadMinimizerIndex.V_構築(() => Enumerable.Repeat(l_繋いだ配列, p_リード数).ToList()) : null;
+            var l_渡す埋めた配列 = p_IsNを含む ? "N" + l_埋めた配列[1..] : l_埋めた配列;
+
+            Assert.Equal(p_期待, PairBridgeFiller.Is長い道もある埋め方がリードにある(l_索引, l_u, l_渡す埋めた配列, l_x, p_リード長));
         }
 
         /// <summary>
