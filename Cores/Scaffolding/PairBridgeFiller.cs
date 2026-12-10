@@ -353,6 +353,13 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     if (Is短い反復で繋ぐ辺(l_辺, l_u文字列, l_x文字列, l_重なり, l_Is多コピー))
                     {
+                        if (Get_端の重なりの削り長(l_u文字列, l_x文字列) is { } l_短い反復の削り)
+                        {
+                            l_候補.Add(l_辺);
+                            l_重なり群.Add(null);
+                            l_削り群.Add(l_短い反復の削り);
+                        }
+
                         l_短い反復の辺.Add(l_辺);
                     }
                     else if (!l_Is多コピー && Get_端の重なりの削り長(l_u文字列, l_x文字列) is { } l_削り)
@@ -447,7 +454,7 @@ namespace Tsumiki.Cores.Scaffolding
                         l_入る[l_x] = l_u;
                         l_入る[l_u ^ 1] = l_x ^ 1;
                     }
-                    else
+                    else if (!l_短い反復の辺.Contains(l_候補[i]))
                     {
                         l_反復の端の辺.Add((l_u, l_x));
                         if (p_Is票の少ない辺だけ && Is票の少ない反復の端を繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票, l_候補[i].A_間の長さ) && Is短い反復の端(l_頂点[l_u], l_頂点[l_x], Get_重なりの長さ(l_頂点[l_u], l_頂点[l_x])))
