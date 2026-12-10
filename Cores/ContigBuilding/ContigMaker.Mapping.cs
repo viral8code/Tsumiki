@@ -176,6 +176,15 @@ namespace Tsumiki.Core
         }
 
         /// <summary>
+        /// k-mer から unitig への辞書を空にして、確保した領域を放す (contig の結合のあとは、リードの対応づけもグラフの構築もしない)
+        /// </summary>
+        public void V_解放_kmer辞書()
+        {
+            this._kmer辞書.Clear();
+            this._kmer辞書.TrimExcess();
+        }
+
+        /// <summary>
         /// ここまでに貼り付けたリードとペアが通った並びの索引を作る
         /// </summary>
         /// <returns></returns>

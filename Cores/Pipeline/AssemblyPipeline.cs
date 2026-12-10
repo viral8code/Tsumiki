@@ -241,6 +241,7 @@ namespace Tsumiki.Cores.Pipeline
             using (new StageTimer($"contig-join k={p_k長}"))
             {
                 l_contig構築.V_結合_Contig(l_contigパス, p_引数.A_ペア結合閾値, p_引数.A_ペア支持数閾値, l_コピー数推定.A_コピー数, l_バブル敗者, p_リード長, l_r_mer検証器, p_引数.A_IsGFA出力 ? l_GFAパス : null, l_引き継ぎ経路群, l_コピー数推定.A_コピー数区間);
+                l_contig構築.V_解放_kmer辞書();
             }
 
             Logger.V_出力(メッセージID.Contig構築完了);

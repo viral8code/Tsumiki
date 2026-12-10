@@ -1,6 +1,7 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Core;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Tests.Core
 {
@@ -107,6 +108,21 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(1, l_ヒット.A_unitigID);
             Assert.Equal(C_unitig配列.Length, l_ヒット.A_最終一致終端位置);
             Assert.Equal(0, l_ヒット.A_末尾までの残り長);
+        }
+
+        /// <summary>
+        /// k-mer の辞書を放したあとは、unitig 1 本の中の 30 塩基のリードでもどの unitig にも当たらない (放す前は unitig 1 に当たる)
+        /// </summary>
+        [Fact]
+        public void V_解放_kmer辞書_放したあとはどのunitigにも当たらない()
+        {
+            var l_contig構築 = this.Get_contig構築_単一unitig(p_k長: 8);
+            var l_read = C_unitig配列.Substring(40, 30);
+            Assert.Equal(1, l_contig構築.Get_代表Unitig(l_read).A_unitigID);
+
+            l_contig構築.V_解放_kmer辞書();
+
+            Assert.Equal(代表Unitigヒット.C_ヒットなし, l_contig構築.Get_代表Unitig(l_read));
         }
 
         #endregion
