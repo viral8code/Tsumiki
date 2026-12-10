@@ -39,6 +39,11 @@ namespace Tsumiki.Commons
         /// </summary>
         private static readonly List<string> _書き出し待ち = [];
 
+        /// <summary>
+        /// 画面に最後に出したのが空行か
+        /// </summary>
+        private static bool _Is直前が空行;
+
         #endregion
 
         #region プロパティ
@@ -89,13 +94,14 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
-        /// 標準出力へ 1 行出す
+        /// 標準出力へ 1 行出す、標準の画面では絞った文にする
         /// </summary>
         /// <param name="p_ID"></param>
         /// <param name="p_引数"></param>
         public static void V_出力(メッセージID p_ID, params object?[] p_引数)
         {
-            V_書き出し(Messages.Get_文言(p_ID, p_引数), p_Is標準エラー: false);
+            var l_文 = Messages.Get_文言(p_ID, p_引数);
+            V_書き出し(l_文, ScreenMessageCatalog.Get_画面の文(Messages.A_言語, p_ID, p_引数, l_文), p_Is標準エラー: false);
         }
 
         /// <summary>
@@ -105,16 +111,32 @@ namespace Tsumiki.Commons
         /// <param name="p_引数"></param>
         public static void V_出力_標準エラー(メッセージID p_ID, params object?[] p_引数)
         {
-            V_書き出し(Messages.Get_文言(p_ID, p_引数), p_Is標準エラー: true);
+            var l_文 = Messages.Get_文言(p_ID, p_引数);
+            V_書き出し(l_文, l_文, p_Is標準エラー: true);
         }
 
         /// <summary>
-        /// カタログを通さない文字列をそのまま出す
+        /// カタログを通さない内訳を出す、画面には詳細の水準でだけ出る
         /// </summary>
         /// <param name="p_文"></param>
         public static void V_出力_そのまま(string p_文)
         {
-            V_書き出し(p_文, p_Is標準エラー: false);
+            V_書き出し(p_文, p_画面の行: null, p_Is標準エラー: false);
+        }
+
+        /// <summary>
+        /// 標準の水準の画面にだけ出し、ファイルには残さない
+        /// </summary>
+        /// <param name="p_文">ファイルへ残す行を言い直した要約</param>
+        public static void V_出力_画面だけ(string p_文)
+        {
+            lock (_錠)
+            {
+                if (A_水準 == ログ水準.標準)
+                {
+                    V_画面へ(p_文);
+                }
+            }
         }
 
         /// <summary>
@@ -126,7 +148,8 @@ namespace Tsumiki.Commons
         {
             V_出力_標準エラー(メッセージID.例外を無視_見出し);
             V_出力_標準エラー(メッセージID.例外を無視_メソッド, p_メソッド名);
-            V_書き出し(p_例外.ToString(), p_Is標準エラー: true);
+            var l_内容 = p_例外.ToString();
+            V_書き出し(l_内容, l_内容, p_Is標準エラー: true);
         }
 
         /// <summary>
@@ -138,7 +161,8 @@ namespace Tsumiki.Commons
         {
             V_出力_標準エラー(メッセージID.停止_見出し);
             V_出力_標準エラー(メッセージID.停止_メソッド, p_メソッド名);
-            V_書き出し(p_例外.ToString(), p_Is標準エラー: true);
+            var l_内容 = p_例外.ToString();
+            V_書き出し(l_内容, l_内容, p_Is標準エラー: true);
         }
 
         /// <summary>
@@ -154,7 +178,7 @@ namespace Tsumiki.Commons
         /// </summary>
         public static void V_出力_空行()
         {
-            V_書き出し(string.Empty, p_Is標準エラー: false);
+            V_書き出し(string.Empty, string.Empty, p_Is標準エラー: false);
         }
 
         /// <summary>
@@ -176,9 +200,10 @@ namespace Tsumiki.Commons
         /// <summary>
         /// 1 行を、必要ならば画面へ出し、常にファイルへ残す
         /// </summary>
-        /// <param name="p_行"></param>
+        /// <param name="p_行">ファイルへ残す行</param>
+        /// <param name="p_画面の行">標準の水準で画面に出す行、出さないなら null</param>
         /// <param name="p_Is標準エラー"></param>
-        private static void V_書き出し(string p_行, bool p_Is標準エラー)
+        private static void V_書き出し(string p_行, string? p_画面の行, bool p_Is標準エラー)
         {
             lock (_錠)
             {
@@ -197,11 +222,33 @@ namespace Tsumiki.Commons
                     return;
                 }
 
-                if (Get_水準(p_行) <= A_水準)
+                var l_必要な水準 = Get_水準(p_行);
+                if (l_必要な水準 > A_水準)
                 {
-                    Console.WriteLine(p_行);
+                    return;
+                }
+
+                var l_画面の行 = A_水準 == ログ水準.標準 && l_必要な水準 == ログ水準.標準 ? p_画面の行 : p_行;
+                if (l_画面の行 is not null)
+                {
+                    V_画面へ(l_画面の行);
                 }
             }
+        }
+
+        /// <summary>
+        /// 画面へ書く、標準の水準では空行を続けない
+        /// </summary>
+        /// <param name="p_行"></param>
+        private static void V_画面へ(string p_行)
+        {
+            var l_Is空行 = p_行.Length == 0;
+            if (!(l_Is空行 && _Is直前が空行 && A_水準 == ログ水準.標準))
+            {
+                Console.WriteLine(p_行);
+            }
+
+            _Is直前が空行 = l_Is空行;
         }
 
         /// <summary>

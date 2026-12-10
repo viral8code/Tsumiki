@@ -502,6 +502,37 @@
         }
 
         /// <summary>
+        /// 画面の [Stats] の行で見出しをそろえる幅
+        /// </summary>
+        public const int 統計の見出しの幅 = 45;
+
+        /// <summary>
+        /// 画面の内訳の行の字下げ
+        /// </summary>
+        public const string 画面の内訳の字下げ = "    ";
+
+        /// <summary>
+        /// 画面の内訳の項目の区切り
+        /// </summary>
+        public static class 画面の内訳の区切り
+        {
+            /// <summary>
+            /// 日本語
+            /// </summary>
+            public const string 日本語 = "、";
+
+            /// <summary>
+            /// 英語
+            /// </summary>
+            public const string 英語 = ", ";
+
+            /// <summary>
+            /// 中国語
+            /// </summary>
+            public const string 中国語 = "，";
+        }
+
+        /// <summary>
         /// 文言の先頭に付ける目印
         /// </summary>
         public static class ログ目印

@@ -105,6 +105,17 @@ namespace Tsumiki.Cores.Evaluation
         }
 
         /// <summary>
+        /// 画面に出す統計の行、見出しの幅をそろえる
+        /// </summary>
+        /// <param name="p_見出し"></param>
+        /// <param name="p_統計"></param>
+        /// <returns></returns>
+        public static string Get_画面の統計行(string p_見出し, アセンブリ統計 p_統計)
+        {
+            return $"[Stats] {p_見出し.PadRight(Consts.統計の見出しの幅)}: {p_統計}";
+        }
+
+        /// <summary>
         /// FASTA の統計量を計算し、"[Stats] ラベル: ..." の形式でコンソールへ出力する
         /// </summary>
         /// <param name="p_ラベル">出力の見出しに使うラベル</param>
@@ -123,6 +134,11 @@ namespace Tsumiki.Cores.Evaluation
             Logger.V_出力(メッセージID.統計_長さで絞り込み, p_ラベル, C_比較用の最小長, l_絞り込み統計);
             var l_N分割統計 = Get_N分割統計(Get_配列群(p_FASTAパス), C_比較用の最小長);
             Logger.V_出力_そのまま($"[Stats] {p_ラベル} (N-split, >= {C_比較用の最小長}bp): {l_N分割統計}");
+            Logger.V_出力_画面だけ(Get_画面の統計行($"{p_ラベル} (>={C_比較用の最小長}bp)", l_絞り込み統計));
+            if (l_N分割統計 != l_絞り込み統計)
+            {
+                Logger.V_出力_画面だけ(Get_画面の統計行($"{p_ラベル} (N-split, >={C_比較用の最小長}bp)", l_N分割統計));
+            }
         }
 
         /// <summary>
