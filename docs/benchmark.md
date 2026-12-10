@@ -17,7 +17,7 @@ NA50 は参照と食い違う場所で配列を切ってから数えた N50 で�
 ## 再現方法
 
 ```bash
-Tsumiki.exe -1 <reads_1.fastq> -2 <reads_2.fastq> -mg -th 4 -t <出力先>
+Tsumiki.exe -1 <reads_1.fastq> -2 <reads_2.fastq> -mg -th 8 -maxmem 8G -t <出力先>
 ```
 
 ```bash
