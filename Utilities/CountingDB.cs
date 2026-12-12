@@ -41,6 +41,11 @@ namespace Tsumiki.Utilities
         /// </summary>
         private const int C_中くらいの値のk上限 = 64;
 
+        /// <summary>
+        /// 途中のファイルを一度にまとめる本数の上限 (読み込みの受け皿がファイルごとに要るので抑える)
+        /// </summary>
+        private const int C_一度にまとめる本数 = 32;
+
         #endregion
 
         #region 内部変数
@@ -228,10 +233,22 @@ namespace Tsumiki.Utilities
             var l_連番 = this._ファイル連番 + 1;
             while (l_対象ファイル.Count > 1)
             {
-                var l_出力先 = Path.Combine(this._一時ディレクトリ, $"{this._ファイル接頭辞}_merged_{l_連番++}");
-                V_マージ_2ファイル(l_対象ファイル[0], l_対象ファイル[1], l_出力先, this._パック長);
-                l_対象ファイル.RemoveRange(0, 2);
-                l_対象ファイル.Add(l_出力先);
+                List<string> l_次の対象 = [];
+                for (var i = 0; i < l_対象ファイル.Count; i += C_一度にまとめる本数)
+                {
+                    var l_組 = l_対象ファイル.GetRange(i, Math.Min(C_一度にまとめる本数, l_対象ファイル.Count - i));
+                    if (l_組.Count == 1)
+                    {
+                        l_次の対象.Add(l_組[0]);
+                        continue;
+                    }
+
+                    var l_出力先 = Path.Combine(this._一時ディレクトリ, $"{this._ファイル接頭辞}_merged_{l_連番++}");
+                    V_マージ_多方向(l_組, l_出力先, this._パック長);
+                    l_次の対象.Add(l_出力先);
+                }
+
+                l_対象ファイル = l_次の対象;
             }
 
             var l_最終ファイル = l_対象ファイル[0];
@@ -426,57 +443,120 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// ソート済み・集約済みの 2 ファイルを 1 本にマージする
+        /// ソート済み・集約済みのファイル群を、キーの小さい順に多方向で 1 本にまとめる (同じキーは出現回数を足して 1 件にする)<br/>
+        /// 読み込みごとの今のキーを比べる二分ヒープで、最も小さいキーのファイルを選ぶ。まとめた後に元のファイルは消す
         /// </summary>
-        /// <param name="p_ファイル1"></param>
-        /// <param name="p_ファイル2"></param>
-        /// <param name="p_出力先"></param>
-        /// <param name="p_パック長"></param>
-        private static void V_マージ_2ファイル(string p_ファイル1, string p_ファイル2, string p_出力先, int p_パック長)
+        /// <param name="p_ファイル群">まとめるファイル (2 本以上)</param>
+        /// <param name="p_出力先">まとめた結果のファイル</param>
+        /// <param name="p_パック長">パック済みの k-mer のバイト数</param>
+        private static void V_マージ_多方向(IReadOnlyList<string> p_ファイル群, string p_出力先, int p_パック長)
         {
-            using (var l_読み込み1 = new エントリ読み込み(Get_読み込みストリーム(p_ファイル1), p_パック長))
+            var l_読み込み群 = new エントリ読み込み[p_ファイル群.Count];
+            try
             {
-                using var l_読み込み2 = new エントリ読み込み(Get_読み込みストリーム(p_ファイル2), p_パック長);
+                for (var i = 0; i < p_ファイル群.Count; i++)
+                {
+                    l_読み込み群[i] = new エントリ読み込み(Get_読み込みストリーム(p_ファイル群[i]), p_パック長);
+                }
+
                 using var l_書き込み = new BufferedStream(Get_書き込みストリーム(p_出力先), C_IOバッファサイズ);
-                while (l_読み込み1.Has項目 && l_読み込み2.Has項目)
+                var l_ヒープ = new int[l_読み込み群.Length];
+                var l_件数 = 0;
+                for (var i = 0; i < l_読み込み群.Length; i++)
                 {
-                    var l_比較結果 = l_読み込み1.A_キー.SequenceCompareTo(l_読み込み2.A_キー);
-                    if (l_比較結果 == 0)
+                    if (l_読み込み群[i].Has項目)
                     {
-                        V_書込_エントリ(l_書き込み, l_読み込み1.A_キー, l_読み込み1.A_出現回数 + l_読み込み2.A_出現回数);
-                        l_読み込み1.V_進む();
-                        l_読み込み2.V_進む();
-                    }
-                    else if (l_比較結果 < 0)
-                    {
-                        V_書込_エントリ(l_書き込み, l_読み込み1.A_キー, l_読み込み1.A_出現回数);
-                        l_読み込み1.V_進む();
-                    }
-                    else
-                    {
-                        V_書込_エントリ(l_書き込み, l_読み込み2.A_キー, l_読み込み2.A_出現回数);
-                        l_読み込み2.V_進む();
+                        l_ヒープ[l_件数++] = i;
                     }
                 }
 
-                foreach (var l_残り in new[]
+                for (var i = (l_件数 / 2) - 1; i >= 0; i--)
                 {
-                    l_読み込み1,
-                    l_読み込み2
+                    V_沈める(l_ヒープ, l_件数, i, l_読み込み群);
                 }
 
-                )
+                var l_キー = new byte[p_パック長];
+                while (l_件数 > 0)
                 {
-                    while (l_残り.Has項目)
+                    var l_先頭 = l_読み込み群[l_ヒープ[0]];
+                    l_先頭.A_キー.CopyTo(l_キー);
+                    var l_出現回数 = 0UL;
+                    while (l_件数 > 0 && l_読み込み群[l_ヒープ[0]].A_キー.SequenceEqual(l_キー))
                     {
-                        V_書込_エントリ(l_書き込み, l_残り.A_キー, l_残り.A_出現回数);
-                        l_残り.V_進む();
+                        var l_読み込み = l_読み込み群[l_ヒープ[0]];
+                        l_出現回数 += l_読み込み.A_出現回数;
+                        l_読み込み.V_進む();
+                        if (!l_読み込み.Has項目)
+                        {
+                            l_ヒープ[0] = l_ヒープ[--l_件数];
+                        }
+
+                        V_沈める(l_ヒープ, l_件数, 0, l_読み込み群);
                     }
+
+                    V_書込_エントリ(l_書き込み, l_キー, l_出現回数);
+                }
+            }
+            finally
+            {
+                foreach (var l_読み込み in l_読み込み群)
+                {
+                    l_読み込み?.Dispose();
                 }
             }
 
-            中間データ置き場.V_削除(p_ファイル1);
-            中間データ置き場.V_削除(p_ファイル2);
+            foreach (var l_ファイル in p_ファイル群)
+            {
+                中間データ置き場.V_削除(l_ファイル);
+            }
+        }
+
+        /// <summary>
+        /// 二分ヒープの p_位置 の要素を、子のキーのほうが小さい間は下へ入れ替える (キーが同じなら番号の小さいほうを上にする)
+        /// </summary>
+        /// <param name="p_ヒープ">読み込みの番号のヒープ</param>
+        /// <param name="p_件数">ヒープの要素の数</param>
+        /// <param name="p_位置">沈める要素の位置</param>
+        /// <param name="p_読み込み群">読み込み (番号で引く)</param>
+        private static void V_沈める(int[] p_ヒープ, int p_件数, int p_位置, エントリ読み込み[] p_読み込み群)
+        {
+            var l_位置 = p_位置;
+            while (true)
+            {
+                var l_最小 = l_位置;
+                var l_左 = (2 * l_位置) + 1;
+                var l_右 = l_左 + 1;
+                if (l_左 < p_件数 && Is先(p_ヒープ[l_左], p_ヒープ[l_最小], p_読み込み群))
+                {
+                    l_最小 = l_左;
+                }
+
+                if (l_右 < p_件数 && Is先(p_ヒープ[l_右], p_ヒープ[l_最小], p_読み込み群))
+                {
+                    l_最小 = l_右;
+                }
+
+                if (l_最小 == l_位置)
+                {
+                    return;
+                }
+
+                (p_ヒープ[l_位置], p_ヒープ[l_最小]) = (p_ヒープ[l_最小], p_ヒープ[l_位置]);
+                l_位置 = l_最小;
+            }
+        }
+
+        /// <summary>
+        /// 読み込み p_a の今のキーが p_b より先か (キーが同じなら番号の小さいほうを先とする)
+        /// </summary>
+        /// <param name="p_a">読み込みの番号</param>
+        /// <param name="p_b">読み込みの番号</param>
+        /// <param name="p_読み込み群">読み込み (番号で引く)</param>
+        /// <returns>先なら真</returns>
+        private static bool Is先(int p_a, int p_b, エントリ読み込み[] p_読み込み群)
+        {
+            var l_比較結果 = p_読み込み群[p_a].A_キー.SequenceCompareTo(p_読み込み群[p_b].A_キー);
+            return l_比較結果 != 0 ? l_比較結果 < 0 : p_a < p_b;
         }
 
         /// <summary>
