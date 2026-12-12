@@ -1,7 +1,11 @@
-﻿using Tsumiki.Commons;
+﻿using System.Globalization;
+using System.Runtime.CompilerServices;
+using Tsumiki.Commons;
 using Tsumiki.Cores.Preprocessing;
 using Tsumiki.Core;
+using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Core
@@ -22,6 +26,26 @@ namespace Tsumiki.Tests.Core
         /// GUID 書式
         /// </summary>
         private const string C_GUID書式 = "N";
+
+        /// <summary>
+        /// ペアの 1 本目の FASTQ のファイル名
+        /// </summary>
+        private const string C_項目_pairs_1_fq = "pairs_1.fq";
+
+        /// <summary>
+        /// ペアの 2 本目の FASTQ のファイル名
+        /// </summary>
+        private const string C_項目_pairs_2_fq = "pairs_2.fq";
+
+        /// <summary>
+        /// リードの名前の頭
+        /// </summary>
+        private const string C_項目_リード名の頭 = "@P";
+
+        /// <summary>
+        /// リードのクオリティの文字
+        /// </summary>
+        private const char C_クオリティの文字 = 'I';
 
         #endregion
 
@@ -257,6 +281,53 @@ namespace Tsumiki.Tests.Core
             using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
             Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, l_k長, null, 240, 280).A_配列);
             Assert.NotEqual(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, l_k長, null, 100, 200).A_配列);
+        }
+
+        /// <summary>
+        /// 合成リード列: 乱数の G (3,000 bp) から切り出したペア 6,000 組 (束 2 つ分) で、束ごとに印を付けながら流した列が、一覧を作ってから同じ印を付けた結果と、並び・配列・カバレッジ・印の範囲・統合の内訳まで同じになる
+        /// </summary>
+        [Fact]
+        public void Get_合成リード列_印を付けながら流しても一覧に印を付けた結果と同じ()
+        {
+            const int l_k長 = 21;
+            const int l_ペア数 = 6_000;
+            var l_G = V_生成_ランダム配列(3_000, p_シード: 2_026_1212);
+            using var l_インデックス = this.V_構築_インデックス(l_k長, l_G);
+            var l_順パス = Path.Combine(this._作業ディレクトリ, C_項目_pairs_1_fq);
+            var l_逆パス = Path.Combine(this._作業ディレクトリ, C_項目_pairs_2_fq);
+            using (var l_順 = new FastqWriter(l_順パス))
+            {
+                using var l_逆 = new FastqWriter(l_逆パス);
+                for (var i = 0; i < l_ペア数; i++)
+                {
+                    var l_始め = i * 7 % (l_G.Length - 300);
+                    var l_クオリティ = new string(C_クオリティの文字, 100);
+                    var l_名前 = C_項目_リード名の頭 + i.ToString(CultureInfo.InvariantCulture);
+                    l_順.V_書き込み(l_名前, l_G.Substring(l_始め, 100), l_クオリティ);
+                    l_逆.V_書き込み(l_名前, Util.V_逆相補(l_G.Substring(l_始め + 200, 100)), l_クオリティ);
+                }
+            }
+
+            static IReadOnlyList<(int A_開始, int A_終了)>? l_印(string p_配列) => p_配列[10] == 'A' ? [(3, 40)] : null;
+
+            var l_一覧 = SuperReadJoiner.Get_合成リード(l_順パス, l_逆パス, l_インデックス, l_k長, out var l_一覧の統計);
+            List<引き継ぎ配列> l_期待 = [.. l_一覧.Select(x => l_印(x.A_配列) is { } l_範囲 ? x with { A_未観測の連続範囲 = l_範囲 } : x)];
+            var l_統計 = new StrongBox<SuperRead統計>();
+
+            List<引き継ぎ配列> l_流した = [.. SuperReadJoiner.Get_合成リード列(l_順パス, l_逆パス, l_インデックス, l_k長, l_統計, p_未観測の範囲: l_印)];
+
+            Assert.True(l_期待.Count > 0);
+            Assert.Contains(l_期待, x => x.A_未観測の連続範囲 is not null);
+            Assert.Contains(l_期待, x => x.A_未観測の連続範囲 is null);
+            Assert.Equal(l_一覧の統計, l_統計.Value);
+            Assert.Equal(l_期待.Count, l_流した.Count);
+            for (var i = 0; i < l_期待.Count; i++)
+            {
+                Assert.Equal(l_期待[i].A_配列, l_流した[i].A_配列);
+                Assert.Equal(l_期待[i].A_カバレッジ, l_流した[i].A_カバレッジ);
+                Assert.Equal(l_期待[i].A_k長, l_流した[i].A_k長);
+                Assert.Equal(l_期待[i].A_未観測の連続範囲, l_流した[i].A_未観測の連続範囲);
+            }
         }
 
         #endregion

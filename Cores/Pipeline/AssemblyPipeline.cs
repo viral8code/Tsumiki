@@ -1,4 +1,5 @@
-﻿using Tsumiki.Commons;
+﻿using System.Runtime.CompilerServices;
+using Tsumiki.Commons;
 using Tsumiki.Core;
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.Cores.Preprocessing;
@@ -7,6 +8,7 @@ using Tsumiki.Cores.UnitigBuilding;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Pipeline
@@ -468,6 +470,16 @@ namespace Tsumiki.Cores.Pipeline
             var l_整列した断片長 = p_断片長標本.Count > 0 ? p_断片長標本.Order().ToArray() : null;
             int? l_断片長上限 = l_整列した断片長 is null ? null : StatsUtil.Get_分位点(l_整列した断片長, C_橋渡しに使う断片長の分位);
             int? l_断片長下限 = l_整列した断片長 is null ? null : StatsUtil.Get_分位点(l_整列した断片長, C_重なりに使う断片長の分位);
+            var l_原入力 = p_原入力 ?? p_引数;
+            var l_Is印を付ける = Is合成リードに印を付ける(p_リード長);
+            if (p_合成リードの控え is not null && (!l_Is印を付ける || RepeatRMerVerifier.Is索引で問い合わせる(Get_全リードパス(l_原入力), KmerCarryOver.C_持ち越し検証のr長)))
+            {
+                var l_検証器 = l_Is印を付ける ? RepeatRMerVerifier.V_構築(Get_全リードパス(l_原入力), KmerCarryOver.C_持ち越し検証のr長) : null;
+                p_合成リードの控え.V_書き込み(Get_印を付けた合成リード列(p_引数, p_kmerインデックス, p_k長, l_断片長上限, l_断片長下限, p_断片パス, l_検証器));
+                Logger.V_出力_タイムスタンプ();
+                return;
+            }
+
             List<引き継ぎ配列> l_作った合成リード = [];
             for (var i = 0; i < p_引数.A_ライブラリ数; i++)
             {
@@ -477,7 +489,7 @@ namespace Tsumiki.Cores.Pipeline
                     continue;
                 }
 
-                var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, i)), p_原入力 ?? p_引数, p_リード長);
+                var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, i)), l_原入力, p_リード長);
                 SuperReadJoiner.V_出力_統計(l_統計);
                 l_作った合成リード.AddRange(l_合成リード);
             }
@@ -505,7 +517,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns></returns>
         private static List<引き継ぎ配列> Get_裏付けを記した合成リード(List<引き継ぎ配列> p_合成リード, Parameters p_原入力, int? p_リード長)
         {
-            if (p_合成リード.Count == 0 || (p_リード長 ?? 0) - KmerCarryOver.C_持ち越し検証のr長 + 1 < C_rMer検証に必要な窓数)
+            if (p_合成リード.Count == 0 || !Is合成リードに印を付ける(p_リード長))
             {
                 return p_合成リード;
             }
@@ -522,9 +534,70 @@ namespace Tsumiki.Cores.Pipeline
 
                 : l_合成;
             });
-            var l_記した数 = l_結果.Count(x => x.A_未観測の連続範囲 is not null);
-            Logger.V_出力_そのまま(FormattableString.Invariant($"[SuperRead] {l_記した数:N0} of {l_結果.Length:N0} synthetic read(s) contain runs of r-mers unseen in the reads; those runs are not carried into longer k-mers"));
+            V_出力_印を付けた数(l_結果.Count(x => x.A_未観測の連続範囲 is not null), l_結果.Length);
             return [.. l_結果];
+        }
+
+        /// <summary>
+        /// ライブラリごとに合成リードを束ごとに作り、検証器があれば同じ束の中で生リードで観測されていない r-mer の範囲を記して、作った順に 1 本ずつ返す (全部を一覧に溜めない)<br/>
+        /// ライブラリを読み終えるごとに、印を付けた数 (検証器があり 1 本以上あるとき) と統合の内訳をログへ出す。Get_裏付けを記した合成リード と同じ合成リードを同じ順に返す
+        /// </summary>
+        /// <param name="p_引数">ライブラリを持つ設定</param>
+        /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
+        /// <param name="p_k長">この k の長さ</param>
+        /// <param name="p_断片長上限">橋渡し長の上限を見積もる断片長、分からなければ null</param>
+        /// <param name="p_断片長下限">重なりを探す断片長の下限、分からなければ null</param>
+        /// <param name="p_断片パス">重なりで繋いだ断片を書き出す先頭ライブラリのパス</param>
+        /// <param name="p_検証器">リードの索引へ問い合わせる r-mer の検証器、null なら記さない</param>
+        /// <returns>合成リード</returns>
+        private static IEnumerable<引き継ぎ配列> Get_印を付けた合成リード列(Parameters p_引数, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_断片長上限, int? p_断片長下限, string p_断片パス, RepeatRMerVerifier? p_検証器)
+        {
+            Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? l_未観測の範囲 = p_検証器 is null ? null : x => KmerCarryOver.Get_未観測の連続範囲(x, p_検証器);
+            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            {
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                if (string.IsNullOrWhiteSpace(l_逆リード))
+                {
+                    continue;
+                }
+
+                var l_統計 = new StrongBox<SuperRead統計>();
+                var l_本数 = 0;
+                var l_記した数 = 0;
+                foreach (var l_合成 in SuperReadJoiner.Get_合成リード列(l_順リード, l_逆リード, p_kmerインデックス, p_k長, l_統計, p_断片長上限, p_断片長下限, Get_断片パス(p_断片パス, i), l_未観測の範囲))
+                {
+                    l_本数++;
+                    l_記した数 += l_合成.A_未観測の連続範囲 is null ? 0 : 1;
+                    yield return l_合成;
+                }
+
+                if (p_検証器 is not null && l_本数 > 0)
+                {
+                    V_出力_印を付けた数(l_記した数, l_本数);
+                }
+
+                SuperReadJoiner.V_出力_統計(l_統計.Value);
+            }
+        }
+
+        /// <summary>
+        /// 代表リード長から、合成リードに生リードで観測されていない r-mer の範囲を記すか (r-mer の窓が C_rMer検証に必要な窓数 以上取れるか)
+        /// </summary>
+        /// <param name="p_リード長">代表リード長、分からなければ null</param>
+        /// <returns>記すなら真</returns>
+        private static bool Is合成リードに印を付ける(int? p_リード長)
+        {
+            return (p_リード長 ?? 0) - KmerCarryOver.C_持ち越し検証のr長 + 1 >= C_rMer検証に必要な窓数;
+        }
+
+        /// <summary>
+        /// 合成リードのうち、生リードで観測されていない r-mer の範囲を記した数をログへ出す
+        /// </summary>
+        /// <param name="p_記した数">範囲を記した合成リードの数</param>
+        /// <param name="p_本数">合成リードの数</param>
+        private static void V_出力_印を付けた数(int p_記した数, int p_本数)
+        {
+            Logger.V_出力_そのまま(FormattableString.Invariant($"[SuperRead] {p_記した数:N0} of {p_本数:N0} synthetic read(s) contain runs of r-mers unseen in the reads; those runs are not carried into longer k-mers"));
         }
 
         /// <summary>

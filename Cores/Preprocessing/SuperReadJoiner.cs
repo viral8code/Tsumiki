@@ -1,4 +1,5 @@
-﻿using Tsumiki.Commons;
+﻿using System.Runtime.CompilerServices;
+using Tsumiki.Commons;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Preprocessing;
@@ -67,6 +68,28 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>橋渡しで繋いだ合成配列 (重なりで繋いだものは p_重なり結合の出力パス へ書き出し、引き継ぎには含めない)</returns>
         public static List<引き継ぎ配列> Get_合成リード(string p_順リードのパス, string p_逆リードのパス, TrustedKmerIndex p_kmerインデックス, int p_k長, out SuperRead統計 p_統計, int? p_推定断片長上限 = null, int? p_推定断片長下限 = null, string? p_重なり結合の出力パス = null)
         {
+            var l_統計 = new StrongBox<SuperRead統計>();
+            List<引き継ぎ配列> l_結果 = [.. Get_合成リード列(p_順リードのパス, p_逆リードのパス, p_kmerインデックス, p_k長, l_統計, p_推定断片長上限, p_推定断片長下限, p_重なり結合の出力パス)];
+            p_統計 = l_統計.Value;
+            return l_結果;
+        }
+
+        /// <summary>
+        /// ペアの FASTQ を束 (C_バッチサイズ ペア) ごとに読み込み、橋渡しで繋いだ合成配列を、読んだペアの順に 1 本ずつ返す (全部を一覧に溜めない)<br/>
+        /// p_未観測の範囲 を渡すと、束の中で並列に、合成配列の生リードで観測されていない r-mer の範囲を求めて記す。統合の内訳は列を読み終えたときに p_統計 に入る
+        /// </summary>
+        /// <param name="p_順リードのパス">リード 1 のパス</param>
+        /// <param name="p_逆リードのパス">リード 2 のパス</param>
+        /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
+        /// <param name="p_k長">この k の長さ</param>
+        /// <param name="p_統計">統合の内訳を入れる先</param>
+        /// <param name="p_推定断片長上限">-i が無いときに橋渡し長の上限を見積もる断片長、分からなければ null</param>
+        /// <param name="p_推定断片長下限">重なりを探すオフセットの下限を決める断片長、分からなければ null</param>
+        /// <param name="p_重なり結合の出力パス">渡すと、重なりで繋いだ断片だけを FASTQ として書き出す</param>
+        /// <param name="p_未観測の範囲">合成配列から、生リードで観測されていない r-mer の範囲を求める (範囲が無ければ null を返す)。null なら記さない</param>
+        /// <returns>橋渡しで繋いだ合成配列 (重なりで繋いだものは p_重なり結合の出力パス へ書き出し、列には含めない)</returns>
+        public static IEnumerable<引き継ぎ配列> Get_合成リード列(string p_順リードのパス, string p_逆リードのパス, TrustedKmerIndex p_kmerインデックス, int p_k長, StrongBox<SuperRead統計> p_統計, int? p_推定断片長上限 = null, int? p_推定断片長下限 = null, string? p_重なり結合の出力パス = null, Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? p_未観測の範囲 = null)
+        {
             using var l_計測 = new StageTimer($"superread k={p_k長}");
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_インサートサイズ = ConfigurationManager.A_実行時引数.A_インサートサイズ ?? p_推定断片長上限;
@@ -75,7 +98,6 @@ namespace Tsumiki.Cores.Preprocessing
             var l_重なり結合数 = 0;
             var l_曖昧で捨てた数 = 0;
             var l_出力済みの区切り = 0UL;
-            List<引き継ぎ配列> l_結果 = [];
             Logger.V_出力(メッセージID.SuperRead橋渡し開始);
             using var l_読み込み1 = new FastqReader(p_順リードのパス);
             using var l_読み込み2 = new FastqReader(p_逆リードのパス);
@@ -99,7 +121,13 @@ namespace Tsumiki.Cores.Preprocessing
                     _ = Parallel.For(0, l_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
                     {
                         l_統合結果群[i] = Get_合成配列_内訳つき(l_基準配列群[i], l_比較配列群[i], p_kmerインデックス, p_k長, l_インサートサイズ, p_推定断片長下限, p_推定断片長上限);
-                        l_引き継ぎ群[i] = l_統合結果群[i] is { A_配列: { } l_合成, A_Is重なり結合: false } ? Get_引き継ぎ配列(l_合成, p_kmerインデックス, p_k長) : null;
+                        var l_引き継ぎ = l_統合結果群[i] is { A_配列: { } l_合成, A_Is重なり結合: false } ? Get_引き継ぎ配列(l_合成, p_kmerインデックス, p_k長) : null;
+                        l_引き継ぎ群[i] = l_引き継ぎ is not null && p_未観測の範囲?.Invoke(l_引き継ぎ.A_配列) is { } l_範囲 ? l_引き継ぎ with
+                        {
+                            A_未観測の連続範囲 = l_範囲
+                        }
+
+                        : l_引き継ぎ;
                     });
                     for (var i = 0; i < l_件数; i++)
                     {
@@ -117,7 +145,7 @@ namespace Tsumiki.Cores.Preprocessing
                             continue;
                         }
 
-                        l_結果.Add(l_引き継ぎ群[i]!);
+                        yield return l_引き継ぎ群[i]!;
                     }
 
                     var l_区切り = (ulong)l_総ペア数 / Consts.進捗ログ間隔;
@@ -139,8 +167,7 @@ namespace Tsumiki.Cores.Preprocessing
                 }
             }
 
-            p_統計 = new SuperRead統計(l_総ペア数, l_統合数, l_重なり結合数, l_曖昧で捨てた数);
-            return l_結果;
+            p_統計.Value = new SuperRead統計(l_総ペア数, l_統合数, l_重なり結合数, l_曖昧で捨てた数);
         }
 
         /// <summary>

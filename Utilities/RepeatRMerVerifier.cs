@@ -174,6 +174,17 @@ namespace Tsumiki.Utilities
         #region 公開メソッド
 
         /// <summary>
+        /// V_構築 が、生リードを流さずにリードの索引へ問い合わせる検証器を返すか (そのときは問い合わせの配列を渡しても渡さなくても、問い合わせの結果は同じ)
+        /// </summary>
+        /// <param name="p_リードパス一覧">走査するリードファイルのパス</param>
+        /// <param name="p_r長">r-mer の長さ</param>
+        /// <returns>リードの索引へ問い合わせるなら真</returns>
+        public static bool Is索引で問い合わせる(IEnumerable<string> p_リードパス一覧, int p_r長)
+        {
+            return A_Is索引使用 && (p_r長 >= ReadMinimizerIndex.C_最短の問い合わせ長 || p_r長 >= ReadMinimizerIndex.C_短い問い合わせの最短長) && p_リードパス一覧.Any(中間データ置き場.Is存在);
+        }
+
+        /// <summary>
         /// 生リードファイル群を 1 回走査し、出現した r-mer (正準形) の集合を作る
         /// </summary>
         /// <param name="p_リードパス一覧">走査するリードファイルのパス</param>
