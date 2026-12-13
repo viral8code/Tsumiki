@@ -1,5 +1,7 @@
-﻿using Tsumiki.Commons;
+﻿using System.Globalization;
+using Tsumiki.Commons;
 using Tsumiki.Cores.Scaffolding;
+using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Scaffolding;
 using Tsumiki.Utilities;
 
@@ -13,6 +15,11 @@ namespace Tsumiki.Tests.Core
     public class ReadGraphGapFillerTests
     {
         #region 定数
+
+        /// <summary>
+        /// 配列の ID の頭 (後ろに番号を付ける)
+        /// </summary>
+        private const string C_IDの頭 = "S";
 
         /// <summary>
         /// ゲノムの長さ
@@ -285,6 +292,44 @@ namespace Tsumiki.Tests.Core
 
             Assert.True(l_形.HasValue);
             Assert.Equal((10, l_G[1885..2165], 0), l_形.Value);
+        }
+
+        /// <summary>
+        /// 埋めた配列群: 乱数のゲノム 8 本それぞれに N の列を 2 つ入れた配列群 (1 本の中では、前の列の埋め方が次の列の左の片を決める) を、<br/>
+        /// スレッド 4 で流しても、スレッド 1 で流したときと配列・統計・埋めた番号が同じ
+        /// </summary>
+        [Fact]
+        public void 埋めた配列群_スレッドを増やしても結果は同じ()
+        {
+            var l_元の設定 = ConfigurationManager.A_実行時引数;
+            try
+            {
+                var l_ゲノム群 = Enumerable.Range(0, 8).Select(i => V_生成_ゲノム(C_ゲノム長, C_ゲノムの種 + i)).ToList();
+                var l_N = new string(Consts.塩基コード.N, C_Nの列の長さ);
+                List<(string A_ID, string A_配列)> l_配列群 = [.. l_ゲノム群.Select((x, i) => (C_IDの頭 + i.ToString(CultureInfo.InvariantCulture), x[..1200] + l_N + x[1260..2200] + l_N + x[(2200 + (i % 3 * 50))..]))];
+                var l_リード = l_ゲノム群.SelectMany(x => V_リードの窓(x, 150)).ToList();
+                var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
+                (List<(string A_ID, string A_配列)> A_結果, リードの道で埋めた統計 A_統計, Dictionary<string, HashSet<int>> A_埋めた番号) l_流す(int p_スレッド数)
+                {
+                    ConfigurationManager.A_実行時引数 = new Parameters { A_スレッド数 = p_スレッド数 };
+                    var l_結果 = ReadGraphGapFiller.Get_埋めた配列群(l_配列群, l_索引, C_リード長, out var l_統計, out var l_埋めた番号);
+                    return (l_結果, l_統計, l_埋めた番号);
+                }
+
+                var l_1本 = l_流す(1);
+                var l_4本 = l_流す(4);
+
+                Assert.True(l_1本.A_統計.A_埋めた数 > 0);
+                Assert.Equal(l_1本.A_結果, l_4本.A_結果);
+                Assert.Equal(l_1本.A_統計.A_k長群, l_4本.A_統計.A_k長群);
+                Assert.Equal(l_1本.A_統計 with { A_k長群 = [] }, l_4本.A_統計 with { A_k長群 = [] });
+                Assert.Equal(l_1本.A_埋めた番号.Keys, l_4本.A_埋めた番号.Keys);
+                Assert.All(l_1本.A_埋めた番号, x => Assert.Equal(x.Value.Order(), l_4本.A_埋めた番号[x.Key].Order()));
+            }
+            finally
+            {
+                ConfigurationManager.A_実行時引数 = l_元の設定;
+            }
         }
 
         #endregion

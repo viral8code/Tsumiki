@@ -1,5 +1,8 @@
-﻿using Tsumiki.Commons;
+﻿using System.Globalization;
+using Tsumiki.Commons;
 using Tsumiki.Cores.Scaffolding;
+using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Scaffolding;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Core
@@ -12,6 +15,11 @@ namespace Tsumiki.Tests.Core
     public class OtherKRepeatReplacerTests
     {
         #region 定数
+
+        /// <summary>
+        /// 配列の ID の頭 (後ろに番号を付ける)
+        /// </summary>
+        private const string C_IDの頭 = "S";
 
         /// <summary>
         /// 縦の反復の両脇の長さ
@@ -353,6 +361,41 @@ namespace Tsumiki.Tests.Core
             var l_区間群 = OtherKRepeatReplacer.Get_区間群([(0, 50, 80, "A"), (0, 10, 60, "C"), (0, 80, 90, "G")]);
 
             Assert.Equal([(10, 80, 2), (80, 90, 1)], l_区間群.Select(static x => (x.A_始め, x.A_終わり, x.A_形群.Count)));
+        }
+
+        /// <summary>
+        /// 差し替えた配列群: 6 本の配列 (それぞれ縦の反復の単位を 2 つ落とした A + 単位 + B) を、ほかの k の正しい形で差し替える場面で、<br/>
+        /// スレッド 4 で流しても、スレッド 1 で流したときと配列と統計が同じ
+        /// </summary>
+        [Fact]
+        public void 差し替えた配列群_スレッドを増やしても結果は同じ()
+        {
+            var l_元の設定 = ConfigurationManager.A_実行時引数;
+            try
+            {
+                var l_部品群 = Enumerable.Range(0, 6).Select(i => (A_A: V_生成_ゲノム(C_脇の長さ, C_ゲノムの種 + (10 * i) + 10), A_単位: V_生成_ゲノム(C_単位長, C_ゲノムの種 + (10 * i) + 11), A_B: V_生成_ゲノム(C_脇の長さ, C_ゲノムの種 + (10 * i) + 12))).ToList();
+                List<(string A_ID, string A_配列)> l_配列群 = [.. l_部品群.Select((x, i) => (C_IDの頭 + i.ToString(CultureInfo.InvariantCulture), x.A_A + x.A_単位 + x.A_B))];
+                List<string> l_ほかのk群 = [.. l_部品群.Select(x => x.A_A[C_ほかのkの脇..] + V_繰り返す(x.A_単位, C_単位の数) + x.A_B[..C_ほかのkの脇]).Reverse()];
+                var l_リード = l_部品群.SelectMany(x => V_リードの窓(x.A_A + V_繰り返す(x.A_単位, C_単位の数) + x.A_B)).ToList();
+                var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
+                (List<(string A_ID, string A_配列)> A_結果, ほかのkで差し替えた統計 A_統計) l_流す(int p_スレッド数)
+                {
+                    ConfigurationManager.A_実行時引数 = new Parameters { A_スレッド数 = p_スレッド数 };
+                    var l_結果 = OtherKRepeatReplacer.Get_差し替えた配列群(l_配列群, l_ほかのk群, l_索引, C_リード長, out var l_統計);
+                    return (l_結果, l_統計);
+                }
+
+                var l_1本 = l_流す(1);
+                var l_4本 = l_流す(4);
+
+                Assert.True(l_1本.A_統計.A_差し替えた数 > 0);
+                Assert.Equal(l_1本.A_結果, l_4本.A_結果);
+                Assert.Equal(l_1本.A_統計, l_4本.A_統計);
+            }
+            finally
+            {
+                ConfigurationManager.A_実行時引数 = l_元の設定;
+            }
         }
 
         #endregion

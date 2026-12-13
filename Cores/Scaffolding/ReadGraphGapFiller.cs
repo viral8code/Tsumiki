@@ -88,72 +88,113 @@ namespace Tsumiki.Cores.Scaffolding
         {
             int[] l_k長群 = [.. C_k長の百分率群.Select(x => Math.Max(ReadMinimizerIndex.C_最短の問い合わせ長, p_リード長 * x / C_百分率の分母)).Distinct()];
             var l_錨表 = OtherKRepeatReplacer.Get_一意な錨の表(p_配列群);
-            p_埋めた番号 = [];
-            var l_理由ごとの数 = new int[Enum.GetValues<リードの道で埋めない理由>().Length];
-            int l_対象数 = 0, l_埋めた数 = 0, l_畳んだ数 = 0, l_小さいkで埋めた数 = 0, l_窓で選んだ数 = 0;
-            List<(string A_ID, string A_配列)> l_結果 = [];
-            foreach (var (l_ID, l_配列) in p_配列群)
+            var l_配列ごと = new (string A_配列, HashSet<int> A_埋めた番号, リードの道で埋めた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ)[p_配列群.Count];
+            _ = Parallel.For(0, p_配列群.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, l_番号 =>
             {
-                var l_列群 = OverlapGapFolder.Get_Nの列群(l_配列);
-                var l_出力 = new StringBuilder(l_配列.Length);
-                var l_次の始め = 0;
-                for (var l_番号 = 0; l_番号 < l_列群.Count; l_番号++)
+                l_配列ごと[l_番号] = Get_配列1本を埋めた結果(p_配列群[l_番号].A_ID, p_配列群[l_番号].A_配列, l_錨表, p_リード索引, p_リード長, l_k長群);
+            });
+            p_埋めた番号 = [];
+            p_統計 = new リードの道で埋めた統計(l_k長群, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            List<(string A_ID, string A_配列)> l_結果 = [];
+            for (var l_番号 = 0; l_番号 < p_配列群.Count; l_番号++)
+            {
+                var (l_配列, l_埋めた番号, l_統計, l_ログ) = l_配列ごと[l_番号];
+                foreach (var (l_ID, l_引数) in l_ログ)
                 {
-                    var (l_始め, l_終わり) = l_列群[l_番号];
-                    var l_左 = l_配列[l_次の始め..l_始め];
-                    var l_右 = l_配列[l_終わり..(l_番号 + 1 < l_列群.Count ? l_列群[l_番号 + 1].A_始め : l_配列.Length)];
-                    l_対象数++;
-                    var (l_得た形, l_k長, l_理由, l_窓) = Get_kを下げて埋める形(l_左, l_右, l_錨表, p_リード索引, p_リード長, l_k長群);
-                    if (l_窓 is { } l_記録)
-                    {
-                        if (l_記録.A_選んだ順 > 0)
-                        {
-                            l_窓で選んだ数++;
-                            Logger.V_出力(メッセージID.リードの道を窓で選んだ, l_ID, l_始め, l_終わり - l_始め, l_記録.A_道の数, l_記録.A_窓長, l_記録.A_選んだ順, l_記録.A_相手の窓の最少);
-                        }
-                        else
-                        {
-                            Logger.V_出力(メッセージID.リードの道を窓で選ばなかった, l_ID, l_始め, l_終わり - l_始め, l_記録.A_道の数, l_記録.A_Is打ち切り, l_記録.A_畳む形の数, l_記録.A_窓長, l_記録.A_条件を満たす数);
-                        }
-                    }
-
-                    if (l_得た形 is not { } l_形)
-                    {
-                        l_理由ごとの数[(int)l_理由]++;
-                        Logger.V_出力(メッセージID.リードの道で埋めなかったNの列の内訳, l_ID, l_始め, l_終わり - l_始め, l_理由, l_k長);
-                        _ = l_出力.Append(l_配列.AsSpan(l_次の始め, l_終わり - l_次の始め));
-                        l_次の始め = l_終わり;
-                        continue;
-                    }
-
-                    var l_残す左 = l_左[..^l_形.A_左の削り];
-                    var l_間 = l_形.A_道.Length - (2 * l_k長);
-                    l_埋めた数++;
-                    l_畳んだ数 += l_間 - l_形.A_左の削り - l_形.A_右の削り < 0 ? 1 : 0;
-                    l_小さいkで埋めた数 += l_k長 != l_k長群[0] ? 1 : 0;
-                    Logger.V_出力(メッセージID.リードの道で埋めたNの列の内訳, l_ID, l_始め, l_終わり - l_始め, l_間, l_形.A_左の削り, l_形.A_右の削り, l_残す左[^Math.Min(l_残す左.Length, C_ログの脇の長さ)..], l_右.Substring(l_形.A_右の削り, Math.Min(l_右.Length - l_形.A_右の削り, C_ログの脇の長さ)), l_k長);
-                    _ = l_出力.Append(l_残す左.AsSpan(0, l_残す左.Length - l_k長)).Append(l_形.A_道);
-                    if (!p_埋めた番号.TryGetValue(l_ID, out var l_番号群))
-                    {
-                        l_番号群 = [];
-                        p_埋めた番号[l_ID] = l_番号群;
-                    }
-
-                    _ = l_番号群.Add(l_番号);
-                    l_次の始め = l_終わり + l_形.A_右の削り + l_k長;
+                    Logger.V_出力(l_ID, l_引数);
                 }
 
-                _ = l_出力.Append(l_配列.AsSpan(l_次の始め));
-                l_結果.Add((l_ID, l_出力.ToString()));
+                if (l_埋めた番号.Count > 0)
+                {
+                    p_埋めた番号[p_配列群[l_番号].A_ID] = l_埋めた番号;
+                }
+
+                p_統計 = Get_足した統計(p_統計, l_統計);
+                l_結果.Add((p_配列群[l_番号].A_ID, l_配列));
             }
 
-            p_統計 = new リードの道で埋めた統計(l_k長群, l_対象数, l_埋めた数, l_畳んだ数, l_小さいkで埋めた数, l_窓で選んだ数, l_理由ごとの数[(int)リードの道で埋めない理由.片が短い], l_理由ごとの数[(int)リードの道で埋めない理由.端がリードに無い], l_理由ごとの数[(int)リードの道で埋めない理由.道が無い], l_理由ごとの数[(int)リードの道で埋めない理由.道が決まらない], l_理由ごとの数[(int)リードの道で埋めない理由.畳む形を確かめられない], l_理由ごとの数[(int)リードの道で埋めない理由.錨から錨までを確かめられない]);
             return l_結果;
         }
 
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 配列 1 本の N の列を前から順に、Get_kを下げて埋める形 で埋める (前の列を埋めた右の削りが、次の列の左の片の始まりを決めるので、1 本の中は順に処理する)<br/>
+        /// 出すログは、メッセージ ID と引数の並びとして溜めて返す (並列に処理した配列のログを、元の配列の順に出すため)
+        /// </summary>
+        /// <param name="p_ID">配列の ID</param>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_錨表">アセンブリの一意な錨の表 (OtherKRepeatReplacer.Get_一意な錨の表)</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_k長群">試す k-mer の長さ (試す順)</param>
+        /// <returns>埋めた後の配列、埋めた N の列の番号、この配列の統計、溜めたログ</returns>
+        private static (string A_配列, HashSet<int> A_埋めた番号, リードの道で埋めた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ) Get_配列1本を埋めた結果(string p_ID, string p_配列, Dictionary<ulong, long> p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int[] p_k長群)
+        {
+            var l_理由ごとの数 = new int[Enum.GetValues<リードの道で埋めない理由>().Length];
+            int l_対象数 = 0, l_埋めた数 = 0, l_畳んだ数 = 0, l_小さいkで埋めた数 = 0, l_窓で選んだ数 = 0;
+            List<(メッセージID A_ID, object?[] A_引数)> l_ログ = [];
+            HashSet<int> l_埋めた番号 = [];
+            var l_列群 = OverlapGapFolder.Get_Nの列群(p_配列);
+            var l_出力 = new StringBuilder(p_配列.Length);
+            var l_次の始め = 0;
+            for (var l_番号 = 0; l_番号 < l_列群.Count; l_番号++)
+            {
+                var (l_始め, l_終わり) = l_列群[l_番号];
+                var l_左 = p_配列[l_次の始め..l_始め];
+                var l_右 = p_配列[l_終わり..(l_番号 + 1 < l_列群.Count ? l_列群[l_番号 + 1].A_始め : p_配列.Length)];
+                l_対象数++;
+                var (l_得た形, l_k長, l_理由, l_窓) = Get_kを下げて埋める形(l_左, l_右, p_錨表, p_索引, p_リード長, p_k長群);
+                if (l_窓 is { } l_記録)
+                {
+                    if (l_記録.A_選んだ順 > 0)
+                    {
+                        l_窓で選んだ数++;
+                        l_ログ.Add((メッセージID.リードの道を窓で選んだ, [p_ID, l_始め, l_終わり - l_始め, l_記録.A_道の数, l_記録.A_窓長, l_記録.A_選んだ順, l_記録.A_相手の窓の最少]));
+                    }
+                    else
+                    {
+                        l_ログ.Add((メッセージID.リードの道を窓で選ばなかった, [p_ID, l_始め, l_終わり - l_始め, l_記録.A_道の数, l_記録.A_Is打ち切り, l_記録.A_畳む形の数, l_記録.A_窓長, l_記録.A_条件を満たす数]));
+                    }
+                }
+
+                if (l_得た形 is not { } l_形)
+                {
+                    l_理由ごとの数[(int)l_理由]++;
+                    l_ログ.Add((メッセージID.リードの道で埋めなかったNの列の内訳, [p_ID, l_始め, l_終わり - l_始め, l_理由, l_k長]));
+                    _ = l_出力.Append(p_配列.AsSpan(l_次の始め, l_終わり - l_次の始め));
+                    l_次の始め = l_終わり;
+                    continue;
+                }
+
+                var l_残す左 = l_左[..^l_形.A_左の削り];
+                var l_間 = l_形.A_道.Length - (2 * l_k長);
+                l_埋めた数++;
+                l_畳んだ数 += l_間 - l_形.A_左の削り - l_形.A_右の削り < 0 ? 1 : 0;
+                l_小さいkで埋めた数 += l_k長 != p_k長群[0] ? 1 : 0;
+                l_ログ.Add((メッセージID.リードの道で埋めたNの列の内訳, [p_ID, l_始め, l_終わり - l_始め, l_間, l_形.A_左の削り, l_形.A_右の削り, l_残す左[^Math.Min(l_残す左.Length, C_ログの脇の長さ)..], l_右.Substring(l_形.A_右の削り, Math.Min(l_右.Length - l_形.A_右の削り, C_ログの脇の長さ)), l_k長]));
+                _ = l_出力.Append(l_残す左.AsSpan(0, l_残す左.Length - l_k長)).Append(l_形.A_道);
+                _ = l_埋めた番号.Add(l_番号);
+                l_次の始め = l_終わり + l_形.A_右の削り + l_k長;
+            }
+
+            _ = l_出力.Append(p_配列.AsSpan(l_次の始め));
+            var l_統計 = new リードの道で埋めた統計(p_k長群, l_対象数, l_埋めた数, l_畳んだ数, l_小さいkで埋めた数, l_窓で選んだ数, l_理由ごとの数[(int)リードの道で埋めない理由.片が短い], l_理由ごとの数[(int)リードの道で埋めない理由.端がリードに無い], l_理由ごとの数[(int)リードの道で埋めない理由.道が無い], l_理由ごとの数[(int)リードの道で埋めない理由.道が決まらない], l_理由ごとの数[(int)リードの道で埋めない理由.畳む形を確かめられない], l_理由ごとの数[(int)リードの道で埋めない理由.錨から錨までを確かめられない]);
+            return (l_出力.ToString(), l_埋めた番号, l_統計, l_ログ);
+        }
+
+        /// <summary>
+        /// 2 つの統計の数を足す (k 長群は p_a のものを使う)
+        /// </summary>
+        /// <param name="p_a">足される統計</param>
+        /// <param name="p_b">足す統計</param>
+        /// <returns>足した統計</returns>
+        private static リードの道で埋めた統計 Get_足した統計(リードの道で埋めた統計 p_a, リードの道で埋めた統計 p_b)
+        {
+            return new リードの道で埋めた統計(p_a.A_k長群, p_a.A_対象数 + p_b.A_対象数, p_a.A_埋めた数 + p_b.A_埋めた数, p_a.A_畳んだ数 + p_b.A_畳んだ数, p_a.A_小さいkで埋めた数 + p_b.A_小さいkで埋めた数, p_a.A_窓で選んだ数 + p_b.A_窓で選んだ数, p_a.A_片が短い数 + p_b.A_片が短い数, p_a.A_端がリードに無い数 + p_b.A_端がリードに無い数, p_a.A_道が無い数 + p_b.A_道が無い数, p_a.A_道が決まらない数 + p_b.A_道が決まらない数, p_a.A_畳む形を確かめられない数 + p_b.A_畳む形を確かめられない数, p_a.A_錨から錨までを確かめられない数 + p_b.A_錨から錨までを確かめられない数);
+        }
 
         /// <summary>
         /// 1 つの N の列を、k 長群の順に Get_埋める形 で試す<br/>

@@ -90,72 +90,106 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>差し替えた後の配列の ID と配列 (順と ID は入力のまま)</returns>
         public static List<(string A_ID, string A_配列)> Get_差し替えた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IReadOnlyList<string> p_ほかのkの配列群, ReadMinimizerIndex p_リード索引, int p_リード長, out ほかのkで差し替えた統計 p_統計)
         {
+            var l_並列 = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) };
             var l_錨表 = Get_一意な錨の表(p_配列群);
-            List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> l_食い違い群 = [];
-            foreach (var l_ほかの配列 in p_ほかのkの配列群)
+            var l_ほかの配列ごと = new List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)>[p_ほかのkの配列群.Count];
+            _ = Parallel.For(0, p_ほかのkの配列群.Count, l_並列, i =>
             {
-                V_集める_食い違い(l_ほかの配列, l_錨表, p_配列群, l_食い違い群);
+                List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> l_食い違い群 = [];
+                V_集める_食い違い(p_ほかのkの配列群[i], l_錨表, p_配列群, l_食い違い群);
+                l_ほかの配列ごと[i] = l_食い違い群;
+            });
+            var l_配列ごとの食い違い = new List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)>[p_配列群.Count];
+            foreach (var l_食い違い in l_ほかの配列ごと.SelectMany(static x => x))
+            {
+                (l_配列ごとの食い違い[l_食い違い.A_配列番号] ??= []).Add(l_食い違い);
             }
 
             var l_窓長 = Math.Max(ReadMinimizerIndex.C_最短の問い合わせ長, p_リード長 * C_確かめる窓の分子 / C_確かめる窓の分母);
-            int l_区間数 = 0, l_片が短い数 = 0, l_骨格がリードにある数 = 0, l_決まらない数 = 0, l_錨を確かめられない数 = 0, l_窓で選んだ数 = 0;
+            var l_配列ごと = new (string A_配列, ほかのkで差し替えた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ)[p_配列群.Count];
+            _ = Parallel.For(0, p_配列群.Count, l_並列, l_番号 =>
+            {
+                l_配列ごと[l_番号] = Get_配列1本を差し替えた結果(p_配列群[l_番号].A_ID, p_配列群[l_番号].A_配列, l_配列ごとの食い違い[l_番号] ?? [], p_リード索引, p_リード長, l_窓長);
+            });
+            p_統計 = new ほかのkで差し替えた統計(0, 0, 0, 0, 0, 0, 0);
             List<(string A_ID, string A_配列)> l_結果 = [];
-            var l_差し替えた数 = 0;
             for (var l_番号 = 0; l_番号 < p_配列群.Count; l_番号++)
             {
-                var (l_ID, l_配列) = p_配列群[l_番号];
-                var l_区間群 = Get_区間群(l_食い違い群.Where(x => x.A_配列番号 == l_番号));
-                var l_出力 = new StringBuilder(l_配列.Length);
-                var l_位置 = 0;
-                foreach (var (l_始め, l_終わり, l_形群) in l_区間群)
+                var (l_配列, l_統計, l_ログ) = l_配列ごと[l_番号];
+                foreach (var (l_ID, l_引数) in l_ログ)
                 {
-                    l_区間数++;
-                    var l_差し替える形 = Get_差し替える形(l_配列, l_始め, l_終わり, l_形群, p_リード索引, p_リード長, l_窓長, out var l_理由, out var l_窓);
-                    if (l_差し替える形 is null)
-                    {
-                        switch (l_理由)
-                        {
-                            case ほかのkで差し替えない理由.片が短い:
-                                l_片が短い数++;
-                                break;
-                            case ほかのkで差し替えない理由.骨格がリードにある:
-                                l_骨格がリードにある数++;
-                                break;
-                            case ほかのkで差し替えない理由.決まらない:
-                                l_決まらない数++;
-                                break;
-                            default:
-                                l_錨を確かめられない数++;
-                                break;
-                        }
-
-                        Logger.V_出力(メッセージID.ほかのkで差し替えなかった所の内訳, l_ID, l_始め, l_終わり - l_始め, l_理由, l_形群.Count, l_窓?.A_比べた数 ?? 0, l_窓?.A_条件を満たす数 ?? 0, l_窓?.A_選んだ番号 ?? C_窓で選ばなかった番号);
-                        continue;
-                    }
-
-                    if (l_窓 is { } l_記録)
-                    {
-                        l_窓で選んだ数++;
-                        Logger.V_出力(メッセージID.ほかのkの形を窓で選んだ, l_ID, l_始め, l_終わり - l_始め, ReadWindowSelector.Get_窓長(p_リード長), l_記録.A_比べた数, l_記録.A_相手の窓の最少);
-                    }
-
-                    l_差し替えた数++;
-                    Logger.V_出力(メッセージID.ほかのkで差し替えた所の内訳, l_ID, l_始め, l_終わり - l_始め, l_差し替える形.Length, l_配列[Math.Max(0, l_始め - C_ログの脇の長さ)..l_始め], l_配列[l_終わり..Math.Min(l_配列.Length, l_終わり + C_ログの脇の長さ)]);
-                    _ = l_出力.Append(l_配列.AsSpan(l_位置, l_始め - l_位置)).Append(l_差し替える形);
-                    l_位置 = l_終わり;
+                    Logger.V_出力(l_ID, l_引数);
                 }
 
-                _ = l_出力.Append(l_配列.AsSpan(l_位置));
-                l_結果.Add((l_ID, l_出力.ToString()));
+                p_統計 = new ほかのkで差し替えた統計(p_統計.A_対象数 + l_統計.A_対象数, p_統計.A_差し替えた数 + l_統計.A_差し替えた数, p_統計.A_窓で選んだ数 + l_統計.A_窓で選んだ数, p_統計.A_片が短い数 + l_統計.A_片が短い数, p_統計.A_骨格がリードにある数 + l_統計.A_骨格がリードにある数, p_統計.A_決まらない数 + l_統計.A_決まらない数, p_統計.A_錨を確かめられない数 + l_統計.A_錨を確かめられない数);
+                l_結果.Add((p_配列群[l_番号].A_ID, l_配列));
             }
 
-            p_統計 = new ほかのkで差し替えた統計(l_区間数, l_差し替えた数, l_窓で選んだ数, l_片が短い数, l_骨格がリードにある数, l_決まらない数, l_錨を確かめられない数);
             return l_結果;
         }
 
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 最終配列 1 本の食い違いの区間を前から順に、Get_差し替える形 で差し替える (区間ごとの判断は元の配列だけを見る)<br/>
+        /// 出すログは、メッセージ ID と引数の並びとして溜めて返す (並列に処理した配列のログを、元の配列の順に出すため)
+        /// </summary>
+        /// <param name="p_ID">配列の ID</param>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_食い違い群">この配列の食い違い (ほかの k の配列の順に集めたもの)</param>
+        /// <param name="p_リード索引">リードの索引</param>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_窓長">錨の間を確かめる窓の長さ</param>
+        /// <returns>差し替えた後の配列、この配列の統計、溜めたログ</returns>
+        private static (string A_配列, ほかのkで差し替えた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ) Get_配列1本を差し替えた結果(string p_ID, string p_配列, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群, ReadMinimizerIndex p_リード索引, int p_リード長, int p_窓長)
+        {
+            int l_区間数 = 0, l_片が短い数 = 0, l_骨格がリードにある数 = 0, l_決まらない数 = 0, l_錨を確かめられない数 = 0, l_窓で選んだ数 = 0, l_差し替えた数 = 0;
+            List<(メッセージID A_ID, object?[] A_引数)> l_ログ = [];
+            var l_出力 = new StringBuilder(p_配列.Length);
+            var l_位置 = 0;
+            foreach (var (l_始め, l_終わり, l_形群) in Get_区間群(p_食い違い群))
+            {
+                l_区間数++;
+                var l_差し替える形 = Get_差し替える形(p_配列, l_始め, l_終わり, l_形群, p_リード索引, p_リード長, p_窓長, out var l_理由, out var l_窓);
+                if (l_差し替える形 is null)
+                {
+                    switch (l_理由)
+                    {
+                        case ほかのkで差し替えない理由.片が短い:
+                            l_片が短い数++;
+                            break;
+                        case ほかのkで差し替えない理由.骨格がリードにある:
+                            l_骨格がリードにある数++;
+                            break;
+                        case ほかのkで差し替えない理由.決まらない:
+                            l_決まらない数++;
+                            break;
+                        default:
+                            l_錨を確かめられない数++;
+                            break;
+                    }
+
+                    l_ログ.Add((メッセージID.ほかのkで差し替えなかった所の内訳, [p_ID, l_始め, l_終わり - l_始め, l_理由, l_形群.Count, l_窓?.A_比べた数 ?? 0, l_窓?.A_条件を満たす数 ?? 0, l_窓?.A_選んだ番号 ?? C_窓で選ばなかった番号]));
+                    continue;
+                }
+
+                if (l_窓 is { } l_記録)
+                {
+                    l_窓で選んだ数++;
+                    l_ログ.Add((メッセージID.ほかのkの形を窓で選んだ, [p_ID, l_始め, l_終わり - l_始め, ReadWindowSelector.Get_窓長(p_リード長), l_記録.A_比べた数, l_記録.A_相手の窓の最少]));
+                }
+
+                l_差し替えた数++;
+                l_ログ.Add((メッセージID.ほかのkで差し替えた所の内訳, [p_ID, l_始め, l_終わり - l_始め, l_差し替える形.Length, p_配列[Math.Max(0, l_始め - C_ログの脇の長さ)..l_始め], p_配列[l_終わり..Math.Min(p_配列.Length, l_終わり + C_ログの脇の長さ)]]));
+                _ = l_出力.Append(p_配列.AsSpan(l_位置, l_始め - l_位置)).Append(l_差し替える形);
+                l_位置 = l_終わり;
+            }
+
+            _ = l_出力.Append(p_配列.AsSpan(l_位置));
+            return (l_出力.ToString(), new ほかのkで差し替えた統計(l_区間数, l_差し替えた数, l_窓で選んだ数, l_片が短い数, l_骨格がリードにある数, l_決まらない数, l_錨を確かめられない数), l_ログ);
+        }
 
         /// <summary>
         /// 配列群の C_錨長 の k-mer の正準形ごとに、両鎖を通して 1 回だけ出るものの場所を表にする<br/>
