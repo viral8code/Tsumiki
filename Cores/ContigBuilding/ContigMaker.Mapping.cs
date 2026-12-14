@@ -48,7 +48,7 @@ namespace Tsumiki.Core
         /// <summary>
         /// k-mer から、それが載る unitig と開始位置を引く辞書
         /// </summary>
-        private readonly Dictionary<KmerKey, (int A_unitigID, int A_開始位置)> _kmer辞書;
+        private readonly Unitigkmer表 _kmer辞書;
 
         /// <summary>
         /// unitig 長
@@ -100,7 +100,6 @@ namespace Tsumiki.Core
         /// <param name="p_unitigファイルパス"></param>
         public ContigMaker(string p_unitigファイルパス)
         {
-            this._kmer辞書 = [];
             this._unitig長 = [];
             this._unitig配列 = [string.Empty, string.Empty];
             this._リード隣接 = [];
@@ -110,45 +109,22 @@ namespace Tsumiki.Core
             var l_k長 = ConfigurationManager.A_実行時引数.A_k長;
             var l_配列群 = FastaReader.Get_全エントリ(p_unitigファイルパス).Select(x => x.A_配列).ToArray();
             var l_逆相補群 = new string[l_配列群.Length];
-            var l_キー群 = new (KmerKey A_順鎖, KmerKey A_逆鎖)[l_配列群.Length][];
-            _ = Parallel.For(0, l_配列群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, n =>
-            {
-                var l_配列 = l_配列群[n];
-                l_逆相補群[n] = Util.V_逆相補(l_配列);
-                var l_キー = new (KmerKey, KmerKey)[Math.Max(0, l_配列.Length - l_k長 + 1)];
-                for (var i = 0; i < l_キー.Length; i++)
-                {
-                    var l_順鎖 = new KmerKey(l_配列.AsSpan(i, l_k長));
-                    l_キー[i] = (l_順鎖, l_順鎖.Get_逆相補());
-                }
-
-                l_キー群[n] = l_キー;
-            });
+            _ = Parallel.For(0, l_配列群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, n => l_逆相補群[n] = Util.V_逆相補(l_配列群[n]));
             var l_短すぎるunitig数 = 0;
-            var l_曖昧数 = 0;
             for (var n = 0; n < l_配列群.Length; n++)
             {
                 var l_ID = n + 1;
-                var l_配列 = l_配列群[n];
-                this._unitig長[l_ID] = l_配列.Length;
-                this._unitig配列.Add(l_配列);
+                this._unitig長[l_ID] = l_配列群[n].Length;
+                this._unitig配列.Add(l_配列群[n]);
                 this._unitig配列.Add(l_逆相補群[n]);
-                if (l_配列.Length < l_k長)
+                if (l_配列群[n].Length < l_k長)
                 {
                     l_短すぎるunitig数++;
-                    continue;
                 }
-
-                var l_キー = l_キー群[n];
-                for (var l_開始位置 = 0; l_開始位置 < l_キー.Length; l_開始位置++)
-                {
-                    var l_逆鎖開始位置 = l_配列.Length - l_k長 - l_開始位置;
-                    l_曖昧数 += V_登録_kmer(this._kmer辞書, l_キー[l_開始位置].A_順鎖, l_ID, l_開始位置);
-                    l_曖昧数 += V_登録_kmer(this._kmer辞書, l_キー[l_開始位置].A_逆鎖, -l_ID, l_逆鎖開始位置);
-                }
-
-                l_キー群[n] = [];
             }
+
+            this._kmer辞書 = new Unitigkmer表(this._unitig配列, l_k長, C_曖昧kmerの番兵);
+            var l_曖昧数 = this._kmer辞書.V_登録_全unitig(ConfigurationManager.A_実行時引数.A_スレッド数);
 
             if (l_短すぎるunitig数 > 0)
             {
@@ -180,8 +156,7 @@ namespace Tsumiki.Core
         /// </summary>
         public void V_解放_kmer辞書()
         {
-            this._kmer辞書.Clear();
-            this._kmer辞書.TrimExcess();
+            this._kmer辞書.V_解放();
         }
 
         /// <summary>
@@ -334,31 +309,6 @@ namespace Tsumiki.Core
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// k-mer 辞書へ 1 件登録する
-        /// </summary>
-        /// <param name="p_辞書"></param>
-        /// <param name="p_キー"></param>
-        /// <param name="p_ID"></param>
-        /// <param name="p_位置"></param>
-        /// <returns></returns>
-        private static int V_登録_kmer(Dictionary<KmerKey, (int, int)> p_辞書, KmerKey p_キー, int p_ID, int p_位置)
-        {
-            if (p_辞書.TryGetValue(p_キー, out var l_既存))
-            {
-                if (l_既存.Item1 == C_曖昧kmerの番兵 || l_既存.Item1 == p_ID)
-                {
-                    return 0;
-                }
-
-                p_辞書[p_キー] = (C_曖昧kmerの番兵, 0);
-                return 1;
-            }
-
-            p_辞書[p_キー] = (p_ID, p_位置);
-            return 0;
-        }
 
         /// <summary>
         /// ワーカーごとの隣接を 1 つにまとめる

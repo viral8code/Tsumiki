@@ -7,6 +7,20 @@ namespace Tsumiki.Models.Foundation
     /// </summary>
     internal readonly struct KmerKey : IEquatable<KmerKey>
     {
+        #region 定数
+
+        /// <summary>
+        /// ハッシュの初めの値 (長さと混ぜる)
+        /// </summary>
+        internal const ulong C_ハッシュの初期値 = 1_469_598_103_934_665_603UL;
+
+        /// <summary>
+        /// ハッシュに語を混ぜるたびに掛ける数
+        /// </summary>
+        internal const ulong C_ハッシュの乗数 = 1_099_511_628_211UL;
+
+        #endregion
+
         #region 内部変数
 
         /// <summary>
@@ -32,6 +46,11 @@ namespace Tsumiki.Models.Foundation
         #endregion
 
         #region プロパティ
+
+        /// <summary>
+        /// k-mer の長さ
+        /// </summary>
+        internal int A_長さ => this._長さ;
 
         /// <summary>
         /// パック済みデータ
@@ -252,15 +271,15 @@ namespace Tsumiki.Models.Foundation
         /// <returns></returns>
         public override int GetHashCode()
         {
-            var l_ハッシュ = 1_469_598_103_934_665_603UL ^ (ulong)this._長さ;
+            var l_ハッシュ = C_ハッシュの初期値 ^ (ulong)this._長さ;
             var l_語数 = (this._長さ + 31) >> 5;
             for (var i = 0; i < l_語数; i++)
             {
                 l_ハッシュ ^= this.Get_語(i);
-                l_ハッシュ *= 1_099_511_628_211UL;
+                l_ハッシュ *= C_ハッシュの乗数;
             }
 
-            return (int)(l_ハッシュ ^ (l_ハッシュ >> 32));
+            return Get_畳んだハッシュ(l_ハッシュ);
         }
 
         #endregion
@@ -290,11 +309,21 @@ namespace Tsumiki.Models.Foundation
         }
 
         /// <summary>
+        /// 64 ビットのハッシュを、GetHashCode の 32 ビットに畳む
+        /// </summary>
+        /// <param name="p_ハッシュ">語を混ぜ終えたハッシュ</param>
+        /// <returns>畳んだハッシュ</returns>
+        internal static int Get_畳んだハッシュ(ulong p_ハッシュ)
+        {
+            return (int)(p_ハッシュ ^ (p_ハッシュ >> 32));
+        }
+
+        /// <summary>
         /// 指定位置のパック済み語を返す
         /// </summary>
         /// <param name="p_位置">語の位置</param>
         /// <returns>パック済み語</returns>
-        private ulong Get_語(int p_位置)
+        internal ulong Get_語(int p_位置)
         {
             return this._長いパック済みデータ is not null ? this._長いパック済みデータ[p_位置] : p_位置 == 0 ? this._先頭語 : this._後半語;
         }
