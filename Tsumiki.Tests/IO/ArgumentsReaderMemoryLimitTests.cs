@@ -60,15 +60,16 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
-        /// -maxmem だけを指定すると、上限を読み、メモリ予算を上限の 1/8 を 768 MiB〜4 GiB に収めた値にする<br/>
-        /// 16G は 2 GiB、4G は 512 MiB を下限の 768 MiB に、64G は 8 GiB を上限の 4 GiB に収める
+        /// -maxmem だけを指定すると、上限を読み、メモリ予算を上限の 1/4 を 768 MiB〜4 GiB に収めた値にする<br/>
+        /// 16G は 4 GiB、4G は 1 GiB、2G は 512 MiB を下限の 768 MiB に、64G は 16 GiB を上限の 4 GiB に収める
         /// </summary>
         /// <param name="p_上限">-maxmem に渡す値</param>
         /// <param name="p_上限GiB">上限 (GiB)</param>
         /// <param name="p_予算MiB">メモリ予算 (MiB)</param>
         [Theory]
-        [InlineData("16G", 16L, 2_048L)]
-        [InlineData("4G", 4L, 768L)]
+        [InlineData("16G", 16L, 4_096L)]
+        [InlineData("4G", 4L, 1_024L)]
+        [InlineData("2G", 2L, 768L)]
         [InlineData("64G", 64L, 4_096L)]
         public void V_上限だけならメモリ予算を上限から決める(string p_上限, long p_上限GiB, long p_予算MiB)
         {

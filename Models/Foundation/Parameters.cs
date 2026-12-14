@@ -810,7 +810,7 @@ namespace Tsumiki.Models.Foundation
 
         /// <summary>
         /// k-mer カウント時のメモリ予算を、メモリの上限から決め直す (-mem を指定せず -maxmem を指定したとき)<br/>
-        /// 上限を使えるメモリとみて、その 1/8 を下限と上限の間に収める (Util.Get_メモリ予算)
+        /// 上限を使えるメモリとみて、その 1/4 を下限と上限の間に収める (Util.Get_メモリ予算)
         /// </summary>
         public void Set_メモリ上限からのメモリ予算()
         {

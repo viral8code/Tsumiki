@@ -60,7 +60,7 @@
         /// <summary>
         /// k-mer カウント時のメモリ予算の既定値を、使えるメモリの何分の 1 にするか
         /// </summary>
-        public const long メモリ予算の分母 = 8L;
+        public const long メモリ予算の分母 = 4L;
 
         /// <summary>
         /// GC のヒープの上限を物理メモリ (コンテナでは制限) の百分率で表す設定の名前
