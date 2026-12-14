@@ -1,5 +1,4 @@
-﻿using System.Buffers.Binary;
-using Tsumiki.Commons;
+﻿using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Utilities;
 
@@ -146,26 +145,22 @@ namespace Tsumiki.Tests.Utility
             var l_途中のファイル数 = 中間データ置き場.Get_一覧(this._作業ディレクトリ, string.Empty, string.Empty).Count;
             var l_パス = l_数え.Get_統合ファイル();
             var l_パック長 = (p_k長 + 3) / 4;
-            using var l_流れ = new MemoryStream();
-            using (var l_読み込み = 中間データ置き場.Get_読込ストリーム(l_パス))
-            {
-                l_読み込み.CopyTo(l_流れ);
-            }
-
-            var l_中身 = l_流れ.ToArray();
-            var l_エントリ長 = l_パック長 + sizeof(ulong);
-            Assert.Equal(0, l_中身.Length % l_エントリ長);
-            var l_件数 = l_中身.Length / l_エントリ長;
-            Assert.Equal(l_期待.Count, l_件数);
             var l_期待の並び = l_期待.OrderBy(static x => x.Key).ToList();
             var l_バイト列 = new byte[l_パック長];
-            for (var i = 0; i < l_件数; i++)
+            var l_件数 = 0;
+            using (var l_読み込み = new エントリ読み込み(中間データ置き場.Get_読込ストリーム(l_パス), l_パック長))
             {
-                CountingDB.V_変換_パック済みバイト列(l_期待の並び[i].Key, p_k長, l_バイト列);
-                Assert.True(l_中身.AsSpan(i * l_エントリ長, l_パック長).SequenceEqual(l_バイト列), $"{i} 件目の k-mer が違う");
-                Assert.Equal(l_期待の並び[i].Value, BinaryPrimitives.ReadUInt64LittleEndian(l_中身.AsSpan((i * l_エントリ長) + l_パック長)));
+                for (; l_読み込み.Has項目; l_読み込み.V_進む())
+                {
+                    Assert.True(l_件数 < l_期待の並び.Count, "期待より件が多い");
+                    CountingDB.V_変換_パック済みバイト列(l_期待の並び[l_件数].Key, p_k長, l_バイト列);
+                    Assert.True(l_読み込み.A_キー.SequenceEqual(l_バイト列), $"{l_件数} 件目の k-mer が違う");
+                    Assert.Equal(l_期待の並び[l_件数].Value, l_読み込み.A_出現回数);
+                    l_件数++;
+                }
             }
 
+            Assert.Equal(l_期待.Count, l_件数);
             return l_途中のファイル数;
         }
 

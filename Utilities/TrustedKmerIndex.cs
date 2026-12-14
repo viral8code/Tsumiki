@@ -1220,31 +1220,11 @@ namespace Tsumiki.Utilities
         /// <param name="p_処理">パック済みキーと出現回数を受け取る</param>
         private static void V_走査_エントリ(string p_パス, int p_パック長, Action<ReadOnlySpan<byte>, ulong> p_処理)
         {
-            var l_エントリ長 = p_パック長 + sizeof(ulong);
-            using var l_流れ = 中間データ置き場.Get_読込ストリーム(p_パス);
-            var l_バッファ = new byte[l_エントリ長 * 4_096];
-            var l_残り = 0;
-            while (true)
+            using var l_読み込み = new エントリ読み込み(中間データ置き場.Get_読込ストリーム(p_パス), p_パック長);
+            while (l_読み込み.Has項目)
             {
-                var l_読んだ = l_流れ.Read(l_バッファ, l_残り, l_バッファ.Length - l_残り);
-                var l_有効 = l_残り + l_読んだ;
-                var l_位置 = 0;
-                while (l_位置 + l_エントリ長 <= l_有効)
-                {
-                    p_処理(l_バッファ.AsSpan(l_位置, p_パック長), BitConverter.ToUInt64(l_バッファ, l_位置 + p_パック長));
-                    l_位置 += l_エントリ長;
-                }
-
-                if (l_読んだ == 0)
-                {
-                    break;
-                }
-
-                l_残り = l_有効 - l_位置;
-                if (l_残り > 0)
-                {
-                    Array.Copy(l_バッファ, l_位置, l_バッファ, 0, l_残り);
-                }
+                p_処理(l_読み込み.A_キー, l_読み込み.A_出現回数);
+                l_読み込み.V_進む();
             }
         }
 

@@ -1,5 +1,4 @@
-﻿using System.Buffers.Binary;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Tsumiki.Commons;
 
 namespace Tsumiki.Utilities
@@ -355,13 +354,12 @@ namespace Tsumiki.Utilities
 
             Array.Sort(l_キー, l_回数);
             var l_バイト列 = new byte[this._パック長];
-            using (var l_書き込み = new BinaryWriter(Get_書き込みストリーム(l_ファイル名)))
+            using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
             {
                 for (var i = 0; i < l_キー.Length; i++)
                 {
                     V_変換_パック済みバイト列(p_変換(l_キー[i]), this._k長, l_バイト列);
-                    l_書き込み.Write(l_バイト列);
-                    l_書き込み.Write(l_回数[i]);
+                    エントリ書式.V_書込(l_書き込み, l_バイト列, l_回数[i]);
                 }
             }
 
@@ -398,12 +396,11 @@ namespace Tsumiki.Utilities
                 var l_ファイル名 = this.Get_次のファイル名();
                 var l_エントリ = this._バッファ.ToArray();
                 Array.Sort(l_エントリ, (x, y) => this._比較器.Compare(x.Key, y.Key));
-                using (var l_書き込み = new BinaryWriter(Get_書き込みストリーム(l_ファイル名)))
+                using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
                 {
                     foreach (var l_項目 in l_エントリ)
                     {
-                        l_書き込み.Write(l_項目.Key);
-                        l_書き込み.Write(l_項目.Value);
+                        エントリ書式.V_書込(l_書き込み, l_項目.Key, l_項目.Value);
                     }
                 }
 
@@ -494,7 +491,7 @@ namespace Tsumiki.Utilities
                         V_沈める(l_ヒープ, l_件数, 0, l_読み込み群);
                     }
 
-                    V_書込_エントリ(l_書き込み, l_キー, l_出現回数);
+                    エントリ書式.V_書込(l_書き込み, l_キー, l_出現回数);
                 }
             }
             finally
@@ -557,20 +554,6 @@ namespace Tsumiki.Utilities
         {
             var l_比較結果 = p_読み込み群[p_a].A_キー.SequenceCompareTo(p_読み込み群[p_b].A_キー);
             return l_比較結果 != 0 ? l_比較結果 < 0 : p_a < p_b;
-        }
-
-        /// <summary>
-        /// k-mer と出現回数の 1 件を書く
-        /// </summary>
-        /// <param name="p_書き込み">書き込み先</param>
-        /// <param name="p_キー">パック済みの k-mer</param>
-        /// <param name="p_出現回数">出現回数</param>
-        private static void V_書込_エントリ(Stream p_書き込み, ReadOnlySpan<byte> p_キー, ulong p_出現回数)
-        {
-            Span<byte> l_回数 = stackalloc byte[sizeof(ulong)];
-            BinaryPrimitives.WriteUInt64LittleEndian(l_回数, p_出現回数);
-            p_書き込み.Write(p_キー);
-            p_書き込み.Write(l_回数);
         }
 
         /// <summary>
