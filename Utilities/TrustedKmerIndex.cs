@@ -107,12 +107,12 @@ namespace Tsumiki.Utilities
         private Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>? _控えkmer_長;
 
         /// <summary>
-        /// シャードごとに統合したファイルのパス
+        /// シャードごとにまとめた件の置き場所
         /// </summary>
-        private List<string>? _統合ファイル群;
+        private List<統合済みの件>? _統合結果群;
 
         /// <summary>
-        /// 統合ファイルから集計した、出現回数ごとの k-mer 種類数
+        /// まとめながら数えた、出現回数ごとの k-mer 種類数
         /// </summary>
         private Dictionary<ulong, long>? _統合時のヒストグラム;
 
@@ -647,29 +647,31 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 出現回数ヒストグラムだけを作る
+        /// 出現回数ヒストグラムだけを作る (まとめながら数えたものを返し、まとめた件は読み直さない)
         /// </summary>
         /// <returns></returns>
         public Dictionary<ulong, long> Get_出現回数ヒストグラム()
         {
-            var l_ファイル群 = this.Get_統合ファイル群();
-            if (this._統合時のヒストグラム is { } l_集計済み)
+            if (this._統合時のヒストグラム is null)
             {
-                return l_集計済み;
+                _ = this.Get_統合結果群();
             }
 
-            using var l_計測 = new StageTimer($"kmer-histogram k={this._k長}");
-            var l_パック長 = (this._k長 + 3) / 4;
-            var l_シャード別 = new (long[] A_配列, Dictionary<ulong, long> A_大きい回数)[l_ファイル群.Count];
-            _ = Parallel.For(0, l_ファイル群.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, s =>
+            return this._統合時のヒストグラム!;
+        }
+
+        /// <summary>
+        /// 出現回数ヒストグラムだけを作り、まとめた件は残さない (このあとカットオフは掛けられない)
+        /// </summary>
+        /// <returns></returns>
+        public Dictionary<ulong, long> Get_出現回数ヒストグラム_結果無し()
+        {
+            if (this._統合時のヒストグラム is null)
             {
-                var l_配列 = new long[C_配列で数える出現回数の上限];
-                Dictionary<ulong, long> l_大きい回数 = [];
-                V_走査_エントリ(l_ファイル群[s], l_パック長, (_, l_出現回数) => V_加算_ヒストグラム(l_配列, l_大きい回数, l_出現回数));
-                l_シャード別[s] = (l_配列, l_大きい回数);
-            });
-            this._統合時のヒストグラム = Get_合算ヒストグラム(l_シャード別);
-            return this._統合時のヒストグラム;
+                this.V_まとめる(p_Is結果を残す: false);
+            }
+
+            return this._統合時のヒストグラム!;
         }
 
         /// <summary>
@@ -691,7 +693,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_控え下限">カットオフ未満でも控えておく出現回数の下限、0 なら控えない</param>
         public void V_適用_カットオフ(ulong p_カットオフ, ulong p_控え下限 = 0UL)
         {
-            var l_ファイル群 = this.Get_統合ファイル群();
+            var l_ファイル群 = this.Get_統合結果群();
             var l_パック長 = (this._k長 + 3) / 4;
             var l_余りビット = (8 * l_パック長) - (2 * this._k長);
             var l_Is控え使用 = p_控え下限 > 0UL && p_控え下限 < p_カットオフ;
@@ -781,10 +783,10 @@ namespace Tsumiki.Utilities
             this.V_作り直し_ふるい();
             foreach (var l_ファイル in l_ファイル群)
             {
-                中間データ置き場.V_削除(l_ファイル);
+                l_ファイル.V_削除();
             }
 
-            this._統合ファイル群 = null;
+            this._統合結果群 = null;
         }
 
         /// <summary>
@@ -843,11 +845,11 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            if (this._統合ファイル群 != null)
+            if (this._統合結果群 != null)
             {
-                foreach (var l_ファイル in this._統合ファイル群)
+                foreach (var l_ファイル in this._統合結果群)
                 {
-                    中間データ置き場.V_削除(l_ファイル);
+                    l_ファイル.V_削除();
                 }
             }
         }
@@ -1213,14 +1215,14 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 統合ファイルのエントリを先頭から順に渡す
+        /// まとめた件を先頭から順に渡す
         /// </summary>
-        /// <param name="p_パス"></param>
+        /// <param name="p_置き場所">まとめた件の置き場所</param>
         /// <param name="p_パック長"></param>
         /// <param name="p_処理">パック済みキーと出現回数を受け取る</param>
-        private static void V_走査_エントリ(string p_パス, int p_パック長, Action<ReadOnlySpan<byte>, ulong> p_処理)
+        private static void V_走査_エントリ(統合済みの件 p_置き場所, int p_パック長, Action<ReadOnlySpan<byte>, ulong> p_処理)
         {
-            using var l_読み込み = new エントリ読み込み(中間データ置き場.Get_読込ストリーム(p_パス), p_パック長);
+            using var l_読み込み = new エントリ読み込み(p_置き場所.Get_読込ストリーム(), p_パック長);
             while (l_読み込み.Has項目)
             {
                 p_処理(l_読み込み.A_キー, l_読み込み.A_出現回数);
@@ -1578,27 +1580,48 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 全シャードをそれぞれ 1 本のソート済みファイルへ統合し、そのパスを返す
+        /// 全シャードをそれぞれ 1 つのソート済みの件へまとめ、その置き場所を返す (まとめながら出現回数ヒストグラムも数える)
         /// </summary>
         /// <returns></returns>
-        private List<string> Get_統合ファイル群()
+        private List<統合済みの件> Get_統合結果群()
         {
-            if (this._統合ファイル群 != null)
+            if (this._統合結果群 == null)
             {
-                return this._統合ファイル群;
+                this.V_まとめる(p_Is結果を残す: true);
             }
 
+            return this._統合結果群!;
+        }
+
+        /// <summary>
+        /// 全シャードをそれぞれまとめ、まとめながら出現回数ヒストグラムをシャードの順に数える
+        /// </summary>
+        /// <param name="p_Is結果を残す">まとめた件を残すか (偽なら数えるだけで残さない)</param>
+        private void V_まとめる(bool p_Is結果を残す)
+        {
             using var l_計測 = new StageTimer($"kmer-merge k={this._k長}");
             var l_カウンタ群 = this._カウンタ群!;
-            var l_ファイル群 = new string[l_カウンタ群.Length];
+            var l_結果群 = new 統合済みの件[l_カウンタ群.Length];
+            var l_シャード別 = new (long[] A_配列, Dictionary<ulong, long> A_大きい回数)[l_カウンタ群.Length];
             _ = Parallel.For(0, l_カウンタ群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, s =>
             {
-                l_ファイル群[s] = l_カウンタ群[s].Get_統合ファイル();
+                var l_配列 = new long[C_配列で数える出現回数の上限];
+                Dictionary<ulong, long> l_大きい回数 = [];
+                if (p_Is結果を残す)
+                {
+                    l_結果群[s] = l_カウンタ群[s].Get_統合結果(x => V_加算_ヒストグラム(l_配列, l_大きい回数, x));
+                }
+                else
+                {
+                    l_カウンタ群[s].V_走査_統合(x => V_加算_ヒストグラム(l_配列, l_大きい回数, x));
+                }
+
                 l_カウンタ群[s].Dispose();
+                l_シャード別[s] = (l_配列, l_大きい回数);
             });
             this._カウンタ群 = null;
-            this._統合ファイル群 = [.. l_ファイル群];
-            return this._統合ファイル群;
+            this._統合結果群 = p_Is結果を残す ? [.. l_結果群] : null;
+            this._統合時のヒストグラム = Get_合算ヒストグラム(l_シャード別);
         }
 
         /// <summary>

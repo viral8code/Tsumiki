@@ -45,6 +45,16 @@ namespace Tsumiki.Utilities
         /// </summary>
         private const int C_一度にまとめる本数 = 32;
 
+        /// <summary>
+        /// 最後の吐き出しをメモリに置くときの、並べた件のバイト列の大きさの上限 (超える見込みならファイルに書く)
+        /// </summary>
+        private const long C_メモリに置く上限 = 1L << 30;
+
+        /// <summary>
+        /// まとめた途中のファイルの名前の印
+        /// </summary>
+        private const string C_まとめた印 = "_merged_";
+
         #endregion
 
         #region 内部変数
@@ -217,42 +227,22 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// このシャードのフラッシュ済みファイルをすべて 1 本にマージし、そのパスを返す
+        /// このシャードで数えた件をすべて 1 つにまとめ、その置き場所を返す (途中のファイルが無ければメモリに置き、ファイルを書かない)
         /// </summary>
-        /// <returns></returns>
-        public string Get_統合ファイル()
+        /// <param name="p_最後の件">まとめた件の出現回数を、キーの昇順に 1 件ずつ受け取る</param>
+        /// <returns>まとめた件の置き場所</returns>
+        public 統合済みの件 Get_統合結果(Action<ulong>? p_最後の件 = null)
         {
-            this.V_フラッシュ();
-            var l_対象ファイル = new List<string>(this._フラッシュ済みファイル);
-            if (l_対象ファイル.Count == 0)
-            {
-                return Get_空ファイル(this._一時ディレクトリ, this._ファイル接頭辞);
-            }
+            return this.Get_まとめた件(p_Is結果を残す: true, p_最後の件) ?? 統合済みの件.C_空;
+        }
 
-            var l_連番 = this._ファイル連番 + 1;
-            while (l_対象ファイル.Count > 1)
-            {
-                List<string> l_次の対象 = [];
-                for (var i = 0; i < l_対象ファイル.Count; i += C_一度にまとめる本数)
-                {
-                    var l_組 = l_対象ファイル.GetRange(i, Math.Min(C_一度にまとめる本数, l_対象ファイル.Count - i));
-                    if (l_組.Count == 1)
-                    {
-                        l_次の対象.Add(l_組[0]);
-                        continue;
-                    }
-
-                    var l_出力先 = Path.Combine(this._一時ディレクトリ, $"{this._ファイル接頭辞}_merged_{l_連番++}");
-                    V_マージ_多方向(l_組, l_出力先, this._パック長);
-                    l_次の対象.Add(l_出力先);
-                }
-
-                l_対象ファイル = l_次の対象;
-            }
-
-            var l_最終ファイル = l_対象ファイル[0];
-            _ = this._フラッシュ済みファイル.Remove(l_最終ファイル);
-            return l_最終ファイル;
+        /// <summary>
+        /// このシャードで数えた件をすべて 1 つにまとめ、出現回数だけを渡す (まとめた件は残さない)
+        /// </summary>
+        /// <param name="p_最後の件">まとめた件の出現回数を、キーの昇順に 1 件ずつ受け取る</param>
+        public void V_走査_統合(Action<ulong> p_最後の件)
+        {
+            _ = this.Get_まとめた件(p_Is結果を残す: false, p_最後の件);
         }
 
         /// <summary>
@@ -295,6 +285,90 @@ namespace Tsumiki.Utilities
         #region 内部メソッド
 
         /// <summary>
+        /// 並べた件のバイト列をメモリに置いてよいか (件の数に 1 件の最大の長さを掛けた大きさが上限以下)
+        /// </summary>
+        /// <param name="p_件数">件の数</param>
+        /// <param name="p_パック長">パック済みの k-mer の長さ</param>
+        /// <returns>置いてよければ真</returns>
+        internal static bool Isメモリに置ける(long p_件数, int p_パック長)
+        {
+            return p_件数 * (p_パック長 + エントリ書式.C_回数の最大バイト数) <= C_メモリに置く上限;
+        }
+
+        /// <summary>
+        /// 途中のファイルと最後の吐き出し (メモリ) をまとめる。合わせて一度にまとめる本数を超えるときは、収まるのに要る分だけ途中のファイルを先にまとめる
+        /// </summary>
+        /// <param name="p_Is結果を残す">まとめた件を残すか (偽なら出現回数を渡すだけで書かない)</param>
+        /// <param name="p_最後の件">まとめた件の出現回数を、キーの昇順に 1 件ずつ受け取る</param>
+        /// <returns>まとめた件の置き場所 (残さないとき、件が無いときは null)</returns>
+        private 統合済みの件? Get_まとめた件(bool p_Is結果を残す, Action<ulong>? p_最後の件)
+        {
+            List<統合済みの件> l_源群 = [.. this._フラッシュ済みファイル.Select(統合済みの件.Get_ファイル)];
+            this.V_吐き出す(l_源群);
+            while (l_源群.Count > C_一度にまとめる本数)
+            {
+                var l_組 = l_源群.GetRange(0, Math.Min(C_一度にまとめる本数, l_源群.Count - C_一度にまとめる本数 + 1));
+                l_源群.RemoveRange(0, l_組.Count);
+                var l_出力先 = this.Get_まとめたファイル名();
+                using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_出力先), C_IOバッファサイズ))
+                {
+                    V_マージ_多方向(l_組, l_書き込み, this._パック長, null);
+                }
+
+                l_組.ForEach(static x => x.V_削除());
+                l_源群.Add(統合済みの件.Get_ファイル(l_出力先));
+            }
+
+            統合済みの件? l_結果 = null;
+            if (l_源群.Count == 1)
+            {
+                if (p_最後の件 is not null)
+                {
+                    V_走査(l_源群[0], this._パック長, p_最後の件);
+                }
+
+                if (p_Is結果を残す)
+                {
+                    l_結果 = l_源群[0];
+                }
+                else
+                {
+                    l_源群[0].V_削除();
+                }
+            }
+            else if (l_源群.Count > 1)
+            {
+                var l_出力先 = p_Is結果を残す ? this.Get_まとめたファイル名() : null;
+                using (var l_書き込み = l_出力先 is null ? Stream.Null : new BufferedStream(Get_書き込みストリーム(l_出力先), C_IOバッファサイズ))
+                {
+                    V_マージ_多方向(l_源群, l_書き込み, this._パック長, p_最後の件);
+                }
+
+                l_源群.ForEach(static x => x.V_削除());
+                l_結果 = l_出力先 is null ? null : 統合済みの件.Get_ファイル(l_出力先);
+            }
+
+            this._フラッシュ済みファイル.Clear();
+            return l_結果;
+        }
+
+        /// <summary>
+        /// 置き場所の件の出現回数を、先頭から 1 件ずつ渡す
+        /// </summary>
+        /// <param name="p_置き場所">読む件の置き場所</param>
+        /// <param name="p_パック長">パック済みの k-mer の長さ</param>
+        /// <param name="p_最後の件">出現回数を受け取る</param>
+        private static void V_走査(統合済みの件 p_置き場所, int p_パック長, Action<ulong> p_最後の件)
+        {
+            using var l_読み込み = new エントリ読み込み(p_置き場所.Get_読込ストリーム(), p_パック長);
+            while (l_読み込み.Has項目)
+            {
+                p_最後の件(l_読み込み.A_出現回数);
+                l_読み込み.V_進む();
+            }
+        }
+
+        /// <summary>
         /// メモリ上に 1 件置くのに要るバイト数
         /// </summary>
         /// <param name="p_k長">k 長</param>
@@ -335,14 +409,14 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 値と出現回数を値の昇順に並べて、パック済みバイト列でファイルへ書き出す
+        /// 値と出現回数を値の昇順に並べて、パック済みバイト列で書き出す
         /// </summary>
         /// <param name="p_バッファ">書き出す値と出現回数</param>
         /// <param name="p_変換">値を右詰めのパック値に直す</param>
-        private void V_書出_値バッファ<T>(Dictionary<T, ulong> p_バッファ, Func<T, (UInt128 A_上位, UInt128 A_下位)> p_変換)
+        /// <param name="p_メモリの置き場">null でなければ、メモリに置けるときはここへ足す (置けなければファイルに書いてその場所を足す)</param>
+        private void V_書出_値バッファ<T>(Dictionary<T, ulong> p_バッファ, Func<T, (UInt128 A_上位, UInt128 A_下位)> p_変換, List<統合済みの件>? p_メモリの置き場)
             where T : notnull
         {
-            var l_ファイル名 = this.Get_次のファイル名();
             var l_キー = new T[p_バッファ.Count];
             var l_回数 = new ulong[l_キー.Length];
             var l_位置 = 0;
@@ -354,16 +428,40 @@ namespace Tsumiki.Utilities
 
             Array.Sort(l_キー, l_回数);
             var l_バイト列 = new byte[this._パック長];
-            using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
+            this.V_書く(p_メモリの置き場, l_キー.Length, x =>
             {
                 for (var i = 0; i < l_キー.Length; i++)
                 {
                     V_変換_パック済みバイト列(p_変換(l_キー[i]), this._k長, l_バイト列);
-                    エントリ書式.V_書込(l_書き込み, l_バイト列, l_回数[i]);
+                    エントリ書式.V_書込(x, l_バイト列, l_回数[i]);
                 }
+            });
+        }
+
+        /// <summary>
+        /// 並べた件を書く。メモリの置き場があり、メモリに置けるときはバイト列にして置き場へ足し、そうでなければ次の途中のファイルに書く
+        /// </summary>
+        /// <param name="p_メモリの置き場">null ならファイルに書く。そうでなければ書いた場所を足す</param>
+        /// <param name="p_件数">書く件の数</param>
+        /// <param name="p_書き方">流れに件を書く</param>
+        private void V_書く(List<統合済みの件>? p_メモリの置き場, int p_件数, Action<Stream> p_書き方)
+        {
+            if (p_メモリの置き場 is not null && Isメモリに置ける(p_件数, this._パック長))
+            {
+                var l_流れ = new MemoryStream(p_件数 * (this._パック長 + 1));
+                p_書き方(l_流れ);
+                p_メモリの置き場.Add(統合済みの件.Get_メモリ(l_流れ.GetBuffer(), (int)l_流れ.Length));
+                return;
+            }
+
+            var l_ファイル名 = this.Get_次のファイル名();
+            using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
+            {
+                p_書き方(l_書き込み);
             }
 
             this._フラッシュ済みファイル.Add(l_ファイル名);
+            p_メモリの置き場?.Add(統合済みの件.Get_ファイル(l_ファイル名));
         }
 
         /// <summary>
@@ -377,52 +475,48 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 読み込み用のストリームを開いて返す
-        /// </summary>
-        /// <param name="p_ファイル名">開くファイル名</param>
-        /// <returns>読み込み用のストリーム</returns>
-        private static Stream Get_読み込みストリーム(string p_ファイル名)
-        {
-            return 中間データ置き場.Get_読込ストリーム(p_ファイル名);
-        }
-
-        /// <summary>
         /// メモリ上の集約済みカウントをキー順にソートしてディスクへ書き出す
         /// </summary>
         private void V_フラッシュ()
         {
+            this.V_吐き出す(null);
+        }
+
+        /// <summary>
+        /// メモリ上の集約済みカウントをキー順にソートして書き出し、バッファを空にする
+        /// </summary>
+        /// <param name="p_メモリの置き場">null ならファイルに書く。そうでなければメモリに置けるときはメモリに置き、書いた場所を足す</param>
+        private void V_吐き出す(List<統合済みの件>? p_メモリの置き場)
+        {
             if (this._バッファ.Count > 0)
             {
-                var l_ファイル名 = this.Get_次のファイル名();
                 var l_エントリ = this._バッファ.ToArray();
                 Array.Sort(l_エントリ, (x, y) => this._比較器.Compare(x.Key, y.Key));
-                using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
+                this._バッファ = new Dictionary<byte[], ulong>(Math.Min(this._フラッシュ閾値, C_初期容量の上限), this._等価比較器);
+                this.V_書く(p_メモリの置き場, l_エントリ.Length, x =>
                 {
                     foreach (var l_項目 in l_エントリ)
                     {
-                        エントリ書式.V_書込(l_書き込み, l_項目.Key, l_項目.Value);
+                        エントリ書式.V_書込(x, l_項目.Key, l_項目.Value);
                     }
-                }
-
-                this._フラッシュ済みファイル.Add(l_ファイル名);
-                this._バッファ = new Dictionary<byte[], ulong>(Math.Min(this._フラッシュ閾値, C_初期容量の上限), this._等価比較器);
+                });
             }
 
             if (this._値バッファ.Count + this._値バッファ_小.Count + this._値バッファ_中.Count > 0)
             {
                 if (this._値バッファ_小.Count > 0)
                 {
-                    this.V_書出_値バッファ(this._値バッファ_小, static x => ((UInt128)0, (UInt128)x));
+                    this.V_書出_値バッファ(this._値バッファ_小, static x => ((UInt128)0, (UInt128)x), p_メモリの置き場);
                 }
 
                 if (this._値バッファ_中.Count > 0)
                 {
-                    this.V_書出_値バッファ(this._値バッファ_中, static x => ((UInt128)0, x));
+                    this.V_書出_値バッファ(this._値バッファ_中, static x => ((UInt128)0, x), p_メモリの置き場);
                 }
 
                 if (this._値バッファ.Count > 0)
                 {
-                    this.V_書出_値バッファ(this._値バッファ, static x => x);
+                    this.V_書出_値バッファ(this._値バッファ, static x => x, p_メモリの置き場);
                 }
 
                 this.V_用意_値バッファ();
@@ -440,23 +534,33 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// ソート済み・集約済みのファイル群を、キーの小さい順に多方向で 1 本にまとめる (同じキーは出現回数を足して 1 件にする)<br/>
-        /// 読み込みごとの今のキーを比べる二分ヒープで、最も小さいキーのファイルを選ぶ。まとめた後に元のファイルは消す
+        /// 次に書き出す、まとめた途中のファイルのパス
         /// </summary>
-        /// <param name="p_ファイル群">まとめるファイル (2 本以上)</param>
-        /// <param name="p_出力先">まとめた結果のファイル</param>
-        /// <param name="p_パック長">パック済みの k-mer のバイト数</param>
-        private static void V_マージ_多方向(IReadOnlyList<string> p_ファイル群, string p_出力先, int p_パック長)
+        /// <returns></returns>
+        private string Get_まとめたファイル名()
         {
-            var l_読み込み群 = new エントリ読み込み[p_ファイル群.Count];
+            this._ファイル連番 += 1;
+            return Path.Combine(this._一時ディレクトリ, $"{this._ファイル接頭辞}{C_まとめた印}{this._ファイル連番}");
+        }
+
+        /// <summary>
+        /// ソート済み・集約済みの件の置き場所群を、キーの小さい順に多方向で 1 本にまとめる (同じキーは出現回数を足して 1 件にする)<br/>
+        /// 読み込みごとの今のキーを比べる二分ヒープで、最も小さいキーの置き場所を選ぶ。元の置き場所は消さない
+        /// </summary>
+        /// <param name="p_源群">まとめる置き場所 (2 つ以上)</param>
+        /// <param name="p_書き込み">まとめた件の書き込み先</param>
+        /// <param name="p_パック長">パック済みの k-mer のバイト数</param>
+        /// <param name="p_最後の件">まとめた件の出現回数を、書いた順に 1 件ずつ受け取る (null なら渡さない)</param>
+        private static void V_マージ_多方向(IReadOnlyList<統合済みの件> p_源群, Stream p_書き込み, int p_パック長, Action<ulong>? p_最後の件)
+        {
+            var l_読み込み群 = new エントリ読み込み[p_源群.Count];
             try
             {
-                for (var i = 0; i < p_ファイル群.Count; i++)
+                for (var i = 0; i < p_源群.Count; i++)
                 {
-                    l_読み込み群[i] = new エントリ読み込み(Get_読み込みストリーム(p_ファイル群[i]), p_パック長);
+                    l_読み込み群[i] = new エントリ読み込み(p_源群[i].Get_読込ストリーム(), p_パック長);
                 }
 
-                using var l_書き込み = new BufferedStream(Get_書き込みストリーム(p_出力先), C_IOバッファサイズ);
                 var l_ヒープ = new int[l_読み込み群.Length];
                 var l_件数 = 0;
                 for (var i = 0; i < l_読み込み群.Length; i++)
@@ -491,7 +595,8 @@ namespace Tsumiki.Utilities
                         V_沈める(l_ヒープ, l_件数, 0, l_読み込み群);
                     }
 
-                    エントリ書式.V_書込(l_書き込み, l_キー, l_出現回数);
+                    エントリ書式.V_書込(p_書き込み, l_キー, l_出現回数);
+                    p_最後の件?.Invoke(l_出現回数);
                 }
             }
             finally
@@ -500,11 +605,6 @@ namespace Tsumiki.Utilities
                 {
                     l_読み込み?.Dispose();
                 }
-            }
-
-            foreach (var l_ファイル in p_ファイル群)
-            {
-                中間データ置き場.V_削除(l_ファイル);
             }
         }
 
@@ -554,22 +654,6 @@ namespace Tsumiki.Utilities
         {
             var l_比較結果 = p_読み込み群[p_a].A_キー.SequenceCompareTo(p_読み込み群[p_b].A_キー);
             return l_比較結果 != 0 ? l_比較結果 < 0 : p_a < p_b;
-        }
-
-        /// <summary>
-        /// 空のソート済みファイルを作って、そのパスを返す
-        /// </summary>
-        /// <param name="p_一時ディレクトリ"></param>
-        /// <param name="p_接頭辞"></param>
-        /// <returns></returns>
-        private static string Get_空ファイル(string p_一時ディレクトリ, string p_接頭辞)
-        {
-            var l_ファイル名 = Path.Combine(p_一時ディレクトリ, $"{p_接頭辞}_empty");
-            using (Get_書き込みストリーム(l_ファイル名))
-            {
-            }
-
-            return l_ファイル名;
         }
 
         #endregion

@@ -26,6 +26,11 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const int C_k長 = 21;
 
+        /// <summary>
+        /// すべてのファイルに当たる名前の型
+        /// </summary>
+        private const string C_すべてのファイル = "*";
+
         #endregion
 
         #region 内部変数
@@ -85,6 +90,18 @@ namespace Tsumiki.Tests.Utility
             _ = l_インデックス.V_カットオフ(p_カットオフ: 3UL);
             Assert.Equal(l_事前, l_インデックス.A_出現回数ヒストグラム);
             Assert.Equal(l_期待値, l_インデックス.A_出現回数ヒストグラム);
+        }
+
+        /// <summary>
+        /// まとめた件を残さない入口でも、ヒストグラムは登録した回数と一致し、作業ディレクトリにファイルを残さない
+        /// </summary>
+        [Fact]
+        public void V_結果を残さないヒストグラムも登録した回数と一致する()
+        {
+            using var l_インデックス = this.V_構築_索引(out var l_期待値);
+            var l_histogram = l_インデックス.Get_出現回数ヒストグラム_結果無し();
+            Assert.Equal(l_期待値, l_histogram);
+            Assert.Empty(Directory.EnumerateFiles(this._作業ディレクトリ, C_すべてのファイル, SearchOption.AllDirectories));
         }
 
         /// <summary>
