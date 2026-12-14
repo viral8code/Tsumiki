@@ -39,6 +39,15 @@ namespace Tsumiki.Commons
         #region 公開メソッド
 
         /// <summary>
+        /// Tsumiki の版 (csproj の Version の先頭 3 つ)
+        /// </summary>
+        /// <returns>版</returns>
+        public static string Get_バージョン()
+        {
+            return typeof(Util).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
+        }
+
+        /// <summary>
         /// 塩基 ID の相補を返す
         /// </summary>
         /// <param name="p_塩基ID">元の塩基 ID</param>

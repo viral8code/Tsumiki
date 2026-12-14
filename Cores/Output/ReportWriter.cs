@@ -890,7 +890,7 @@ namespace Tsumiki.Cores.Output
             var l_文 = new StringBuilder();
             _ = l_文.AppendLine(C_JSONオブジェクト開始);
             V_追加(l_文, C_JSON書式_schema_version, 1);
-            V_追加(l_文, C_JSON書式_tsumiki_version, Get_文字列(Consts.バージョン));
+            V_追加(l_文, C_JSON書式_tsumiki_version, Get_文字列(Util.Get_バージョン()));
             V_追加(l_文, C_JSON書式_complete, p_判定.A_Is完全長 ? C_JSON真 : C_JSON偽);
             V_追加(l_文, C_JSON書式_quality_level, Get_文字列(C_品質保証レベル接頭辞 + (int)p_判定.A_品質保証レベル));
             V_追加(l_文, C_JSON書式_reason_codes, string.Join(C_項目区切り, p_判定.A_未達理由.Select(x => Get_文字列(CompletenessValidator.Get_理由コード(x)))));
@@ -952,7 +952,7 @@ namespace Tsumiki.Cores.Output
             var l_文 = new StringBuilder();
             _ = l_文.AppendLine(C_見出し_Tsumiki_assembly_report).AppendLine();
             _ = l_文.AppendLine(C_見出し_Summary).AppendLine().AppendLine(C_項目_item___value).AppendLine(C_項目_V_書き出し_Markdownレポート);
-            V_追加_表の行(l_文, C_項目_Tsumiki_version, Consts.バージョン);
+            V_追加_表の行(l_文, C_項目_Tsumiki_version, Util.Get_バージョン());
             V_追加_表の行(l_文, C_項目_adopted_k, p_k長);
             V_追加_表の行(l_文, C_項目_complete, p_判定.A_Is完全長 ? C_項目_yes : C_項目_no);
             V_追加_表の行(l_文, C_項目_quality_level, C_品質保証レベル接頭辞 + (int)p_判定.A_品質保証レベル);

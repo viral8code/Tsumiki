@@ -8,11 +8,6 @@
         #region 定数
 
         /// <summary>
-        /// バージョン
-        /// </summary>
-        public const string バージョン = "0.11.0";
-
-        /// <summary>
         /// 保守的モードのペア結合閾値
         /// </summary>
         public const decimal 保守的モードのペア結合閾値 = 0.9M;

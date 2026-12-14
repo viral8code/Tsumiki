@@ -51,7 +51,7 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static string Get_概要()
         {
-            return new StringBuilder().AppendLine().AppendLine(Messages.Get_文言(メッセージID.概要_説明)).AppendLine(Messages.Get_文言(メッセージID.概要_バージョン, Consts.バージョン)).ToString();
+            return new StringBuilder().AppendLine().AppendLine(Messages.Get_文言(メッセージID.概要_説明)).AppendLine(Messages.Get_文言(メッセージID.概要_バージョン, Util.Get_バージョン())).ToString();
         }
 
         /// <summary>
