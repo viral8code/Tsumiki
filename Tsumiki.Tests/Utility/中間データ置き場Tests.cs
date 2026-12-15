@@ -164,6 +164,26 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 長さは、置き場にあれば書いたバイト数、ディスクにあればファイルの長さ
+        /// </summary>
+        [Fact]
+        public void V_長さは置き場とディスクの両方で答える()
+        {
+            var l_ディスク = Path.Combine(this._作業ディレクトリ, C_ファイル名_disk_fq);
+            File.WriteAllText(l_ディスク, C_項目_IIII);
+            中間データ置き場.A_Is有効 = true;
+            var l_メモリ = Path.Combine(this._作業ディレクトリ, C_ファイル名_memory_fq);
+            using (var l_書き込み = 中間データ置き場.Get_書込ストリーム(l_メモリ))
+            {
+                l_書き込み.Write(new byte[12345], 0, 12345);
+            }
+
+            Assert.False(File.Exists(l_メモリ));
+            Assert.Equal(12345L, 中間データ置き場.Get_長さ(l_メモリ));
+            Assert.Equal(4L, 中間データ置き場.Get_長さ(l_ディスク));
+        }
+
+        /// <summary>
         /// 塊の境目をまたぐ大きさでも、書いた中身がそのまま読め、位置と長さで終端を判定できること
         /// </summary>
         [Fact]

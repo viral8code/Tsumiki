@@ -78,18 +78,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_訂正用一時ディレクトリ = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_エラー訂正ディレクトリ名);
             _ = Directory.CreateDirectory(l_訂正用一時ディレクトリ);
             Logger.V_出力(メッセージID.エラー訂正_スペクトル構築);
-            using (var l_kmerインデックス = new TrustedKmerIndex(l_訂正用一時ディレクトリ, l_k長))
+            List<(string A_パス, int A_Phredオフセット)> l_ファイル群 = p_逆リードのパス != null ? [(p_順リードのパス, p_Phredオフセット), (p_逆リードのパス, p_Phredオフセット)] : [(p_順リードのパス, p_Phredオフセット)];
+            using (var l_kmerインデックス = KmerCounting.Get_カットオフを決めた索引(l_訂正用一時ディレクトリ, l_k長, l_ファイル群, l_設定))
             {
-                if (p_逆リードのパス != null)
-                {
-                    Parallel.Invoke(() => KmerCounting.V_読込_リードファイル(p_順リードのパス, l_kmerインデックス, p_Phredオフセット), () => KmerCounting.V_読込_リードファイル(p_逆リードのパス, l_kmerインデックス, p_Phredオフセット));
-                }
-                else
-                {
-                    KmerCounting.V_読込_リードファイル(p_順リードのパス, l_kmerインデックス, p_Phredオフセット);
-                }
-
-                KmerCutoffSelector.V_解決_kmerカットオフ(l_設定, l_kmerインデックス);
                 l_kmerインデックス.V_適用_カットオフ(l_設定.A_kmerカットオフ);
                 l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
                 Logger.V_出力(メッセージID.エラー訂正_訂正開始);

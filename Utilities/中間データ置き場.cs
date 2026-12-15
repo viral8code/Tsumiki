@@ -120,6 +120,16 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 置き場かディスクにある中身のバイト数
+        /// </summary>
+        /// <param name="p_パス">調べるパス</param>
+        /// <returns>置き場にあれば書いたときの (縮める前の) 長さ、無ければファイルの長さ</returns>
+        public static long Get_長さ(string p_パス)
+        {
+            return _置き場.TryGetValue(Get_キー(p_パス), out var l_項目) ? l_項目.A_元の長さ : new FileInfo(p_パス).Length;
+        }
+
+        /// <summary>
         /// 置き場かディスクから消す
         /// </summary>
         /// <param name="p_パス">消すパス</param>

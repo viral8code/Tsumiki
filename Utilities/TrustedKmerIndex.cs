@@ -117,6 +117,11 @@ namespace Tsumiki.Utilities
         private Dictionary<ulong, long>? _統合時のヒストグラム;
 
         /// <summary>
+        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数 (どれも出現回数 1 の別々の k-mer)
+        /// </summary>
+        private long _門で落とした数;
+
+        /// <summary>
         /// k 長
         /// </summary>
         private readonly int _k長;
@@ -159,6 +164,11 @@ namespace Tsumiki.Utilities
         /// この索引の k 長
         /// </summary>
         public int A_k長 => this._k長;
+
+        /// <summary>
+        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数
+        /// </summary>
+        public long A_門で落とした数 => Interlocked.Read(ref this._門で落とした数);
 
         #endregion
 
@@ -278,6 +288,15 @@ namespace Tsumiki.Utilities
             {
                 this.V_数える_預かり(s, true);
             }
+        }
+
+        /// <summary>
+        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数を足す (度数分布の 1 の欄と種類数に戻す)
+        /// </summary>
+        /// <param name="p_件数">門で落とした件数</param>
+        public void V_足す_門で落とした数(long p_件数)
+        {
+            _ = Interlocked.Add(ref this._門で落とした数, p_件数);
         }
 
         /// <summary>
@@ -777,7 +796,8 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            Logger.V_出力(メッセージID.kmer種類数, (ulong)l_シャード別種類数.Sum());
+            l_シャード別ヒストグラム[0].A_配列[1] += this.A_門で落とした数;
+            Logger.V_出力(メッセージID.kmer種類数, (ulong)(l_シャード別種類数.Sum() + this.A_門で落とした数));
             Logger.V_出力(メッセージID.採用kmer数, (ulong)l_採用数);
             this.A_出現回数ヒストグラム = Get_合算ヒストグラム(l_シャード別ヒストグラム);
             this.V_作り直し_ふるい();
@@ -1621,6 +1641,7 @@ namespace Tsumiki.Utilities
             });
             this._カウンタ群 = null;
             this._統合結果群 = p_Is結果を残す ? [.. l_結果群] : null;
+            l_シャード別[0].A_配列[1] += this.A_門で落とした数;
             this._統合時のヒストグラム = Get_合算ヒストグラム(l_シャード別);
         }
 
