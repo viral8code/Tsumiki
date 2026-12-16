@@ -16,7 +16,7 @@
         {
             var l_整列済み = p_値一覧.Order().ToList();
             var l_中央 = l_整列済み.Count >> 1;
-            return l_整列済み.Count % 2 == 0 ? (l_整列済み[l_中央 - 1] + l_整列済み[l_中央]) >> 1 : l_整列済み[l_中央];
+            return l_整列済み.Count == 0 ? 0 : l_整列済み.Count % 2 == 0 ? (l_整列済み[l_中央 - 1] + l_整列済み[l_中央]) >> 1 : l_整列済み[l_中央];
         }
 
         /// <summary>
@@ -28,7 +28,7 @@
         {
             var l_整列済み = p_値一覧.Order().ToList();
             var l_中央 = l_整列済み.Count >> 1;
-            return l_整列済み.Count % 2 == 0 ? (l_整列済み[l_中央 - 1] + l_整列済み[l_中央]) / 2D : l_整列済み[l_中央];
+            return l_整列済み.Count == 0 ? 0D : l_整列済み.Count % 2 == 0 ? (l_整列済み[l_中央 - 1] + l_整列済み[l_中央]) / 2D : l_整列済み[l_中央];
         }
 
         /// <summary>

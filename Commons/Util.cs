@@ -77,6 +77,14 @@ namespace Tsumiki.Commons
                 Consts.塩基コード.C => Consts.塩基コード.G,
                 Consts.塩基コード.G => Consts.塩基コード.C,
                 Consts.塩基コード.T => Consts.塩基コード.A,
+                Consts.塩基コード.R => Consts.塩基コード.Y,
+                Consts.塩基コード.Y => Consts.塩基コード.R,
+                Consts.塩基コード.K => Consts.塩基コード.M,
+                Consts.塩基コード.M => Consts.塩基コード.K,
+                Consts.塩基コード.B => Consts.塩基コード.V,
+                Consts.塩基コード.V => Consts.塩基コード.B,
+                Consts.塩基コード.D => Consts.塩基コード.H,
+                Consts.塩基コード.H => Consts.塩基コード.D,
                 var l_文字 => l_文字,
             };
         }
