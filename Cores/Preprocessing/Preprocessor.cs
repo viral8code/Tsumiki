@@ -137,6 +137,7 @@ namespace Tsumiki.Cores.Preprocessing
             finally
             {
                 l_処理済み.CompleteAdding();
+                Task.WhenAll(l_読み込み, l_書き出し).ContinueWith(static _ => { }, TaskScheduler.Default).Wait();
             }
 
             l_読み込み.GetAwaiter().GetResult();
@@ -395,6 +396,11 @@ namespace Tsumiki.Cores.Preprocessing
                     }
 
                     p_渡し先.Add(l_バッチ, p_中断.Token);
+                }
+
+                if (l_読み込み1.Has続き() || l_読み込み2.Has続き())
+                {
+                    throw new InvalidDataException($"{p_順リードのパス} と {p_逆リードのパス}: ペアのリードの本数が違う ({(l_読み込み1.Has続き() ? p_逆リードのパス : p_順リードのパス)} が先に終わっている)。");
                 }
             }
             catch (OperationCanceledException) when (p_中断.IsCancellationRequested)

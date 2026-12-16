@@ -322,11 +322,12 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
-        /// 合成リードが、控えから読んでも FASTQ から読んでも同じ (2 束をまたぎ、R1 か R2 に余りがある)
+        /// 合成リードが、控えから読んでも FASTQ から読んでも同じ (2 束をまたぐ)。R1 か R2 に余りがあれば、どちらから読んでも本数の食い違いで止まる
         /// </summary>
         /// <param name="p_R1の余り">R1 だけにある本数</param>
         /// <param name="p_R2の余り">R2 だけにある本数</param>
         [Theory]
+        [InlineData(0, 0)]
         [InlineData(3, 0)]
         [InlineData(0, 3)]
         public void V_合成リードは控えからでもFASTQからでも同じ(int p_R1の余り, int p_R2の余り)
@@ -358,6 +359,16 @@ namespace Tsumiki.Tests.IO
 
             this.V_書く_FASTQ(l_R1, l_群1.Take(l_群1.Count - p_R2の余り));
             this.V_書く_FASTQ(l_R2, l_群2.Take(l_群2.Count - p_R1の余り));
+            if (p_R1の余り + p_R2の余り > 0)
+            {
+                Assert.IsType<InvalidDataException>(Assert.Throws<AggregateException>(() => SuperReadJoiner.Get_合成リード(l_R1, l_R2, l_索引, C_k長, out _)).Flatten().InnerException);
+                塩基列控え.A_置き場所 = Path.Combine(this._作業ディレクトリ, C_項目_bases);
+                _ = 塩基列控え.Get_塩基列(l_R1).Count();
+                _ = 塩基列控え.Get_塩基列(l_R2).Count();
+                Assert.IsType<InvalidDataException>(Assert.Throws<AggregateException>(() => SuperReadJoiner.Get_合成リード(l_R1, l_R2, l_索引, C_k長, out _)).Flatten().InnerException);
+                return;
+            }
+
             var l_FASTQから = SuperReadJoiner.Get_合成リード(l_R1, l_R2, l_索引, C_k長, out var l_FASTQからの統計);
             塩基列控え.A_置き場所 = Path.Combine(this._作業ディレクトリ, C_項目_bases);
             _ = 塩基列控え.Get_塩基列(l_R1).Count();

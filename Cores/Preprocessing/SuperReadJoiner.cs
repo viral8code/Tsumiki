@@ -362,8 +362,7 @@ namespace Tsumiki.Cores.Preprocessing
             var l_読み込み1 = Task.Run(() => Get_配列の束(p_読み込み1));
             var l_比較配列群 = Get_配列の束(p_読み込み2);
             var l_基準配列群 = l_読み込み1.Result;
-            var l_件数 = Math.Min(l_基準配列群.Count, l_比較配列群.Count);
-            return ([.. l_基準配列群[..l_件数]], [.. l_比較配列群[..l_件数]]);
+            return l_基準配列群.Count != l_比較配列群.Count ? throw new InvalidDataException($"ペアのリードの本数が違う (read1 の束 {l_基準配列群.Count} 本、read2 の束 {l_比較配列群.Count} 本)。") : ([.. l_基準配列群], [.. l_比較配列群]);
         }
 
         /// <summary>

@@ -245,6 +245,7 @@ namespace Tsumiki.Cores.Preprocessing
             finally
             {
                 l_訂正済み.CompleteAdding();
+                Task.WhenAll(l_読み込み, l_書き出し).ContinueWith(static _ => { }, TaskScheduler.Default).Wait();
             }
 
             l_読み込み.GetAwaiter().GetResult();
