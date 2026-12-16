@@ -348,15 +348,17 @@ namespace Tsumiki.Core
         /// <param name="p_順リードのパス"></param>
         /// <param name="p_逆リードのパス"></param>
         /// <returns></returns>
-        private static IEnumerable<(string A_順リード, string A_逆リード)> Get_ペアリード列(string p_順リードのパス, string p_逆リードのパス)
+        internal static IEnumerable<(string A_順リード, string A_逆リード)> Get_ペアリード列(string p_順リードのパス, string p_逆リードのパス)
         {
-            using var l_読み込み1 = new FastqReader(p_順リードのパス);
-            using var l_読み込み2 = new FastqReader(p_逆リードのパス);
+            using var l_読み込み1 = 塩基列控え.Get_ID付き塩基列(p_順リードのパス).GetEnumerator();
+            using var l_読み込み2 = 塩基列控え.Get_ID付き塩基列(p_逆リードのパス).GetEnumerator();
             var l_Is不一致警告済み = false;
-            while (l_読み込み1.Has続き() && l_読み込み2.Has続き())
+            var l_Has1 = l_読み込み1.MoveNext();
+            var l_Has2 = l_Has1 && l_読み込み2.MoveNext();
+            while (l_Has1 && l_Has2)
             {
-                var (l_ID1, l_基準配列, _) = l_読み込み1.Get_次のレコード();
-                var (l_ID2, l_比較配列, _) = l_読み込み2.Get_次のレコード();
+                var (l_ID1, l_基準配列) = l_読み込み1.Current;
+                var (l_ID2, l_比較配列) = l_読み込み2.Current;
                 if (Util.Get_ペア共通ID(l_ID1) != Util.Get_ペア共通ID(l_ID2))
                 {
                     if (!l_Is不一致警告済み)
@@ -367,20 +369,25 @@ namespace Tsumiki.Core
 
                     yield return (l_基準配列, string.Empty);
                     yield return (l_比較配列, string.Empty);
-                    continue;
+                }
+                else
+                {
+                    yield return (l_基準配列, l_比較配列);
                 }
 
-                yield return (l_基準配列, l_比較配列);
+                l_Has1 = l_読み込み1.MoveNext();
+                l_Has2 = l_Has1 && l_読み込み2.MoveNext();
             }
 
-            while (l_読み込み1.Has続き())
+            while (l_Has1)
             {
-                yield return (l_読み込み1.Get_次のレコード().A_配列, string.Empty);
+                yield return (l_読み込み1.Current.A_配列, string.Empty);
+                l_Has1 = l_読み込み1.MoveNext();
             }
 
-            while (l_読み込み2.Has続き())
+            while (l_読み込み2.MoveNext())
             {
-                yield return (l_読み込み2.Get_次のレコード().A_配列, string.Empty);
+                yield return (l_読み込み2.Current.A_配列, string.Empty);
             }
         }
 
