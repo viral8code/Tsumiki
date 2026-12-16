@@ -42,21 +42,24 @@ namespace Tsumiki.Tests.Core
         {
             var (l_カバレッジ, l_長さ) = Get_単一コピー群();
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ, p_基準の出所: コピー数基準の出所.Weighted);
-            Assert.All(l_カバレッジ.Keys, x => Assert.Equal(1, l_結果.A_コピー数.GetValueOrDefault(x, 1)));
+            Assert.All(l_カバレッジ.Keys, x => Assert.Equal(1, l_結果.A_コピー数[x]));
         }
 
         /// <summary>
-        /// 被覆が 4 倍変動する中でも、基準の 3 倍を超える unitig は多コピーと判定する
+        /// 被覆が 4 倍変動する中でも、単一コピーの中央の 3 倍・4 倍の被覆の unitig は、それぞれ 3 コピー・4 コピーと判定する
         /// </summary>
-        [Fact]
-        public void V_被覆が4倍変動しても明確な反復は多コピーにする()
+        /// <param name="p_倍率">単一コピーの中央に対する被覆の倍率</param>
+        [Theory]
+        [InlineData(3)]
+        [InlineData(4)]
+        public void V_被覆が4倍変動しても明確な反復は多コピーにする(int p_倍率)
         {
             var (l_カバレッジ, l_長さ) = Get_単一コピー群();
             var l_反復ID = C_単一コピーの本数 + 1;
-            l_カバレッジ[l_反復ID] = 3.5D * l_カバレッジ.Values.Order().ElementAt(C_単一コピーの本数 / 2);
+            l_カバレッジ[l_反復ID] = p_倍率 * l_カバレッジ.Values.Order().ElementAt(C_単一コピーの本数 / 2);
             l_長さ[l_反復ID] = C_unitig長;
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ, p_基準の出所: コピー数基準の出所.Weighted);
-            Assert.True(l_結果.A_コピー数.GetValueOrDefault(l_反復ID, 1) >= 2);
+            Assert.Equal(p_倍率, l_結果.A_コピー数[l_反復ID]);
         }
 
         #endregion
