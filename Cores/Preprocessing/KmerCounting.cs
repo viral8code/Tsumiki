@@ -137,6 +137,40 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
+        /// 設定の全ライブラリのリードの k-mer を数えてカットオフを決めた索引を作る (-ab のときは門なしで今までどおりに数える)
+        /// </summary>
+        /// <param name="p_一時ディレクトリ">カウンタの置き場</param>
+        /// <param name="p_k長">数える k-mer の長さ</param>
+        /// <param name="p_引数">リードのファイルを持ち、カットオフを読み書きする設定</param>
+        /// <param name="p_Is進行状況出力">リードのファイルごとの読込開始の行を出すか</param>
+        /// <returns>カットオフを決めた (まだ掛けていない) 索引</returns>
+        public static TrustedKmerIndex Get_カットオフを決めた索引_リードペア(string p_一時ディレクトリ, int p_k長, Parameters p_引数, bool p_Is進行状況出力 = false)
+        {
+            if (p_引数.A_Is曖昧塩基許容)
+            {
+                var l_索引 = new TrustedKmerIndex(p_一時ディレクトリ, p_k長);
+                V_読込_リードペア(p_引数, l_索引, p_Is進行状況出力);
+                KmerCutoffSelector.V_解決_kmerカットオフ(p_引数, l_索引);
+                return l_索引;
+            }
+
+            if (p_Is進行状況出力)
+            {
+                foreach (var (_, l_逆リード) in p_引数.A_ライブラリ群)
+                {
+                    var l_Isペアエンド = !string.IsNullOrWhiteSpace(l_逆リード);
+                    Logger.V_出力(l_Isペアエンド ? メッセージID.リード1の読込開始 : メッセージID.単一リードの読込開始);
+                    if (l_Isペアエンド)
+                    {
+                        Logger.V_出力(メッセージID.リード2の読込開始);
+                    }
+                }
+            }
+
+            return Get_カットオフを決めた索引(p_一時ディレクトリ, p_k長, Get_ファイル群(p_引数), p_引数);
+        }
+
+        /// <summary>
         /// 設定の全ライブラリのリードのファイルを、Phred オフセットと組にして並べる
         /// </summary>
         /// <param name="p_引数">ライブラリを持つ設定</param>

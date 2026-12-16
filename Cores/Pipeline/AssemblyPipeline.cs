@@ -137,13 +137,11 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             Logger.V_出力(メッセージID.kmerインデックス構築開始);
-            using var l_kmerインデックス = new TrustedKmerIndex(l_作業ディレクトリ, p_k長);
-            KmerCounting.V_読込_リードペア(p_引数, l_kmerインデックス, p_Is進行状況出力: true);
+            using var l_kmerインデックス = KmerCounting.Get_カットオフを決めた索引_リードペア(l_作業ディレクトリ, p_k長, p_引数, p_Is進行状況出力: true);
             Logger.V_出力_タイムスタンプ();
             Logger.V_出力(メッセージID.kmerカットオフ適用);
             using (new StageTimer($"cutoff k={p_k長}"))
             {
-                KmerCutoffSelector.V_解決_kmerカットオフ(p_引数, l_kmerインデックス);
                 l_kmerインデックス.V_適用_カットオフ(p_引数.A_kmerカットオフ, p_引数.A_Is救済kmer使用 ? LowCoverageBridger.C_控えの最小出現回数 : 0UL);
             }
 

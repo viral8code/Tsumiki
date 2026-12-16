@@ -163,9 +163,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.アンカーkmer集合の構築, l_アンカーk長);
             p_引数.Set_推定k長(l_アンカーk長);
-            using var l_アンカー = new TrustedKmerIndex(l_アンカー作業ディレクトリ, l_アンカーk長);
-            KmerCounting.V_読込_リードペア(p_引数, l_アンカー);
-            KmerCutoffSelector.V_解決_kmerカットオフ(p_引数, l_アンカー);
+            using var l_アンカー = KmerCounting.Get_カットオフを決めた索引_リードペア(l_アンカー作業ディレクトリ, l_アンカーk長, p_引数);
             l_アンカー.V_適用_カットオフ(p_引数.A_kmerカットオフ);
             KmerHistogram.V_出力_スペクトル(l_アンカー.A_出現回数ヒストグラム, l_アンカーk長, p_リード長);
             var l_解析 = KmerHistogram.Get_解析結果(l_アンカー.A_出現回数ヒストグラム);
@@ -222,9 +220,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.アンカーkmer集合の構築, l_アンカーk長);
             p_引数.Set_推定k長(l_アンカーk長);
-            using var l_アンカー = new TrustedKmerIndex(l_アンカー作業ディレクトリ, l_アンカーk長);
-            KmerCounting.V_読込_リードペア(p_引数, l_アンカー);
-            KmerCutoffSelector.V_解決_kmerカットオフ(p_引数, l_アンカー);
+            using var l_アンカー = KmerCounting.Get_カットオフを決めた索引_リードペア(l_アンカー作業ディレクトリ, l_アンカーk長, p_引数);
             l_アンカー.V_適用_カットオフ(p_引数.A_kmerカットオフ);
             KmerHistogram.V_出力_スペクトル(l_アンカー.A_出現回数ヒストグラム, l_アンカーk長, p_リード長);
             var l_解析 = KmerHistogram.Get_解析結果(l_アンカー.A_出現回数ヒストグラム);

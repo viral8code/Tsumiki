@@ -246,6 +246,91 @@ namespace Tsumiki.Tests.Core.Preprocessing
         }
 
         /// <summary>
+        /// 設定のリードを門つきで数えた索引が、門なしの V_読込_リードペア で数えた索引と、度数分布・採用した k-mer と数が同じ
+        /// </summary>
+        /// <param name="p_Isペアエンド">2 つのライブラリのペアで数えるか (偽なら R1 の 1 本だけ)</param>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void V_リードペアの門つきと門なしで数えが同じ(bool p_Isペアエンド)
+        {
+            const int l_k長 = 21;
+            var (l_ファイル群, l_リード群, _) = this.Get_入力(l_k長);
+            var l_設定 = new Parameters { A_k長 = l_k長, A_スレッド数 = 4, A_kmerカットオフ = C_カットオフ, A_順リードのパス = p_Isペアエンド ? l_ファイル群[0].A_パス + C_パスの区切り + l_ファイル群[2].A_パス : l_ファイル群[0].A_パス };
+            if (p_Isペアエンド)
+            {
+                l_設定.A_逆リードのパス = l_ファイル群[1].A_パス + C_パスの区切り + l_ファイル群[3].A_パス;
+            }
+
+            ConfigurationManager.A_実行時引数 = l_設定;
+            using var l_門つき = KmerCounting.Get_カットオフを決めた索引_リードペア(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, l_k長, l_設定, p_Is進行状況出力: true);
+            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, l_k長);
+            KmerCounting.V_読込_リードペア(l_設定, l_門なし);
+            Assert.True(l_門つき.A_門で落とした数 > 0L);
+            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_門つき.Get_出現回数ヒストグラム().ToList());
+            l_門つき.V_適用_カットオフ(l_設定.A_kmerカットオフ);
+            l_門なし.V_適用_カットオフ(l_設定.A_kmerカットオフ);
+            Assert.Equal(l_門なし.A_出現回数ヒストグラム.ToList(), l_門つき.A_出現回数ヒストグラム.ToList());
+            foreach (var l_配列 in l_リード群)
+            {
+                var l_塩基列 = Util.V_変換_塩基列(l_配列);
+                for (var i = 0; i + l_k長 <= l_塩基列.Length; i++)
+                {
+                    if (!l_塩基列.AsSpan(i, l_k長).Contains(Consts.無効な塩基))
+                    {
+                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(i, l_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(i, l_k長)));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 曖昧塩基を許すとき (-ab) は門を使わず、門なしの V_読込_リードペア と同じ度数分布になる
+        /// </summary>
+        [Fact]
+        public void V_曖昧塩基許容では門を使わない()
+        {
+            const int l_k長 = 21;
+            var (l_ファイル群, _, _) = this.Get_入力(l_k長);
+            var l_設定 = new Parameters { A_k長 = l_k長, A_スレッド数 = 4, A_kmerカットオフ = C_カットオフ, A_Is曖昧塩基許容 = true, A_順リードのパス = l_ファイル群[0].A_パス, A_逆リードのパス = l_ファイル群[1].A_パス };
+            ConfigurationManager.A_実行時引数 = l_設定;
+            using var l_索引 = KmerCounting.Get_カットオフを決めた索引_リードペア(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, l_k長, l_設定);
+            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, l_k長);
+            KmerCounting.V_読込_リードペア(l_設定, l_門なし);
+            Assert.Equal(0L, l_索引.A_門で落とした数);
+            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_索引.Get_出現回数ヒストグラム().ToList());
+        }
+
+        /// <summary>
+        /// 明示でないカットオフは門つきで数え、2 未満に決まると門なしで数え直して 1 回しか出ない k-mer も採用し、2 回目の決定でカットオフが変わらない
+        /// </summary>
+        /// <param name="p_推定のカットオフ">先に置く明示でないカットオフ (谷が見つからない入力なので、決定でもこの値が残る)</param>
+        /// <param name="p_Is数え直す">門なしで数え直すはずか</param>
+        [Theory]
+        [InlineData(1UL, true)]
+        [InlineData(2UL, false)]
+        public void V_自動のカットオフが2未満なら門なしで数え直す(ulong p_推定のカットオフ, bool p_Is数え直す)
+        {
+            const int l_k長 = 21;
+            var l_設定 = new Parameters { A_k長 = l_k長, A_スレッド数 = 4 };
+            l_設定.Set_推定kmerカットオフ(p_推定のカットオフ);
+            ConfigurationManager.A_実行時引数 = l_設定;
+            var l_乱数 = new Random(l_k長);
+            var l_1回だけ = Get_乱数の配列(l_乱数, l_k長);
+            var l_2回 = Get_乱数の配列(l_乱数, l_k長);
+            var l_高い品質のk = new string(C_高い品質, l_k長);
+            var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_L1_R1);
+            V_書く_FASTQ(l_パス, [(l_1回だけ, l_高い品質のk), (l_2回, l_高い品質のk), (l_2回, l_高い品質のk)]);
+            using var l_索引 = KmerCounting.Get_カットオフを決めた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, l_k長, [(l_パス, C_Phred)], l_設定);
+            Assert.False(l_設定.A_Iskmerカットオフ明示指定);
+            Assert.Equal(p_推定のカットオフ, l_設定.A_kmerカットオフ);
+            Assert.Equal(p_Is数え直す ? 0L : 1L, l_索引.A_門で落とした数);
+            l_索引.V_適用_カットオフ(l_設定.A_kmerカットオフ);
+            Assert.Equal(p_Is数え直す ? 1UL : 0UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_1回だけ)));
+            Assert.Equal(2UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_2回)));
+        }
+
+        /// <summary>
         /// 設定の全ライブラリの R1・R2 を、ライブラリの順に Phred オフセットと組にして並べる
         /// </summary>
         [Fact]
