@@ -176,22 +176,33 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// k が 64 を超える場合は救済処理を何もしないことを検証する
+        /// k が 64 を超える索引 (詰めた値の k = 65〜128 の道と、k &gt; 128 の道) でも、k = 21 と同じに挟まれた低頻度 k-mer を救済することを検証する (本番は k によらず救済を走らせる)
         /// </summary>
-        [Fact]
-        public void Get_救済数_kが64を超える場合は何もしない()
+        /// <param name="p_k長">索引の k 長</param>
+        [Theory]
+        [InlineData(79)]
+        [InlineData(191)]
+        public void Get_救済数_kが64を超えても挟まれた低頻度kmerを救う(int p_k長)
         {
-            var l_配列 = Get_乱数配列(300, 24);
-            using var l_インデックス = this.Get_穴のあるインデックス(l_配列, 100, 3);
-            var l_FASTQ = this.V_書き出し_FASTQ(C_ファイル名_reads_fq, [l_配列]);
+            var l_配列 = Get_乱数配列(600, 24);
+            const int l_穴の開始 = 200;
+            const int l_穴の長さ = 3;
+            using var l_インデックス = this.Get_穴のあるインデックス(l_配列, l_穴の開始, l_穴の長さ, p_k長);
+            Assert.False(Haskmer(l_インデックス, l_配列, l_穴の開始, p_k長));
+            var l_リード = l_配列.Substring(l_穴の開始 - 30, p_k長 + 70);
+            var l_FASTQ = this.V_書き出し_FASTQ(C_ファイル名_reads_fq, [l_リード, l_リード]);
             var l_引数 = new Parameters
             {
                 A_順リードのパス = l_FASTQ,
-                A_スレッド数 = 1,
-                A_k長 = C_k長
+                A_スレッド数 = 2,
+                A_k長 = p_k長
             };
             ConfigurationManager.A_実行時引数 = l_引数;
-            Assert.Equal(0, MercyKmerRescuer.Get_救済数(l_引数, l_インデックス, p_k長: 65));
+            Assert.Equal(l_穴の長さ, MercyKmerRescuer.Get_救済数(l_引数, l_インデックス, p_k長));
+            for (var i = 0; i < l_穴の長さ; i++)
+            {
+                Assert.True(Haskmer(l_インデックス, l_配列, l_穴の開始 + i, p_k長), $"穴の窓 {i} が救済されていない");
+            }
         }
 
         /// <summary>
@@ -271,22 +282,23 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_配列"></param>
         /// <param name="p_穴の開始"></param>
         /// <param name="p_穴の長さ"></param>
+        /// <param name="p_k長">索引の k 長</param>
         /// <returns></returns>
-        private TrustedKmerIndex Get_穴のあるインデックス(string p_配列, int p_穴の開始, int p_穴の長さ)
+        private TrustedKmerIndex Get_穴のあるインデックス(string p_配列, int p_穴の開始, int p_穴の長さ, int p_k長 = C_k長)
         {
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = C_k長,
+                A_k長 = p_k長,
                 A_スレッド数 = 1
             };
             var l_インデックス = new TrustedKmerIndex(this._一時ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + C_k長 <= l_塩基列.Length; i++)
+            for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
             {
                 var l_穴か = i >= p_穴の開始 && i < p_穴の開始 + p_穴の長さ;
                 for (var l_回 = 0; l_回 < (l_穴か ? 1 : 5); l_回++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, C_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
                 }
             }
 
@@ -300,10 +312,11 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_インデックス">信頼できる k-mer 集合</param>
         /// <param name="p_配列">元の配列</param>
         /// <param name="p_位置">k-mer の開始位置</param>
+        /// <param name="p_k長">k 長</param>
         /// <returns>集合にあれば true</returns>
-        private static bool Haskmer(TrustedKmerIndex p_インデックス, string p_配列, int p_位置)
+        private static bool Haskmer(TrustedKmerIndex p_インデックス, string p_配列, int p_位置, int p_k長 = C_k長)
         {
-            var l_kmer = p_配列.Substring(p_位置, C_k長).Select(Util.Get_塩基ID).ToArray();
+            var l_kmer = p_配列.Substring(p_位置, p_k長).Select(Util.Get_塩基ID).ToArray();
             return p_インデックス.Haskmer(l_kmer);
         }
 

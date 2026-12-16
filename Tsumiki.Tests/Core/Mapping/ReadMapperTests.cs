@@ -1,5 +1,6 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Cores.Mapping;
+using Tsumiki.Models.Mapping;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Utilities;
 
@@ -82,16 +83,20 @@ namespace Tsumiki.Tests.Core.Mapping
         }
 
         /// <summary>
-        /// 参照の末端からはみ出すリードでも例外を出さずに配置できることを確かめる
+        /// 参照の末端から少しだけはみ出すリードは、参照に重なる塩基を対応させて置き、大半がはみ出すリードは例外を出さずに配置なしにすることを確かめる (リードの全体を整列するので、はみ出した分はギャップの罰点になる)
         /// </summary>
         [Fact]
-        public void Get_配置_参照末端からはみ出すリードを配置する()
+        public void Get_配置_参照末端からはみ出すリードは少しなら置き大半なら置かない()
         {
             var l_参照 = Get_乱数配列(500, 4);
-            var l_リード = l_参照.Substring(450, 50) + Get_乱数配列(100, 5);
             var l_マッパー = new ReadMapper([l_参照]);
-            var l_配置 = l_マッパー.Get_配置(l_リード);
-            Assert.True(l_配置.A_整列位置群.Count == 0 || l_配置.A_整列位置群[0].A_参照位置 >= 440);
+            var l_少し = l_マッパー.Get_配置(l_参照.Substring(400, 100) + Get_乱数配列(5, 5));
+            Assert.Equal(0, l_少し.A_配列番号);
+            Assert.False(l_少し.A_Is逆鎖);
+            Assert.Equal(100, l_少し.A_整列位置群.Count);
+            Assert.All(l_少し.A_整列位置群, x => Assert.Equal(x.A_リード位置 + 400, x.A_参照位置));
+            var l_大半 = l_マッパー.Get_配置(l_参照.Substring(450, 50) + Get_乱数配列(100, 5));
+            Assert.Equal(リード配置.C_配置なし, l_大半);
         }
 
         /// <summary>

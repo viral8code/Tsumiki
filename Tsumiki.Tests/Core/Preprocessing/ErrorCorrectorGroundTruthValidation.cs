@@ -55,40 +55,58 @@ namespace Tsumiki.Tests.Core
 
         #endregion
 
-        #region 内部変数
+        /// <summary>
+        /// 合成するゲノムの長さ
+        /// </summary>
+        private const int C_ゲノム長 = 20_000;
 
         /// <summary>
-        /// 合成データを置くディレクトリ
+        /// 合成するリードの長さ
         /// </summary>
-        private static readonly string _合成データディレクトリ = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", "tsumiki_synth");
+        private const int C_リード長 = 100;
 
-        #endregion
+        /// <summary>
+        /// 合成する断片の長さ
+        /// </summary>
+        private const int C_断片長 = 300;
+
+        /// <summary>
+        /// 合成するペアの数 (深さ 40x)
+        /// </summary>
+        private const int C_ペア数 = 4_000;
+
+        /// <summary>
+        /// 1 塩基あたりの置換の誤りの率
+        /// </summary>
+        private const double C_誤り率 = 0.005D;
+
+        /// <summary>
+        /// 誤り訂正の k
+        /// </summary>
+        private const int C_訂正のk長 = 31;
 
         #region 公開メソッド
 
         /// <summary>
-        /// 正解データに対してエラー訂正の recall と誤訂正率を測定する
+        /// テストの中で作った正解つきの合成データ (一様な深さ 40x、置換の誤り 0.5%) に対して、エラー訂正の recall と誤訂正率を測る
         /// </summary>
         [Fact]
         public void V_正解データに対して訂正精度を測定する()
         {
-            var l_参照パス = Path.Combine(_合成データディレクトリ, C_ファイル名_reference_fasta);
-            var l_順リードパス = Path.Combine(_合成データディレクトリ, C_ファイル名_reads_1_fq);
-            var l_逆リードパス = Path.Combine(_合成データディレクトリ, C_ファイル名_reads_2_fq);
-            var l_エラーパス = Path.Combine(_合成データディレクトリ, C_ファイル名_errors_tsv);
-            if (!File.Exists(l_参照パス) || !File.Exists(l_順リードパス) || !File.Exists(l_エラーパス))
-            {
-                return;
-            }
-
+            var l_出力ディレクトリ = Path.Combine(Path.GetTempPath(), C_項目_tsumiki_ec_validation + Guid.NewGuid().ToString(C_GUID書式));
+            _ = Directory.CreateDirectory(l_出力ディレクトリ);
+            var l_参照パス = Path.Combine(l_出力ディレクトリ, C_ファイル名_reference_fasta);
+            var l_順リードパス = Path.Combine(l_出力ディレクトリ, C_ファイル名_reads_1_fq);
+            var l_逆リードパス = Path.Combine(l_出力ディレクトリ, C_ファイル名_reads_2_fq);
+            var l_エラーパス = Path.Combine(l_出力ディレクトリ, C_ファイル名_errors_tsv);
+            V_作成_合成データ(l_参照パス, l_順リードパス, l_逆リードパス, l_エラーパス);
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = 31,
+                A_k長 = C_訂正のk長,
+                A_エラー訂正k長 = C_訂正のk長,
                 A_kmerカットオフ = 2UL,
                 A_スレッド数 = 8
             };
-            var l_出力ディレクトリ = Path.Combine(Path.GetTempPath(), C_項目_tsumiki_ec_validation + Guid.NewGuid().ToString(C_GUID書式));
-            _ = Directory.CreateDirectory(l_出力ディレクトリ);
             var l_訂正済み1 = Path.Combine(l_出力ディレクトリ, C_ファイル名_corrected_1_fq);
             var l_訂正済み2 = Path.Combine(l_出力ディレクトリ, C_ファイル名_corrected_2_fq);
             try
@@ -125,8 +143,8 @@ namespace Tsumiki.Tests.Core
                 Console.WriteLine($"Still wrong (not fixed, or fixed to a different wrong base): {l_未訂正数}");
                 Console.WriteLine($"Total positions changed by corrector: {l_変更位置総数}");
                 Console.WriteLine($"Of those, changed a previously-CORRECT base to something wrong (false corrections): {l_誤訂正数} ({l_誤訂正率:P2})");
-                Assert.True(l_recall > 0.5D, $"Expected recall > 50%, got {l_recall:P2}");
-                Assert.True(l_誤訂正率 < 0.05D, $"Expected false-correction rate < 5%, got {l_誤訂正率:P2}");
+                Assert.True(l_recall > 0.9D, $"Expected recall > 90%, got {l_recall:P2}");
+                Assert.True(l_誤訂正率 < 0.01D, $"Expected false-correction rate < 1%, got {l_誤訂正率:P2}");
             }
             finally
             {
@@ -140,6 +158,48 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// ランダムなゲノムから、一様にペアを取り、置換の誤りを入れたリードと、入れた誤りの正解を書く (乱数の種は固定)
+        /// </summary>
+        /// <param name="p_参照パス">ゲノムの書き先</param>
+        /// <param name="p_順リードパス">R1 の書き先</param>
+        /// <param name="p_逆リードパス">R2 の書き先</param>
+        /// <param name="p_エラーパス">入れた誤りの書き先 (リード ID、ペア番号、リード上の位置、正しい塩基)</param>
+        private static void V_作成_合成データ(string p_参照パス, string p_順リードパス, string p_逆リードパス, string p_エラーパス)
+        {
+            var l_乱数 = new Random(20261216);
+            var l_ゲノム = new string([.. Enumerable.Range(0, C_ゲノム長).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
+            File.WriteAllText(p_参照パス, $">genome\n{l_ゲノム}\n");
+            using var l_順 = new StreamWriter(p_順リードパス);
+            using var l_逆 = new StreamWriter(p_逆リードパス);
+            using var l_誤り = new StreamWriter(p_エラーパス);
+            l_誤り.WriteLine("read_id\tpair\tpos\ttrue_base");
+            var l_品質 = new string('I', C_リード長);
+            for (var i = 0; i < C_ペア数; i++)
+            {
+                var l_開始 = l_乱数.Next(C_ゲノム長 - C_断片長 + 1);
+                var l_断片 = l_ゲノム.Substring(l_開始, C_断片長);
+                var l_ID = $"r{i}";
+                foreach (var (l_ペア番号, l_真の配列, l_書き先) in new[] { (1, l_断片[..C_リード長], l_順), (2, Util.V_逆相補(l_断片[^C_リード長..]), l_逆) })
+                {
+                    var l_文字 = l_真の配列.ToCharArray();
+                    for (var l_位置 = 0; l_位置 < l_文字.Length; l_位置++)
+                    {
+                        if (l_乱数.NextDouble() >= C_誤り率)
+                        {
+                            continue;
+                        }
+
+                        var l_正しい塩基 = l_文字[l_位置];
+                        l_文字[l_位置] = Consts.塩基文字[(Consts.塩基文字.IndexOf(l_正しい塩基) + 1 + l_乱数.Next(3)) % 4];
+                        l_誤り.WriteLine($"{l_ID}\t{l_ペア番号}\t{l_位置}\t{l_正しい塩基}");
+                    }
+
+                    l_書き先.Write($"@{l_ID}/{l_ペア番号}\n{new string(l_文字)}\n+\n{l_品質}\n");
+                }
+            }
+        }
 
         /// <summary>
         /// リードを ID から引ける形で読み込む
