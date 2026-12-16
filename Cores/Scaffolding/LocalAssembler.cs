@@ -576,8 +576,8 @@ namespace Tsumiki.Cores.Scaffolding
             {
                 MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)
             };
-            using var l_読み込み1 = new FastqReader(p_順リードのパス);
-            using var l_読み込み2 = new FastqReader(p_逆リードのパス);
+            using var l_読み込み1 = 塩基列控え.Get_ID付き塩基列(p_順リードのパス).GetEnumerator();
+            using var l_読み込み2 = 塩基列控え.Get_ID付き塩基列(p_逆リードのパス).GetEnumerator();
             var l_次の読み込み = Task.Run(() => Get_ペアのバッチ(l_読み込み1, l_読み込み2));
             try
             {
@@ -623,7 +623,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_読み込み1"></param>
         /// <param name="p_読み込み2"></param>
         /// <returns>読み込んだペア、読み終えていれば空</returns>
-        private static List<(string A_ID1, string A_順リード配列, IReadOnlySet<int> A_一致1, string A_ID2, string A_逆リード配列, IReadOnlySet<int> A_一致2)> Get_ペアのバッチ(FastqReader p_読み込み1, FastqReader p_読み込み2)
+        private static List<(string A_ID1, string A_順リード配列, IReadOnlySet<int> A_一致1, string A_ID2, string A_逆リード配列, IReadOnlySet<int> A_一致2)> Get_ペアのバッチ(IEnumerator<(string A_ID, string A_配列)> p_読み込み1, IEnumerator<(string A_ID, string A_配列)> p_読み込み2)
         {
             var l_読み込み1 = Task.Run(() => Get_レコードの束(p_読み込み1));
             var l_束2 = Get_レコードの束(p_読み込み2);
@@ -643,13 +643,12 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_読み込み">読み込み</param>
         /// <returns>読み込んだ ID と配列</returns>
-        private static List<(string A_ID, string A_配列)> Get_レコードの束(FastqReader p_読み込み)
+        private static List<(string A_ID, string A_配列)> Get_レコードの束(IEnumerator<(string A_ID, string A_配列)> p_読み込み)
         {
             List<(string A_ID, string A_配列)> l_束 = new(C_照合のバッチサイズ);
-            while (l_束.Count < C_照合のバッチサイズ && p_読み込み.Has続き())
+            while (l_束.Count < C_照合のバッチサイズ && p_読み込み.MoveNext())
             {
-                var (l_ID, l_配列, _) = p_読み込み.Get_次のレコード();
-                l_束.Add((l_ID, l_配列));
+                l_束.Add(p_読み込み.Current);
             }
 
             return l_束;
