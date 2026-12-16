@@ -45,6 +45,15 @@ namespace Tsumiki.Cores.Preprocessing
 
         #endregion
 
+        #region 内部変数
+
+        /// <summary>
+        /// 控えから数えるときに、品質の下限で N に変えないよう渡すクオリティ (長いリードが来たら作り直す)
+        /// </summary>
+        private static string _下限より高いクオリティ = string.Empty;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -63,7 +72,7 @@ namespace Tsumiki.Cores.Preprocessing
             var l_束群 = l_Isパック値 ? Enumerable.Range(0, l_スレッド数).Select(_ => new KmerCountBatch(p_kmerインデックス)).ToArray() : null;
             var l_長い束群 = l_Isパック値 ? null : Enumerable.Range(0, l_スレッド数).Select(_ => new WideKmerCountBatch(p_kmerインデックス)).ToArray();
             var l_落とした数 = new long[l_スレッド数 * C_ワーカーの間隔];
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス), (l_レコード, l_ワーカー番号) =>
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス, p_Phredオフセット), (l_レコード, l_ワーカー番号) =>
             {
                 l_落とした数[l_ワーカー番号 * C_ワーカーの間隔] += l_束群 is not null
                     ? V_登録_1リード_パック値(l_レコード.A_配列, l_レコード.A_クオリティ, l_束群[l_ワーカー番号], l_k長, p_Phredオフセット, p_門)
@@ -308,11 +317,40 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
+        /// 塩基列とクオリティを順に返す (品質がどれも下限以上と分かっている控えがあれば、控えの塩基列と下限より高いクオリティを返す)
+        /// </summary>
+        /// <param name="p_ファイルパス"></param>
+        /// <param name="p_Phredオフセット"></param>
+        /// <returns></returns>
+        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_レコード列(string p_ファイルパス, int p_Phredオフセット)
+        {
+            var l_控え = 塩基列控え.Get_品質の下限を満たす控えの塩基列(p_ファイルパス, p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ);
+            return l_控え is null ? Get_FASTQのレコード列(p_ファイルパス) : l_控え.Select(static x => (x, Get_下限より高いクオリティ(x.Length)));
+        }
+
+        /// <summary>
+        /// どの下限より高い文字だけでできた、長さが足りるクオリティ (長さが足りなければ作り直す)
+        /// </summary>
+        /// <param name="p_長さ">要る長さ</param>
+        /// <returns></returns>
+        private static string Get_下限より高いクオリティ(int p_長さ)
+        {
+            var l_クオリティ = Volatile.Read(ref _下限より高いクオリティ);
+            if (l_クオリティ.Length < p_長さ)
+            {
+                l_クオリティ = new string(char.MaxValue, Math.Max(p_長さ, l_クオリティ.Length * 2));
+                Volatile.Write(ref _下限より高いクオリティ, l_クオリティ);
+            }
+
+            return l_クオリティ;
+        }
+
+        /// <summary>
         /// FASTQ を順に読み進めて塩基列とクオリティを返す
         /// </summary>
         /// <param name="p_ファイルパス"></param>
         /// <returns></returns>
-        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_レコード列(string p_ファイルパス)
+        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_FASTQのレコード列(string p_ファイルパス)
         {
             using var l_読み込み = new FastqReader(p_ファイルパス);
             while (l_読み込み.Has続き())
@@ -413,7 +451,7 @@ namespace Tsumiki.Cores.Preprocessing
         {
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_Isパック値 = p_k長 <= TrustedKmerIndex.C_パック値のk上限;
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス), (l_レコード, _) =>
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス, p_Phredオフセット), (l_レコード, _) =>
             {
                 if (l_Isパック値)
                 {
