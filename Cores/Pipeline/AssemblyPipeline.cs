@@ -104,7 +104,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_引き継ぎ"></param>
         /// <param name="p_次への引き継ぎ"></param>
         /// <param name="p_合成リードの控え">最初の k で作った合成リードを置く庫、空ならこの k で作って書く</param>
-        /// <param name="p_原入力">反復検査に使う加工前の入力</param>
+        /// <param name="p_原入力">反復検査に使う、間引いたあと・前処理と訂正の前の入力</param>
         /// <param name="p_引き継ぐ合成リード">p_引き継ぎ に続けてこの k へ引き継ぐ合成リード</param>
         /// <returns></returns>
         public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, int p_k長, string p_一時ディレクトリ, int? p_リード長, IReadOnlyList<引き継ぎ配列>? p_引き継ぎ = null, List<引き継ぎ配列>? p_次への引き継ぎ = null, 合成リード庫? p_合成リードの控え = null, Parameters? p_原入力 = null, 合成リード庫? p_引き継ぐ合成リード = null)

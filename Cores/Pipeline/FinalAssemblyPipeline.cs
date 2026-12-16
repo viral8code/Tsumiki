@@ -158,6 +158,16 @@ namespace Tsumiki.Cores.Pipeline
         private const string C_項目_inputs = "inputs";
 
         /// <summary>
+        /// 項目 thinned inputs
+        /// </summary>
+        private const string C_項目_thinned_inputs = "thinned_inputs";
+
+        /// <summary>
+        /// 項目 thinning fraction
+        /// </summary>
+        private const string C_項目_thinning_fraction = "thinning_fraction";
+
+        /// <summary>
         /// 項目 path
         /// </summary>
         private const string C_項目_path = "path";
@@ -562,7 +572,7 @@ namespace Tsumiki.Cores.Pipeline
         /// 最終配列を整形して元リードと照合し、レポートを出力する
         /// </summary>
         /// <param name="p_結果">採用したアセンブリ</param>
-        /// <param name="p_原入力">加工前のリードを保持した設定</param>
+        /// <param name="p_原入力">間引いたあと、前処理と訂正の前のリードを保持した設定 (間引く前の入力は A_間引き前ライブラリ群)</param>
         /// <param name="p_一時ディレクトリ">成果物の出力先</param>
         /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_処理済み設定">前処理・エラー訂正後のパスを保持した設定、無ければ null</param>
@@ -1450,9 +1460,9 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 加工前のリードから最終配列の整合性を再計算する
+        /// 前処理と訂正の前のリード (間引いたときは間引いたリード) から最終配列の整合性を再計算する
         /// </summary>
-        /// <param name="p_原入力">加工前の設定</param>
+        /// <param name="p_原入力">間引いたあと、前処理と訂正の前の設定</param>
         /// <param name="p_k長">採用された k 長</param>
         /// <param name="p_最終パス">最終配列</param>
         /// <param name="p_作業パス">検査用ファイルの親ディレクトリ</param>
@@ -1483,9 +1493,9 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 検査に使った原入力と最終配列の出所を記録する
+        /// 検査に使った原入力と最終配列の出所を記録する (間引いたときは、元の入力を inputs に、間引いたリードを thinned_inputs に書く)
         /// </summary>
-        /// <param name="p_原入力">加工前の設定</param>
+        /// <param name="p_原入力">間引いたあと、前処理と訂正の前の設定 (間引く前の入力は A_間引き前ライブラリ群)</param>
         /// <param name="p_結果"></param>
         /// <param name="p_最終パス">最終配列</param>
         /// <param name="p_作業パス">出力先</param>
@@ -1511,21 +1521,13 @@ namespace Tsumiki.Cores.Pipeline
             l_JSON.WriteString(C_項目_sha256, p_原入力.A_継ぎ目モデル.A_SHA256);
             l_JSON.WriteEndObject();
             l_JSON.WriteEndObject();
-            l_JSON.WriteStartArray(C_項目_inputs);
-            foreach (var l_入力 in p_原入力.A_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード }))
+            var l_Is間引いた = p_原入力.A_間引き前ライブラリ群.Count > 0;
+            V_書く_入力群(l_JSON, C_項目_inputs, l_Is間引いた ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群);
+            if (l_Is間引いた)
             {
-                if (string.IsNullOrWhiteSpace(l_入力))
-                {
-                    continue;
-                }
-
-                l_JSON.WriteStartObject();
-                l_JSON.WriteString(C_項目_path, Path.GetFullPath(l_入力));
-                l_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力));
-                l_JSON.WriteEndObject();
+                l_JSON.WriteNumber(C_項目_thinning_fraction, p_原入力.A_間引きの採用割合);
+                V_書く_入力群(l_JSON, C_項目_thinned_inputs, p_原入力.A_ライブラリ群);
             }
-
-            l_JSON.WriteEndArray();
             if (p_処理済み設定 is { } l_処理済み設定)
             {
                 l_JSON.WriteStartArray(C_項目_corrected_read_hashes);
@@ -1547,6 +1549,31 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             l_JSON.WriteEndObject();
+        }
+
+        /// <summary>
+        /// リードのファイルのパスとハッシュを、名前を付けた配列として書く
+        /// </summary>
+        /// <param name="p_JSON">書く先</param>
+        /// <param name="p_名前">配列の名前</param>
+        /// <param name="p_ライブラリ群">書くライブラリ群</param>
+        private static void V_書く_入力群(System.Text.Json.Utf8JsonWriter p_JSON, string p_名前, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群)
+        {
+            p_JSON.WriteStartArray(p_名前);
+            foreach (var l_入力 in p_ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード }))
+            {
+                if (string.IsNullOrWhiteSpace(l_入力))
+                {
+                    continue;
+                }
+
+                p_JSON.WriteStartObject();
+                p_JSON.WriteString(C_項目_path, Path.GetFullPath(l_入力));
+                p_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力));
+                p_JSON.WriteEndObject();
+            }
+
+            p_JSON.WriteEndArray();
         }
 
         /// <summary>

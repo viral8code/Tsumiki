@@ -75,7 +75,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_引数"></param>
         /// <param name="p_一時ディレクトリ"></param>
         /// <param name="p_リード長"></param>
-        /// <param name="p_原入力">反復検査に使う加工前の入力</param>
+        /// <param name="p_原入力">反復検査に使う、間引いたあと・前処理と訂正の前の入力</param>
         /// <returns></returns>
         public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, string p_一時ディレクトリ, int? p_リード長, Parameters? p_原入力 = null)
         {

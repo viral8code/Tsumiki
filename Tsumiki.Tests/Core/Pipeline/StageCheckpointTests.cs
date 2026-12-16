@@ -215,6 +215,36 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_項目_keep = "keep";
 
+        /// <summary>
+        /// 項目 original.fq
+        /// </summary>
+        private const string C_ファイル名_original_fq = "original.fq";
+
+        /// <summary>
+        /// 項目 inputs
+        /// </summary>
+        private const string C_項目_inputs = "inputs";
+
+        /// <summary>
+        /// 項目 thinned_inputs
+        /// </summary>
+        private const string C_項目_thinned_inputs = "thinned_inputs";
+
+        /// <summary>
+        /// 項目 path
+        /// </summary>
+        private const string C_項目_path = "path";
+
+        /// <summary>
+        /// 項目 sha256
+        /// </summary>
+        private const string C_項目_sha256 = "sha256";
+
+        /// <summary>
+        /// 項目 thinning_fraction
+        /// </summary>
+        private const string C_項目_thinning_fraction = "thinning_fraction";
+
         #endregion
 
         #region 内部変数
@@ -239,6 +269,83 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 公開メソッド
+
+        /// <summary>
+        /// 間引いたときの出所の記録は、inputs に間引く前の入力を、thinned_inputs に間引いたリードを書き、採用割合を残す
+        /// </summary>
+        [Fact]
+        public void V_出所の記録_間引いたときは元の入力を書く()
+        {
+            var l_元の入力 = Path.Combine(this._作業パス, C_ファイル名_original_fq);
+            var l_間引いた入力 = Path.Combine(this._作業パス, C_ファイル名_raw_fq);
+            var l_配列 = Path.Combine(this._作業パス, C_ファイル名_source_fasta);
+            var l_出力 = Path.Combine(this._作業パス, C_項目_output);
+            Directory.CreateDirectory(l_出力);
+            File.WriteAllText(l_元の入力, string.Concat(Enumerable.Range(0, 16).Select(i => $"@read{i}\n{new string('A', 250)}\n+\n{new string('I', 250)}\n")));
+            File.WriteAllText(l_間引いた入力, string.Concat(Enumerable.Range(0, 8).Select(i => $"@read{i}\n{new string('A', 250)}\n+\n{new string('I', 250)}\n")));
+            File.WriteAllText(l_配列, $">contig\n{new string('C', 250)}\n");
+            var l_原設定 = ConfigurationManager.A_実行時引数;
+            var l_設定 = new Parameters
+            {
+                A_順リードのパス = l_間引いた入力,
+                A_k長 = 31,
+                A_スレッド数 = 1,
+                A_間引き前ライブラリ群 = [(l_元の入力, string.Empty)],
+                A_間引きの採用割合 = 0.5D
+            };
+            try
+            {
+                ConfigurationManager.A_実行時引数 = l_設定;
+                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L), A_実際のコピー数基準: コピー数基準の出所.Weighted);
+                FinalAssemblyPipeline.V_実行(l_結果, l_設定, l_出力, 100);
+                using var l_出所 = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, C_ファイル名_assembly_provenance_json)));
+                var l_入力群 = l_出所.RootElement.GetProperty(C_項目_inputs).EnumerateArray().Select(x => x.GetProperty(C_項目_path).GetString()).ToList();
+                var l_間引いた群 = l_出所.RootElement.GetProperty(C_項目_thinned_inputs).EnumerateArray().Select(x => x.GetProperty(C_項目_path).GetString()).ToList();
+                Assert.Equal([Path.GetFullPath(l_元の入力)], l_入力群);
+                Assert.Equal([Path.GetFullPath(l_間引いた入力)], l_間引いた群);
+                Assert.Equal(StageCheckpoint.Get_ハッシュ(l_元の入力), l_出所.RootElement.GetProperty(C_項目_inputs)[0].GetProperty(C_項目_sha256).GetString());
+                Assert.Equal(0.5D, l_出所.RootElement.GetProperty(C_項目_thinning_fraction).GetDouble());
+            }
+            finally
+            {
+                ConfigurationManager.A_実行時引数 = l_原設定;
+            }
+        }
+
+        /// <summary>
+        /// 間引かなかったときの出所の記録は、inputs に入力を書き、thinned_inputs を書かない
+        /// </summary>
+        [Fact]
+        public void V_出所の記録_間引かなかったときは入力をそのまま書く()
+        {
+            var l_入力 = Path.Combine(this._作業パス, C_ファイル名_raw_fq);
+            var l_配列 = Path.Combine(this._作業パス, C_ファイル名_source_fasta);
+            var l_出力 = Path.Combine(this._作業パス, C_項目_output);
+            Directory.CreateDirectory(l_出力);
+            File.WriteAllText(l_入力, string.Concat(Enumerable.Range(0, 8).Select(i => $"@read{i}\n{new string('A', 250)}\n+\n{new string('I', 250)}\n")));
+            File.WriteAllText(l_配列, $">contig\n{new string('C', 250)}\n");
+            var l_原設定 = ConfigurationManager.A_実行時引数;
+            var l_設定 = new Parameters
+            {
+                A_順リードのパス = l_入力,
+                A_k長 = 31,
+                A_スレッド数 = 1
+            };
+            try
+            {
+                ConfigurationManager.A_実行時引数 = l_設定;
+                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L), A_実際のコピー数基準: コピー数基準の出所.Weighted);
+                FinalAssemblyPipeline.V_実行(l_結果, l_設定, l_出力, 100);
+                using var l_出所 = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, C_ファイル名_assembly_provenance_json)));
+                Assert.Equal([Path.GetFullPath(l_入力)], l_出所.RootElement.GetProperty(C_項目_inputs).EnumerateArray().Select(x => x.GetProperty(C_項目_path).GetString()).ToList());
+                Assert.False(l_出所.RootElement.TryGetProperty(C_項目_thinned_inputs, out _));
+                Assert.False(l_出所.RootElement.TryGetProperty(C_項目_thinning_fraction, out _));
+            }
+            finally
+            {
+                ConfigurationManager.A_実行時引数 = l_原設定;
+            }
+        }
 
         /// <summary>
         /// 最終レポートは過去の検査値を引き継がず原入力を再検査する
