@@ -1,4 +1,7 @@
-﻿namespace Tsumiki.Utilities
+﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Tsumiki.Utilities
 {
     /// <summary>
     /// 集合に無いことを速く答えるブルームフィルタ (1 回の問い合わせで 64 バイトの 1 ブロックだけを読む)
@@ -68,18 +71,16 @@
         /// <returns>入っているかもしれなければ true</returns>
         public bool Has候補(ulong p_ハッシュ)
         {
-            var l_先頭 = this.Get_ブロック先頭(p_ハッシュ);
+            ref var l_r_先頭 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(this._語), this.Get_ブロック先頭(p_ハッシュ));
             var l_ビット源 = Get_混合(p_ハッシュ);
+            var l_全部 = ulong.MaxValue;
             for (var i = 0; i < C_立てるビット数; i++)
             {
                 var l_ビット = (int)(l_ビット源 >> (9 * i)) & 511;
-                if ((this._語[l_先頭 + (l_ビット >> 6)] & (1UL << (l_ビット & 63))) == 0UL)
-                {
-                    return false;
-                }
+                l_全部 &= Unsafe.Add(ref l_r_先頭, l_ビット >> 6) >> (l_ビット & 63);
             }
 
-            return true;
+            return (l_全部 & 1UL) != 0UL;
         }
 
         /// <summary>
@@ -127,7 +128,7 @@
         /// </summary>
         /// <param name="p_ハッシュ">ハッシュ</param>
         /// <returns>語の位置</returns>
-        private int Get_ブロック先頭(ulong p_ハッシュ)
+        internal int Get_ブロック先頭(ulong p_ハッシュ)
         {
             return (int)Math.BigMul(p_ハッシュ, this._ブロック数, out _) * C_ブロックの語数;
         }

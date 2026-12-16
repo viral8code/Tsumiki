@@ -434,7 +434,7 @@ namespace Tsumiki.Cores.Preprocessing
                     continue;
                 }
 
-                p_束.V_追加(TrustedKmerIndex.Get_パック済み(l_キー, p_k長));
+                p_束.V_追加(l_キー);
             }
 
             return l_落とした数;

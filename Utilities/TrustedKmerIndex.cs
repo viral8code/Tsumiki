@@ -62,6 +62,12 @@ namespace Tsumiki.Utilities
         private readonly ConcurrentQueue<((UInt128 A_上位, UInt128 A_下位)[] A_束, int A_件数)>[]? _預かり;
 
         /// <summary>
+        /// k が 128 を超える k-mer を引くだけのときに、正規形の鍵を作る語の並び (スレッドごと)
+        /// </summary>
+        [ThreadStatic]
+        private static ulong[]? _引く鍵の語;
+
+        /// <summary>
         /// 信頼できる k-mer と出現回数 (k &gt; 128)
         /// </summary>
         private Dictionary<KmerKey, ulong>? _信頼kmer_大;
@@ -313,21 +319,16 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 正準キーを、k &gt; 128 の経路で数えるパック済みバイト列にする
+        /// 正準キーを、k &gt; 128 の経路で数えるパック済みバイト列にして書く
         /// </summary>
         /// <param name="p_正準キー">正規形の向きのキー</param>
-        /// <param name="p_k長">k 長</param>
-        /// <returns>パック済みバイト列</returns>
-        public static byte[] Get_パック済み(KmerKey p_正準キー, int p_k長)
+        /// <param name="p_書く先">パック長 ((k + 3) / 4) ぶんの書く先</param>
+        public static void V_書く_パック済み(KmerKey p_正準キー, Span<byte> p_書く先)
         {
-            var l_語群 = p_正準キー.A_パック済みデータ;
-            var l_パック済み = new byte[(p_k長 + 3) / 4];
-            for (var i = 0; i < l_パック済み.Length; i++)
+            for (var i = 0; i < p_書く先.Length; i++)
             {
-                l_パック済み[i] = (byte)(l_語群[i >> 3] >> (56 - ((i & 7) << 3)));
+                p_書く先[i] = (byte)(p_正準キー.Get_語(i >> 3) >> (56 - ((i & 7) << 3)));
             }
-
-            return l_パック済み;
         }
 
         /// <summary>
@@ -336,7 +337,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_パック済み"></param>
         /// <param name="p_シャード数"></param>
         /// <returns></returns>
-        public static int Get_シャード番号(byte[] p_パック済み, int p_シャード数)
+        public static int Get_シャード番号(ReadOnlySpan<byte> p_パック済み, int p_シャード数)
         {
             return (int)(Get_ハッシュ(p_パック済み) % (uint)p_シャード数);
         }
@@ -345,8 +346,10 @@ namespace Tsumiki.Utilities
         /// 同じシャードへ振り分けたパック済みバイト列の束をまとめて数える (k &gt; 128)
         /// </summary>
         /// <param name="p_シャード">シャード番号</param>
-        /// <param name="p_束">数えるパック済みバイト列</param>
-        public void V_登録_パック済み群(int p_シャード, List<byte[]> p_束)
+        /// <param name="p_束">パック長ずつ詰めて並べたパック済みバイト列</param>
+        /// <param name="p_件数">束の件数</param>
+        /// <param name="p_パック長">1 件のバイト数</param>
+        public void V_登録_パック済み群(int p_シャード, byte[] p_束, int p_件数, int p_パック長)
         {
             if (this._カウンタ群 is not { } l_カウンタ群)
             {
@@ -355,9 +358,9 @@ namespace Tsumiki.Utilities
 
             lock (this._シャードロック![p_シャード])
             {
-                foreach (var l_パック済み in p_束)
+                for (var i = 0; i < p_件数; i++)
                 {
-                    l_カウンタ群[p_シャード].V_登録_パック済み(l_パック済み);
+                    l_カウンタ群[p_シャード].V_登録_パック済み(new ReadOnlySpan<byte>(p_束, i * p_パック長, p_パック長));
                 }
             }
         }
@@ -369,7 +372,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this.Has信頼_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Has信頼_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Has信頼_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.ContainsKey(KmerKey.Get_正規形(p_kmer));
+            return this._Is小経路使用 ? this.Has信頼_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Has信頼_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Has信頼_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.ContainsKey(Get_引く鍵_大(p_kmer));
         }
 
         /// <summary>
@@ -420,7 +423,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public ulong Get_カバレッジ(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this.Get_信頼カバレッジ_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Get_信頼カバレッジ_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Get_信頼カバレッジ_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.GetValueOrDefault(KmerKey.Get_正規形(p_kmer), 0UL);
+            return this._Is小経路使用 ? this.Get_信頼カバレッジ_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Get_信頼カバレッジ_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Get_信頼カバレッジ_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.GetValueOrDefault(Get_引く鍵_大(p_kmer), 0UL);
         }
 
         /// <summary>
@@ -430,7 +433,7 @@ namespace Tsumiki.Utilities
         /// <returns>控えに無ければ 0</returns>
         public ulong Get_控えカバレッジ(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this._控えkmer_小?.GetValueOrDefault(Get_正規形_小(p_kmer), 0UL) ?? 0UL : this._Is中経路使用 ? this._控えkmer_中?.GetValueOrDefault(Get_正規形_中(p_kmer), 0UL) ?? 0UL : this._Is長経路使用 ? this._控えkmer_長?.GetValueOrDefault(Get_正規形_長(p_kmer), 0UL) ?? 0UL : this._控えkmer_大?.GetValueOrDefault(KmerKey.Get_正規形(p_kmer), 0UL) ?? 0UL;
+            return this._Is小経路使用 ? this._控えkmer_小?.GetValueOrDefault(Get_正規形_小(p_kmer), 0UL) ?? 0UL : this._Is中経路使用 ? this._控えkmer_中?.GetValueOrDefault(Get_正規形_中(p_kmer), 0UL) ?? 0UL : this._Is長経路使用 ? this._控えkmer_長?.GetValueOrDefault(Get_正規形_長(p_kmer), 0UL) ?? 0UL : this._控えkmer_大?.GetValueOrDefault(Get_引く鍵_大(p_kmer), 0UL) ?? 0UL;
         }
 
         /// <summary>
@@ -660,7 +663,16 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public List<byte[]> Get_開始kmer一覧()
         {
-            return this._Is小経路使用 ? this.Get_開始kmer一覧_小() : this._Is中経路使用 ? this.Get_開始kmer一覧_中() : [
+            return this._Is小経路使用 ? this.Get_開始kmer一覧_小() : this._Is中経路使用 ? this.Get_開始kmer一覧_中() : this._Is長経路使用 ? this.Get_開始kmer一覧_長() : this.Get_開始kmer一覧_大();
+        }
+
+        /// <summary>
+        /// 信頼できる k-mer をバイト列に戻して 1 件ずつ開始点かを調べる、もとの求め方 (詰めた値で辿る版と同じ結果になることを確かめるために残す)
+        /// </summary>
+        /// <returns>開始点の k-mer</returns>
+        internal List<byte[]> Get_開始kmer一覧_汎用()
+        {
+            return [
                 ..this.Get_信頼kmer一覧().AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).SelectMany(this.Get_開始kmer候補)
             ];
         }
@@ -896,6 +908,47 @@ namespace Tsumiki.Utilities
             var l_パック済み = Get_パック_中(p_kmer);
             var l_逆相補 = Get_逆相補_中(l_パック済み, p_kmer.Length);
             return l_パック済み < l_逆相補 ? l_パック済み : l_逆相補;
+        }
+
+        /// <summary>
+        /// k-mer の正規形を、引くだけに使う鍵としてスレッドごとの語の並びに作る (KmerKey.Get_正規形 と同じ値、登録には使わない、k &gt; 128)
+        /// </summary>
+        /// <param name="p_kmer">塩基 ID 列</param>
+        /// <returns>正規形の鍵 (次に同じスレッドで呼ぶまで使える)</returns>
+        private static KmerKey Get_引く鍵_大(ReadOnlySpan<byte> p_kmer)
+        {
+            var l_長さ = p_kmer.Length;
+            var l_語数 = (l_長さ + 31) >> 5;
+            var l_語 = _引く鍵の語;
+            if (l_語 is null || l_語.Length != l_語数)
+            {
+                l_語 = new ulong[l_語数];
+                _引く鍵の語 = l_語;
+            }
+            else
+            {
+                Array.Clear(l_語);
+            }
+
+            var l_Is逆 = false;
+            for (var i = 0; i < l_長さ; i++)
+            {
+                var l_順 = p_kmer[i];
+                var l_逆 = (byte)(5 - p_kmer[l_長さ - 1 - i]);
+                if (l_順 != l_逆)
+                {
+                    l_Is逆 = l_順 > l_逆;
+                    break;
+                }
+            }
+
+            for (var i = 0; i < l_長さ; i++)
+            {
+                var l_塩基 = l_Is逆 ? (byte)(5 - p_kmer[l_長さ - 1 - i]) : p_kmer[i];
+                l_語[i >> 5] |= (l_塩基 - 1UL) << ((31 ^ (i & 31)) << 1);
+            }
+
+            return new KmerKey(l_長さ, l_語);
         }
 
         /// <summary>
@@ -1341,7 +1394,7 @@ namespace Tsumiki.Utilities
         /// </summary>
         /// <param name="p_パック済みkmer"></param>
         /// <returns></returns>
-        private static uint Get_ハッシュ(byte[] p_パック済みkmer)
+        private static uint Get_ハッシュ(ReadOnlySpan<byte> p_パック済みkmer)
         {
             var l_ハッシュ = 2_166_136_261U;
             foreach (var l_バイト in p_パック済みkmer)
@@ -1572,6 +1625,227 @@ namespace Tsumiki.Utilities
                 var l_後 = ((l_予測元 << 2) | (UInt128)c) & l_マスク;
                 var l_後の逆 = (l_予測元の逆 >> 2) | ((UInt128)(3 - c) << l_桁);
                 if (this.Has信頼_中(l_後 < l_後の逆 ? l_後 : l_後の逆))
+                {
+                    l_出次数++;
+                }
+            }
+
+            return l_出次数 != 1;
+        }
+
+        /// <summary>
+        /// 開始点になりうる k-mer を、詰めた値のまま前後を辿って求める (65 &lt;= k &lt;= 128、Get_信頼kmer一覧 の順と向きで返す)
+        /// </summary>
+        /// <returns>開始点の k-mer</returns>
+        private List<byte[]> Get_開始kmer一覧_長()
+        {
+            var l_k長 = this._k長;
+            var l_キー群 = this._信頼kmer_長!.Keys.ToArray();
+            var l_判定 = new (bool A_順, bool A_逆)[l_キー群.Length];
+            _ = Parallel.For(0, l_キー群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, i =>
+            {
+                var l_順 = l_キー群[i];
+                var l_逆 = Get_逆相補_長(l_順, l_k長);
+                l_判定[i] = (this.Is開始kmer_長(l_順, l_逆), this.Is開始kmer_長(l_逆, l_順));
+            });
+            List<byte[]> l_結果 = [];
+            for (var i = 0; i < l_キー群.Length; i++)
+            {
+                if (!l_判定[i].A_順 && !l_判定[i].A_逆)
+                {
+                    continue;
+                }
+
+                var l_塩基列 = Get_復元_長(l_キー群[i], l_k長);
+                if (l_判定[i].A_順)
+                {
+                    l_結果.Add(l_塩基列);
+                }
+
+                if (l_判定[i].A_逆)
+                {
+                    l_結果.Add(Util.V_逆相補(l_塩基列).ToArray());
+                }
+            }
+
+            return l_結果;
+        }
+
+        /// <summary>
+        /// 詰めた値の k-mer が開始点か (Is 開始 kmer と同じ判定、65 &lt;= k &lt;= 128)
+        /// </summary>
+        /// <param name="p_順">k-mer の右詰めの詰めた値</param>
+        /// <param name="p_逆">その逆相補の右詰めの詰めた値</param>
+        /// <returns>入次数が 1 でないか、唯一の予測元の出次数が 1 でなければ true</returns>
+        private bool Is開始kmer_長((UInt128 A_上位, UInt128 A_下位) p_順, (UInt128 A_上位, UInt128 A_下位) p_逆)
+        {
+            var l_上位の桁 = (2 * (this._k長 - 1)) - 128;
+            var l_上位マスク = this._k長 == 128 ? UInt128.MaxValue : (UInt128.One << ((2 * this._k長) - 128)) - UInt128.One;
+            var l_件数 = 0;
+            (UInt128 A_上位, UInt128 A_下位) l_予測元 = default;
+            (UInt128 A_上位, UInt128 A_下位) l_予測元の逆 = default;
+            for (var b = 0; b < 4; b++)
+            {
+                var l_前 = Get_前へ足した_長(p_順, b, l_上位の桁);
+                var l_前の逆 = Get_後ろへ足した_長(p_逆, 3 - b, l_上位マスク);
+                if (this.Has信頼_長(Get_小さい方_長(l_前, l_前の逆)))
+                {
+                    l_件数++;
+                    l_予測元 = l_前;
+                    l_予測元の逆 = l_前の逆;
+                }
+            }
+
+            if (l_件数 != 1)
+            {
+                return true;
+            }
+
+            var l_出次数 = 0;
+            for (var c = 0; c < 4; c++)
+            {
+                var l_後 = Get_後ろへ足した_長(l_予測元, c, l_上位マスク);
+                var l_後の逆 = Get_前へ足した_長(l_予測元の逆, 3 - c, l_上位の桁);
+                if (this.Has信頼_長(Get_小さい方_長(l_後, l_後の逆)))
+                {
+                    l_出次数++;
+                }
+            }
+
+            return l_出次数 != 1;
+        }
+
+        /// <summary>
+        /// 右詰めの詰めた値の先頭に 1 塩基を足し、末尾の 1 塩基を捨てる (65 &lt;= k &lt;= 128)
+        /// </summary>
+        /// <param name="p_値">右詰めの詰めた値</param>
+        /// <param name="p_塩基">足す塩基の 2 bit 値</param>
+        /// <param name="p_上位の桁">先頭の塩基が上位の中で占める桁 (2 (k - 1) - 128)</param>
+        /// <returns>足した値</returns>
+        private static (UInt128 A_上位, UInt128 A_下位) Get_前へ足した_長((UInt128 A_上位, UInt128 A_下位) p_値, int p_塩基, int p_上位の桁)
+        {
+            return ((p_値.A_上位 >> 2) | ((UInt128)p_塩基 << p_上位の桁), (p_値.A_下位 >> 2) | (p_値.A_上位 << 126));
+        }
+
+        /// <summary>
+        /// 右詰めの詰めた値の末尾に 1 塩基を足し、先頭の 1 塩基を捨てる (65 &lt;= k &lt;= 128)
+        /// </summary>
+        /// <param name="p_値">右詰めの詰めた値</param>
+        /// <param name="p_塩基">足す塩基の 2 bit 値</param>
+        /// <param name="p_上位マスク">上位に残す桁のマスク</param>
+        /// <returns>足した値</returns>
+        private static (UInt128 A_上位, UInt128 A_下位) Get_後ろへ足した_長((UInt128 A_上位, UInt128 A_下位) p_値, int p_塩基, UInt128 p_上位マスク)
+        {
+            return (((p_値.A_上位 << 2) | (p_値.A_下位 >> 126)) & p_上位マスク, (p_値.A_下位 << 2) | (UInt128)p_塩基);
+        }
+
+        /// <summary>
+        /// 右詰めの詰めた値の組のうち、塩基の並びで小さい方 (Get_正規形_長 と同じ選び方)
+        /// </summary>
+        /// <param name="p_順">比べる値</param>
+        /// <param name="p_逆">比べる値</param>
+        /// <returns>小さい方</returns>
+        private static (UInt128 A_上位, UInt128 A_下位) Get_小さい方_長((UInt128 A_上位, UInt128 A_下位) p_順, (UInt128 A_上位, UInt128 A_下位) p_逆)
+        {
+            return p_順.A_上位 < p_逆.A_上位 || (p_順.A_上位 == p_逆.A_上位 && p_順.A_下位 <= p_逆.A_下位) ? p_順 : p_逆;
+        }
+
+        /// <summary>
+        /// 右詰めの詰めた値の逆相補 (65 &lt;= k &lt;= 128)
+        /// </summary>
+        /// <param name="p_値">右詰めの詰めた値</param>
+        /// <param name="p_長さ">塩基数</param>
+        /// <returns>逆相補の右詰めの詰めた値</returns>
+        private static (UInt128 A_上位, UInt128 A_下位) Get_逆相補_長((UInt128 A_上位, UInt128 A_下位) p_値, int p_長さ)
+        {
+            var (l_上位, l_下位) = p_値;
+            var l_結果上位 = UInt128.Zero;
+            var l_結果下位 = UInt128.Zero;
+            for (var i = 0; i < p_長さ; i++)
+            {
+                var l_塩基 = (int)(ulong)(l_下位 & 3);
+                l_下位 = (l_下位 >> 2) | (l_上位 << 126);
+                l_上位 >>= 2;
+                l_結果上位 = (l_結果上位 << 2) | (l_結果下位 >> 126);
+                l_結果下位 = (l_結果下位 << 2) | (UInt128)(3 - l_塩基);
+            }
+
+            return (l_結果上位, l_結果下位);
+        }
+
+        /// <summary>
+        /// 開始点になりうる k-mer を、詰めた語の並びのまま前後を辿って求める (k &gt; 128、Get_信頼kmer一覧 の順と向きで返す)
+        /// </summary>
+        /// <returns>開始点の k-mer</returns>
+        private List<byte[]> Get_開始kmer一覧_大()
+        {
+            var l_k長 = this._k長;
+            var l_キー群 = this._信頼kmer_大!.Keys.ToArray();
+            var l_判定 = new (bool A_順, bool A_逆)[l_キー群.Length];
+            _ = Parallel.For(0, l_キー群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, () => new 大きいkの作業域(l_k長), (i, _, l_作業域) =>
+            {
+                l_作業域.V_読込(l_キー群[i]);
+                l_判定[i] = (this.Is開始kmer_大(l_作業域, false), this.Is開始kmer_大(l_作業域, true));
+                return l_作業域;
+            }, static _ => { });
+            List<byte[]> l_結果 = [];
+            for (var i = 0; i < l_キー群.Length; i++)
+            {
+                if (!l_判定[i].A_順 && !l_判定[i].A_逆)
+                {
+                    continue;
+                }
+
+                var l_塩基列 = l_キー群[i].Get_塩基列(l_k長);
+                if (l_判定[i].A_順)
+                {
+                    l_結果.Add(l_塩基列);
+                }
+
+                if (l_判定[i].A_逆)
+                {
+                    l_結果.Add(Util.V_逆相補(l_塩基列).ToArray());
+                }
+            }
+
+            return l_結果;
+        }
+
+        /// <summary>
+        /// 作業域に読み込んだ k-mer (p_Is逆 なら逆相補) が開始点か (Is 開始 kmer と同じ判定、k &gt; 128)
+        /// </summary>
+        /// <param name="p_作業域">k-mer と逆相補を読み込んだ作業域</param>
+        /// <param name="p_Is逆">逆相補の向きを調べるか</param>
+        /// <returns>入次数が 1 でないか、唯一の予測元の出次数が 1 でなければ true</returns>
+        private bool Is開始kmer_大(大きいkの作業域 p_作業域, bool p_Is逆)
+        {
+            var (l_順, l_逆) = p_Is逆 ? (p_作業域.A_逆, p_作業域.A_順) : (p_作業域.A_順, p_作業域.A_逆);
+            var l_件数 = 0;
+            var l_一致した塩基 = 0;
+            for (var b = 0; b < 4; b++)
+            {
+                p_作業域.V_前へ足す(l_順, b, p_作業域.A_候補);
+                p_作業域.V_後ろへ足す(l_逆, 3 - b, p_作業域.A_候補の逆);
+                if (this._信頼kmer_大!.ContainsKey(p_作業域.Get_小さい方の鍵(p_作業域.A_候補, p_作業域.A_候補の逆)))
+                {
+                    l_件数++;
+                    l_一致した塩基 = b;
+                }
+            }
+
+            if (l_件数 != 1)
+            {
+                return true;
+            }
+
+            p_作業域.V_前へ足す(l_順, l_一致した塩基, p_作業域.A_予測元);
+            p_作業域.V_後ろへ足す(l_逆, 3 - l_一致した塩基, p_作業域.A_予測元の逆);
+            var l_出次数 = 0;
+            for (var c = 0; c < 4; c++)
+            {
+                p_作業域.V_後ろへ足す(p_作業域.A_予測元, c, p_作業域.A_候補);
+                p_作業域.V_前へ足す(p_作業域.A_予測元の逆, 3 - c, p_作業域.A_候補の逆);
+                if (this._信頼kmer_大!.ContainsKey(p_作業域.Get_小さい方の鍵(p_作業域.A_候補, p_作業域.A_候補の逆)))
                 {
                     l_出次数++;
                 }

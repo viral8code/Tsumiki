@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Tsumiki.Commons;
 
 namespace Tsumiki.Utilities
@@ -90,6 +91,11 @@ namespace Tsumiki.Utilities
         private readonly int _パック長;
 
         /// <summary>
+        /// 詰めた値で引くときの作業用の鍵 (シャードの錠の中でだけ使う)
+        /// </summary>
+        private readonly byte[] _引く鍵;
+
+        /// <summary>
         /// フラッシュ閾値
         /// </summary>
         private readonly int _フラッシュ閾値;
@@ -142,6 +148,7 @@ namespace Tsumiki.Utilities
             this._一時ディレクトリ = p_一時ディレクトリ;
             this._k長 = p_k長;
             this._パック長 = (this._k長 + 3) / 4;
+            this._引く鍵 = new byte[this._パック長];
             var l_総予算 = ConfigurationManager.A_実行時引数.A_メモリ予算バイト数;
             var l_シャードあたりの予算 = l_総予算 / Math.Max(1, p_シャード数);
             this._フラッシュ閾値 = (int)Math.Max(1_024L, Math.Min(int.MaxValue, l_シャードあたりの予算 / Get_エントリあたりのバイト数(this._k長)));
@@ -194,6 +201,27 @@ namespace Tsumiki.Utilities
             }
 
             this._バッファ[p_パック済みkmer] = 1UL;
+            if (this.Is閾値到達())
+            {
+                this.V_フラッシュ();
+            }
+        }
+
+        /// <summary>
+        /// 詰めた値の k-mer を 1 件登録する (作業用の鍵で引き、新しい k-mer のときだけ写して入れる。V_登録_パック済み と同じ結果)
+        /// </summary>
+        /// <param name="p_パック済みkmer">パック長ぶんの詰めた値</param>
+        public void V_登録_パック済み(ReadOnlySpan<byte> p_パック済みkmer)
+        {
+            p_パック済みkmer.CopyTo(this._引く鍵);
+            ref var l_出現回数 = ref CollectionsMarshal.GetValueRefOrNullRef(this._バッファ, this._引く鍵);
+            if (!Unsafe.IsNullRef(ref l_出現回数))
+            {
+                l_出現回数++;
+                return;
+            }
+
+            this._バッファ[p_パック済みkmer.ToArray()] = 1UL;
             if (this.Is閾値到達())
             {
                 this.V_フラッシュ();

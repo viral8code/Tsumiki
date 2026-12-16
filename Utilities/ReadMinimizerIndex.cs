@@ -1,4 +1,5 @@
-﻿using Tsumiki.Commons;
+﻿using System.Buffers;
+using Tsumiki.Commons;
 
 namespace Tsumiki.Utilities
 {
@@ -827,43 +828,69 @@ namespace Tsumiki.Utilities
         /// <param name="p_長さ">区間の長さ</param>
         /// <param name="p_窓の種数">minimizer を選ぶ窓の種数</param>
         /// <param name="p_渡し先">minimizer の正準値と位置を受け取る処理</param>
-        private static void V_集める_minimizer(ulong[] p_語, long p_開始, int p_長さ, int p_窓の種数, Action<uint, long> p_渡し先)
+        internal static void V_集める_minimizer(ulong[] p_語, long p_開始, int p_長さ, int p_窓の種数, Action<uint, long> p_渡し先)
         {
             var l_種数 = p_長さ - C_種長 + 1;
-            var l_正準値 = new uint[l_種数];
-            var l_ハッシュ = new ulong[l_種数];
-            var l_順 = 0UL;
-            var l_逆 = 0UL;
-            for (var i = 0; i < p_長さ; i++)
+            if (l_種数 < p_窓の種数)
             {
-                var l_文字 = Get_文字(p_語, p_開始 + i);
-                l_順 = ((l_順 << 2) | (uint)l_文字) & C_種のマスク;
-                l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (C_種長 - 1)));
-                if (i >= C_種長 - 1)
-                {
-                    var l_値 = (uint)Math.Min(l_順, l_逆);
-                    l_正準値[i - C_種長 + 1] = l_値;
-                    l_ハッシュ[i - C_種長 + 1] = Get_ハッシュ(l_値);
-                }
+                return;
             }
 
-            var l_前 = -1;
-            for (var l_窓 = 0; l_窓 + p_窓の種数 <= l_種数; l_窓++)
+            var l_正準値 = ArrayPool<uint>.Shared.Rent(l_種数);
+            var l_ハッシュ = ArrayPool<ulong>.Shared.Rent(l_種数);
+            var l_キュー = ArrayPool<int>.Shared.Rent(l_種数);
+            try
             {
-                var l_最小位置 = l_窓;
-                for (var j = l_窓 + 1; j < l_窓 + p_窓の種数; j++)
+                var l_順 = 0UL;
+                var l_逆 = 0UL;
+                for (var i = 0; i < p_長さ; i++)
                 {
-                    if (l_ハッシュ[j] < l_ハッシュ[l_最小位置])
+                    var l_文字 = Get_文字(p_語, p_開始 + i);
+                    l_順 = ((l_順 << 2) | (uint)l_文字) & C_種のマスク;
+                    l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (C_種長 - 1)));
+                    if (i >= C_種長 - 1)
                     {
-                        l_最小位置 = j;
+                        var l_値 = (uint)Math.Min(l_順, l_逆);
+                        l_正準値[i - C_種長 + 1] = l_値;
+                        l_ハッシュ[i - C_種長 + 1] = Get_ハッシュ(l_値);
                     }
                 }
 
-                if (l_最小位置 != l_前)
+                var l_前 = -1;
+                var l_頭 = 0;
+                var l_尾 = 0;
+                for (var j = 0; j < l_種数; j++)
                 {
-                    p_渡し先(l_正準値[l_最小位置], p_開始 + l_最小位置);
-                    l_前 = l_最小位置;
+                    while (l_尾 > l_頭 && l_ハッシュ[l_キュー[l_尾 - 1]] > l_ハッシュ[j])
+                    {
+                        l_尾--;
+                    }
+
+                    l_キュー[l_尾++] = j;
+                    var l_窓 = j - p_窓の種数 + 1;
+                    if (l_窓 < 0)
+                    {
+                        continue;
+                    }
+
+                    while (l_キュー[l_頭] < l_窓)
+                    {
+                        l_頭++;
+                    }
+
+                    var l_最小位置 = l_キュー[l_頭];
+                    if (l_最小位置 != l_前)
+                    {
+                        p_渡し先(l_正準値[l_最小位置], p_開始 + l_最小位置);
+                        l_前 = l_最小位置;
+                    }
                 }
+            }
+            finally
+            {
+                ArrayPool<uint>.Shared.Return(l_正準値);
+                ArrayPool<ulong>.Shared.Return(l_ハッシュ);
+                ArrayPool<int>.Shared.Return(l_キュー);
             }
         }
 
@@ -954,7 +981,7 @@ namespace Tsumiki.Utilities
         /// </summary>
         /// <param name="p_値">正準値</param>
         /// <returns></returns>
-        private static ulong Get_ハッシュ(uint p_値)
+        internal static ulong Get_ハッシュ(uint p_値)
         {
             var l_値 = (ulong)p_値;
             l_値 ^= l_値 >> 33;
