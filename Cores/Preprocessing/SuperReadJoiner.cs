@@ -99,8 +99,8 @@ namespace Tsumiki.Cores.Preprocessing
             var l_曖昧で捨てた数 = 0;
             var l_出力済みの区切り = 0UL;
             Logger.V_出力(メッセージID.SuperRead橋渡し開始);
-            using var l_読み込み1 = new FastqReader(p_順リードのパス);
-            using var l_読み込み2 = new FastqReader(p_逆リードのパス);
+            using var l_読み込み1 = 塩基列控え.Get_塩基列(p_順リードのパス).GetEnumerator();
+            using var l_読み込み2 = 塩基列控え.Get_塩基列(p_逆リードのパス).GetEnumerator();
             using var l_書き出し = p_重なり結合の出力パス is null ? null : new FastqWriter(p_重なり結合の出力パス);
             var l_統合結果群 = new (string? A_配列, bool A_Is重なり結合, int A_曖昧で捨てた数)[C_バッチサイズ];
             var l_引き継ぎ群 = new 引き継ぎ配列?[C_バッチサイズ];
@@ -357,7 +357,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_読み込み1">read1 の読み込み</param>
         /// <param name="p_読み込み2">read2 の読み込み</param>
         /// <returns>読み込んだ配列の組、読み終えていれば空</returns>
-        private static (string[] A_順リード配列群, string[] A_逆リード配列群) Get_ペアの束(FastqReader p_読み込み1, FastqReader p_読み込み2)
+        private static (string[] A_順リード配列群, string[] A_逆リード配列群) Get_ペアの束(IEnumerator<string> p_読み込み1, IEnumerator<string> p_読み込み2)
         {
             var l_読み込み1 = Task.Run(() => Get_配列の束(p_読み込み1));
             var l_比較配列群 = Get_配列の束(p_読み込み2);
@@ -371,12 +371,12 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         /// <param name="p_読み込み">読み込み</param>
         /// <returns>読み込んだ配列</returns>
-        private static List<string> Get_配列の束(FastqReader p_読み込み)
+        private static List<string> Get_配列の束(IEnumerator<string> p_読み込み)
         {
             List<string> l_束 = new(C_バッチサイズ);
-            while (l_束.Count < C_バッチサイズ && p_読み込み.Has続き())
+            while (l_束.Count < C_バッチサイズ && p_読み込み.MoveNext())
             {
-                l_束.Add(p_読み込み.Get_次のレコード().A_配列);
+                l_束.Add(p_読み込み.Current);
             }
 
             return l_束;

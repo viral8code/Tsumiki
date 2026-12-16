@@ -5,7 +5,7 @@ using Tsumiki.Utilities;
 namespace Tsumiki.IO
 {
     /// <summary>
-    /// FASTQ の塩基列だけを詰めた控えを作り、2 回目からは FASTQ を読まずに塩基列を返す
+    /// FASTQ の ID と塩基列を詰めた控えを作り、2 回目からは FASTQ を読まずに返す
     /// </summary>
     internal static class 塩基列控え
     {
@@ -47,6 +47,11 @@ namespace Tsumiki.IO
         private const string C_塩基の並び = "ACGT";
 
         /// <summary>
+        /// 品質の文字を 1 つも見ていないときの最小値 (どの文字より大きい)
+        /// </summary>
+        private const int C_品質を見ていない最小値 = char.MaxValue + 1;
+
+        /// <summary>
         /// パスの大文字小文字を区別するかは OS で違う
         /// </summary>
         private static readonly StringComparer C_パスの比較 = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -61,9 +66,9 @@ namespace Tsumiki.IO
         #region 内部変数
 
         /// <summary>
-        /// 元のパスごとの、作り終えた控えの場所と、作ったときの元ファイルの版
+        /// 元のパスごとの、作り終えた控えの場所と、作ったときの元ファイルの版と、品質の文字の最小値
         /// </summary>
-        private static readonly ConcurrentDictionary<string, (string A_控えパス, (long A_長さ, DateTime A_更新時刻) A_版)> _控え群 = new(C_パスの比較);
+        private static readonly ConcurrentDictionary<string, (string A_控えパス, (long A_長さ, DateTime A_更新時刻) A_版, int A_最小品質)> _控え群 = new(C_パスの比較);
 
         /// <summary>
         /// 控えを作っている途中の元のパス
@@ -95,23 +100,30 @@ namespace Tsumiki.IO
         /// <returns>塩基列の並び</returns>
         public static IEnumerable<string> Get_塩基列(string p_パス)
         {
-            if (A_置き場所 is null)
-            {
-                return Get_FASTQの塩基列(p_パス);
-            }
+            return Get_記録列(p_パス, false).Select(static x => x.A_配列);
+        }
 
-            var l_キー = Path.GetFullPath(p_パス);
-            if (_控え群.TryGetValue(l_キー, out var l_控え))
-            {
-                if (l_控え.A_版 == Get_版(p_パス))
-                {
-                    return Get_控えの塩基列(l_控え.A_控えパス);
-                }
+        /// <summary>
+        /// FASTQ の ID と塩基列を先頭から順に返す
+        /// </summary>
+        /// <param name="p_パス">FASTQ のパス</param>
+        /// <returns>ID (FASTQ の見出しの行) と塩基列の並び</returns>
+        public static IEnumerable<(string A_ID, string A_配列)> Get_ID付き塩基列(string p_パス)
+        {
+            return Get_記録列(p_パス, true);
+        }
 
-                V_無効化(p_パス);
-            }
-
-            return _作成中.TryAdd(l_キー, 0) ? Get_控えながらの塩基列(p_パス, l_キー) : Get_FASTQの塩基列(p_パス);
+        /// <summary>
+        /// 作り終えた控えがあり、品質の文字がどれも下限以上のときだけ、控えから塩基列を返す
+        /// </summary>
+        /// <param name="p_パス">FASTQ のパス</param>
+        /// <param name="p_品質下限">品質の文字の下限 (これより小さい文字の塩基を N にする読み手の下限)</param>
+        /// <returns>控えの塩基列の並び、控えが無いか下限より小さい品質の文字があれば null</returns>
+        public static IEnumerable<string>? Get_品質の下限を満たす控えの塩基列(string p_パス, int p_品質下限)
+        {
+            return A_置き場所 is not null && _控え群.TryGetValue(Path.GetFullPath(p_パス), out var l_控え) && l_控え.A_版 == Get_版(p_パス) && l_控え.A_最小品質 >= p_品質下限
+                ? Get_控えの記録列(l_控え.A_控えパス, false).Select(static x => x.A_配列)
+                : null;
         }
 
         /// <summary>
@@ -156,29 +168,58 @@ namespace Tsumiki.IO
         #region 内部メソッド
 
         /// <summary>
-        /// FASTQ を読んで塩基列を返す
+        /// 控えがあれば控えから、無ければ FASTQ を読みながら控えを作って、ID と塩基列を返す
+        /// </summary>
+        /// <param name="p_パス">FASTQ のパス</param>
+        /// <param name="p_IsIDも">控えから ID も読むか (読まなければ ID は空文字)</param>
+        /// <returns></returns>
+        private static IEnumerable<(string A_ID, string A_配列)> Get_記録列(string p_パス, bool p_IsIDも)
+        {
+            if (A_置き場所 is null)
+            {
+                return Get_FASTQの記録列(p_パス);
+            }
+
+            var l_キー = Path.GetFullPath(p_パス);
+            if (_控え群.TryGetValue(l_キー, out var l_控え))
+            {
+                if (l_控え.A_版 == Get_版(p_パス))
+                {
+                    return Get_控えの記録列(l_控え.A_控えパス, p_IsIDも);
+                }
+
+                V_無効化(p_パス);
+            }
+
+            return _作成中.TryAdd(l_キー, 0) ? Get_控えながらの記録列(p_パス, l_キー) : Get_FASTQの記録列(p_パス);
+        }
+
+        /// <summary>
+        /// FASTQ を読んで ID と塩基列を返す
         /// </summary>
         /// <param name="p_パス">FASTQ のパス</param>
         /// <returns></returns>
-        private static IEnumerable<string> Get_FASTQの塩基列(string p_パス)
+        private static IEnumerable<(string A_ID, string A_配列)> Get_FASTQの記録列(string p_パス)
         {
             using var l_読み込み = new FastqReader(p_パス);
             while (l_読み込み.Has続き())
             {
-                yield return l_読み込み.Get_次のレコード().A_配列;
+                var (l_ID, l_配列, _) = l_読み込み.Get_次のレコード();
+                yield return (l_ID, l_配列);
             }
         }
 
         /// <summary>
-        /// FASTQ を読んで塩基列を返しながら控えを書き、最後まで読めたら控えを登録する
+        /// FASTQ を読んで ID と塩基列を返しながら控えを書き、最後まで読めたら品質の文字の最小値と一緒に控えを登録する
         /// </summary>
         /// <param name="p_パス">FASTQ のパス</param>
         /// <param name="p_キー">控え群のキー</param>
         /// <returns></returns>
-        private static IEnumerable<string> Get_控えながらの塩基列(string p_パス, string p_キー)
+        private static IEnumerable<(string A_ID, string A_配列)> Get_控えながらの記録列(string p_パス, string p_キー)
         {
             var l_版 = Get_版(p_パス);
             var l_控えパス = Path.Combine(A_置き場所!, $"{Interlocked.Increment(ref _通し番号)}{C_控えの拡張子}");
+            var l_最小品質 = C_品質を見ていない最小値;
             var l_Is完了 = false;
             try
             {
@@ -188,11 +229,14 @@ namespace Tsumiki.IO
                 }
 
                 using (var l_書き込み = new BufferedStream(中間データ置き場.Get_書込ストリーム(l_控えパス), C_バッファの大きさ))
+                using (var l_読み込み = new FastqReader(p_パス))
                 {
-                    foreach (var l_配列 in Get_FASTQの塩基列(p_パス))
+                    while (l_読み込み.Has続き())
                     {
-                        V_書込_1本(l_書き込み, l_配列);
-                        yield return l_配列;
+                        var (l_ID, l_配列, l_クオリティ) = l_読み込み.Get_次のレコード();
+                        l_最小品質 = Get_最小値(l_クオリティ, l_最小品質);
+                        V_書込_1本(l_書き込み, l_ID, l_配列);
+                        yield return (l_ID, l_配列);
                     }
                 }
 
@@ -202,7 +246,7 @@ namespace Tsumiki.IO
             {
                 if (l_Is完了 && Get_版(p_パス) == l_版)
                 {
-                    _控え群[p_キー] = (l_控えパス, l_版);
+                    _控え群[p_キー] = (l_控えパス, l_版, l_最小品質);
                 }
                 else
                 {
@@ -214,16 +258,26 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
-        /// 控えから塩基列を返す
+        /// 控えから ID と塩基列を返す
         /// </summary>
         /// <param name="p_控えパス">控えのパス</param>
+        /// <param name="p_IsIDも">ID も文字列に戻すか (戻さなければ空文字)</param>
         /// <returns></returns>
-        private static IEnumerable<string> Get_控えの塩基列(string p_控えパス)
+        private static IEnumerable<(string A_ID, string A_配列)> Get_控えの記録列(string p_控えパス, bool p_IsIDも)
         {
             using var l_読み込み = new BufferedStream(中間データ置き場.Get_読込ストリーム(p_控えパス), C_バッファの大きさ);
             var l_バッファ = new byte[256];
-            while (Get_可変長整数(l_読み込み) is { } l_頭)
+            while (Get_可変長整数(l_読み込み) is { } l_ID長)
             {
+                var l_IDバイト数 = (int)l_ID長;
+                if (l_バッファ.Length < l_IDバイト数)
+                {
+                    l_バッファ = new byte[l_IDバイト数];
+                }
+
+                l_読み込み.ReadExactly(l_バッファ, 0, l_IDバイト数);
+                var l_ID = p_IsIDも ? Encoding.UTF8.GetString(l_バッファ, 0, l_IDバイト数) : string.Empty;
+                var l_頭 = Get_可変長整数(l_読み込み) ?? throw new InvalidDataException(C_項目_塩基列の控えが途中で切れている);
                 var l_長さ = (int)(l_頭 >> 1);
                 var l_Isそのまま = (l_頭 & C_そのままの目印) != 0UL;
                 var l_バイト数 = l_Isそのまま ? l_長さ : (l_長さ + C_バイトあたりの塩基数 - 1) / C_バイトあたりの塩基数;
@@ -233,17 +287,38 @@ namespace Tsumiki.IO
                 }
 
                 l_読み込み.ReadExactly(l_バッファ, 0, l_バイト数);
-                yield return l_Isそのまま ? Encoding.UTF8.GetString(l_バッファ, 0, l_バイト数) : Get_展開済み(l_バッファ, l_長さ);
+                yield return (l_ID, l_Isそのまま ? Encoding.UTF8.GetString(l_バッファ, 0, l_バイト数) : Get_展開済み(l_バッファ, l_長さ));
             }
         }
 
         /// <summary>
-        /// 1 本の塩基列を控えに書く
+        /// 品質の文字列の最小の文字と、今までの最小値の小さい方
+        /// </summary>
+        /// <param name="p_クオリティ">品質の文字列</param>
+        /// <param name="p_今の最小値">今までの最小値</param>
+        /// <returns></returns>
+        private static int Get_最小値(ReadOnlySpan<char> p_クオリティ, int p_今の最小値)
+        {
+            while (p_今の最小値 > 0 && p_クオリティ.IndexOfAnyInRange('\0', (char)(p_今の最小値 - 1)) is var l_位置 and >= 0)
+            {
+                p_今の最小値 = p_クオリティ[l_位置];
+                p_クオリティ = p_クオリティ[(l_位置 + 1)..];
+            }
+
+            return p_今の最小値;
+        }
+
+        /// <summary>
+        /// 1 本の ID と塩基列を控えに書く
         /// </summary>
         /// <param name="p_書き込み">書き込み先</param>
+        /// <param name="p_ID">ID</param>
         /// <param name="p_配列">塩基列</param>
-        private static void V_書込_1本(Stream p_書き込み, string p_配列)
+        private static void V_書込_1本(Stream p_書き込み, string p_ID, string p_配列)
         {
+            var l_IDバイト列 = Encoding.UTF8.GetBytes(p_ID);
+            V_書込_可変長整数(p_書き込み, (ulong)l_IDバイト列.Length);
+            p_書き込み.Write(l_IDバイト列);
             if (!Is詰められる(p_配列))
             {
                 var l_バイト列 = Encoding.UTF8.GetBytes(p_配列);
