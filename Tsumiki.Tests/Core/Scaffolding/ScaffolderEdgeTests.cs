@@ -58,6 +58,18 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 較正器が使えず、どの候補も比が 0・期待本数が分からないときは、生の支持数の優勢で決めること (どれも採らないことにしない)
+        /// </summary>
+        [Fact]
+        public void Get_優勢な候補_較正器が使えないときは生の支持数で決める()
+        {
+            var l_結果 = Scaffolder.Get_優勢な候補([V_構築_scaffold候補(4, 30UL, 0D), V_構築_scaffold候補(6, 3UL, 0D)], p_優勢閾値: 0.8M, p_最小証拠数: 2UL);
+            Assert.NotNull(l_結果);
+            Assert.Equal(4, l_結果!.Value.A_行き先);
+            Assert.Null(Scaffolder.Get_優勢な候補([V_構築_scaffold候補(4, 30UL, 0D), V_構築_scaffold候補(6, 20UL, 0D)], p_優勢閾値: 0.8M, p_最小証拠数: 2UL));
+        }
+
+        /// <summary>
         /// 本数が少なくても、その場所で期待される本数に見合っていれば採ること
         /// </summary>
         [Fact]
@@ -429,11 +441,11 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_行き先">繋ぐ先の頂点</param>
         /// <param name="p_支持数">支持したペアの数</param>
         /// <param name="p_期待比">理想本数に対する比</param>
-        /// <param name="p_期待本数">理想本数モデルによる期待本数 (既定は NaN、つまり理想本数モデルが無い)</param>
+        /// <param name="p_期待本数">理想本数モデルによる期待本数 (省くと、本番と同じに支持数 ÷ 比。比が 0 なら NaN、つまり理想本数モデルが無い)</param>
         /// <returns>scaffold の候補</returns>
-        private static Scaffold候補 V_構築_scaffold候補(int p_行き先, ulong p_支持数, double p_期待比, double p_期待本数 = double.NaN)
+        private static Scaffold候補 V_構築_scaffold候補(int p_行き先, ulong p_支持数, double p_期待比, double? p_期待本数 = null)
         {
-            return new Scaffold候補(p_行き先, p_支持数, 300, p_期待比, p_期待本数);
+            return new Scaffold候補(p_行き先, p_支持数, 300, p_期待比, p_期待本数 ?? (p_期待比 > 0D ? p_支持数 / p_期待比 : double.NaN));
         }
 
         #endregion

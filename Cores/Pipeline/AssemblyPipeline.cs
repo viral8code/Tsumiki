@@ -265,7 +265,7 @@ namespace Tsumiki.Cores.Pipeline
                 var l_contig検査 = AssemblyValidator.Get_検査結果(l_contigパス, l_kmerインデックス, p_k長, l_コピー数推定.A_単一コピー基準値);
                 AssemblyValidator.V_出力_検査結果(C_項目_contigs, l_contig検査);
                 Logger.V_出力_タイムスタンプ();
-                V_用意_次段引き継ぎ(p_次への引き継ぎ, l_contigパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス);
+                V_用意_次段引き継ぎ(p_次への引き継ぎ, l_contigパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長);
                 var l_contigのみの結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, null, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, p_引数.A_IsGFA出力 ? l_GFAパス : null, l_contig検査, l_コピー数推定.A_基準の出所);
                 V_保存_チェックポイント(l_作業ディレクトリ, p_k長);
                 return l_contigのみの結果;
@@ -309,19 +309,29 @@ namespace Tsumiki.Cores.Pipeline
         {
             V_複製(p_結果.A_unitigパス, Path.Combine(p_出力ディレクトリ, C_Unitigファイル名));
             V_複製(p_結果.A_contigパス, Path.Combine(p_出力ディレクトリ, C_Contigファイル名));
-            if (p_結果.A_scaffoldパス is { } l_scaffoldパス)
-            {
-                V_複製(l_scaffoldパス, Path.Combine(p_出力ディレクトリ, Consts.Scaffoldファイル名));
-            }
-
-            if (p_結果.A_GFAパス is { } l_GFAパス)
-            {
-                V_複製(l_GFAパス, Path.Combine(p_出力ディレクトリ, Consts.GFAファイル名));
-            }
+            V_複製か削除(p_結果.A_scaffoldパス, Path.Combine(p_出力ディレクトリ, Consts.Scaffoldファイル名));
+            V_複製か削除(p_結果.A_GFAパス, Path.Combine(p_出力ディレクトリ, Consts.GFAファイル名));
 
             var l_最終パス = Path.Combine(p_出力ディレクトリ, C_最終アセンブリファイル名);
             V_複製(p_結果.A_最終パス, l_最終パス);
             return l_最終パス;
+        }
+
+        /// <summary>
+        /// 元があれば複製し、無ければ前の実行 (再開の元) が残した複製先を消す (古い成果物を今の成果物として使わないため)
+        /// </summary>
+        /// <param name="p_元">複製元、無ければ null</param>
+        /// <param name="p_先">複製先</param>
+        private static void V_複製か削除(string? p_元, string p_先)
+        {
+            if (p_元 is not null)
+            {
+                V_複製(p_元, p_先);
+            }
+            else if (File.Exists(p_先))
+            {
+                File.Delete(p_先);
+            }
         }
 
         /// <summary>

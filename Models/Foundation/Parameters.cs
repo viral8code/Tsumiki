@@ -309,9 +309,14 @@ namespace Tsumiki.Models.Foundation
         public IReadOnlyList<(string A_順リード, string A_逆リード)> A_ライブラリ群 => this._差し替えたライブラリ群 ?? this.Get_入力からのライブラリ群();
 
         /// <summary>
-        /// ライブラリの数
+        /// ライブラリの数 (-1・-2 の組と、-s のシングルエンドを合わせた数。A_ライブラリ群 の件数)
         /// </summary>
-        public int A_ライブラリ数 => this._順リードのパス群.Count;
+        public int A_ライブラリ数 => this.A_ライブラリ群.Count;
+
+        /// <summary>
+        /// -1 で指定したリードのファイルの数
+        /// </summary>
+        public int A_順リードの指定数 => this._順リードのパス群.Count;
 
         /// <summary>
         /// ペアを持つライブラリがあるか

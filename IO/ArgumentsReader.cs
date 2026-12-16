@@ -205,7 +205,7 @@ namespace Tsumiki.IO
                 l_引数.A_逆リードのパス = string.Empty;
             }
 
-            if (l_引数.A_ライブラリ数 == 0)
+            if (l_引数.A_順リードの指定数 == 0)
             {
                 Logger.V_出力_エラー(Logger.Get_メソッド名(), new ArgumentException(C_リードパス未指定メッセージ));
                 throw new ArgumentException(C_リードパス未指定メッセージ);

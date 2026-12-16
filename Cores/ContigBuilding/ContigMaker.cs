@@ -276,7 +276,7 @@ namespace Tsumiki.Core
                     continue;
                 }
 
-                var l_始点長 = this._unitig長.GetValueOrDefault(v >> 1, 0);
+                var l_始点長 = this._unitig配列[v].Length;
                 var l_最良 = -1;
                 var l_最良の生本数 = 0UL;
                 var l_最良の正規化 = double.NegativeInfinity;
@@ -284,7 +284,7 @@ namespace Tsumiki.Core
                 foreach (var w in l_出辺)
                 {
                     var l_件数 = p_支持.GetValueOrDefault((v, w));
-                    var l_終点長 = this._unitig長.GetValueOrDefault(w >> 1, 0);
+                    var l_終点長 = this._unitig配列[w].Length;
                     var l_正規化 = p_較正器.A_Is使用可能 ? p_較正器.Get_正規化済み支持(l_件数, l_始点長, l_終点長, p_ギャップ長: 0) : l_件数;
                     l_正規化合計 += l_正規化;
                     if (l_正規化 > l_最良の正規化)
