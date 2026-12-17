@@ -1322,7 +1322,7 @@ namespace Tsumiki.Utilities
         private static void V_走査_エントリ(統合済みの件 p_置き場所, int p_パック長, Action<ReadOnlySpan<byte>, ulong> p_処理)
         {
             using var l_読み込み = new エントリ読み込み(p_置き場所.Get_読込ストリーム(), p_パック長);
-            while (l_読み込み.Has項目)
+            while (l_読み込み.A_Has項目)
             {
                 p_処理(l_読み込み.A_キー, l_読み込み.A_出現回数);
                 l_読み込み.V_進む();

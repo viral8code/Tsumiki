@@ -211,7 +211,7 @@ namespace Tsumiki.IO
                 throw new ArgumentException(C_リードパス未指定メッセージ);
             }
 
-            if (!l_引数.Isライブラリ数が一致)
+            if (!l_引数.A_Isライブラリ数が一致)
             {
                 var l_例外 = new ArgumentException(C_ペアライブラリ数不一致メッセージ);
                 Logger.V_出力_エラー(Logger.Get_メソッド名(), l_例外);

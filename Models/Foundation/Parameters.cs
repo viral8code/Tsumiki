@@ -326,7 +326,7 @@ namespace Tsumiki.Models.Foundation
         /// <summary>
         /// リード 1 と 2 でライブラリの数が揃っているか
         /// </summary>
-        public bool Isライブラリ数が一致 => this._逆リードのパス群.Count is 0 || this._逆リードのパス群.Count == this._順リードのパス群.Count;
+        public bool A_Isライブラリ数が一致 => this._逆リードのパス群.Count is 0 || this._逆リードのパス群.Count == this._順リードのパス群.Count;
 
         /// <summary>
         /// ライブラリごとの代表リード長 (観測値)

@@ -389,7 +389,7 @@ namespace Tsumiki.Utilities
         private static void V_走査(統合済みの件 p_置き場所, int p_パック長, Action<ulong> p_最後の件)
         {
             using var l_読み込み = new エントリ読み込み(p_置き場所.Get_読込ストリーム(), p_パック長);
-            while (l_読み込み.Has項目)
+            while (l_読み込み.A_Has項目)
             {
                 p_最後の件(l_読み込み.A_出現回数);
                 l_読み込み.V_進む();
@@ -593,7 +593,7 @@ namespace Tsumiki.Utilities
                 var l_件数 = 0;
                 for (var i = 0; i < l_読み込み群.Length; i++)
                 {
-                    if (l_読み込み群[i].Has項目)
+                    if (l_読み込み群[i].A_Has項目)
                     {
                         l_ヒープ[l_件数++] = i;
                     }
@@ -615,7 +615,7 @@ namespace Tsumiki.Utilities
                         var l_読み込み = l_読み込み群[l_ヒープ[0]];
                         l_出現回数 += l_読み込み.A_出現回数;
                         l_読み込み.V_進む();
-                        if (!l_読み込み.Has項目)
+                        if (!l_読み込み.A_Has項目)
                         {
                             l_ヒープ[0] = l_ヒープ[--l_件数];
                         }

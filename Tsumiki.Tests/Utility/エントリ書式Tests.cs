@@ -75,13 +75,13 @@ namespace Tsumiki.Tests.Utility
             using var l_読み込み = new エントリ読み込み(l_流れ, p_パック長);
             foreach (var (l_キー, l_出現回数) in l_件群)
             {
-                Assert.True(l_読み込み.Has項目);
+                Assert.True(l_読み込み.A_Has項目);
                 Assert.True(l_読み込み.A_キー.SequenceEqual(l_キー));
                 Assert.Equal(l_出現回数, l_読み込み.A_出現回数);
                 l_読み込み.V_進む();
             }
 
-            Assert.False(l_読み込み.Has項目);
+            Assert.False(l_読み込み.A_Has項目);
         }
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace Tsumiki.Tests.Utility
         public void V_空の流れからは何も読めない()
         {
             using var l_読み込み = new エントリ読み込み(new MemoryStream(), 6);
-            Assert.False(l_読み込み.Has項目);
+            Assert.False(l_読み込み.A_Has項目);
         }
 
         #endregion

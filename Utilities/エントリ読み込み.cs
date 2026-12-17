@@ -63,7 +63,7 @@
         /// <summary>
         /// 今の件があるか
         /// </summary>
-        public bool Has項目 { get; private set; }
+        public bool A_Has項目 { get; private set; }
 
         /// <summary>
         /// 今の件の k-mer
@@ -135,7 +135,7 @@
                 l_回数の長さ = エントリ書式.Get_回数の長さ(this._バッファ.AsSpan(this._位置 + this._パック長, this._有効長 - this._位置 - this._パック長), out l_出現回数);
             }
 
-            this.Has項目 = l_回数の長さ > 0;
+            this.A_Has項目 = l_回数の長さ > 0;
             this.A_出現回数 = l_出現回数;
             this._次の位置 = this._位置 + this._パック長 + l_回数の長さ;
         }

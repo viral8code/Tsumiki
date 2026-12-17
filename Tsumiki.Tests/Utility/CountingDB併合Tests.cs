@@ -217,7 +217,7 @@ namespace Tsumiki.Tests.Utility
             var l_件数 = 0;
             using (var l_読み込み = new エントリ読み込み(l_結果.Get_読込ストリーム(), l_パック長))
             {
-                for (; l_読み込み.Has項目; l_読み込み.V_進む())
+                for (; l_読み込み.A_Has項目; l_読み込み.V_進む())
                 {
                     Assert.True(l_件数 < l_期待の並び.Count, "期待より件が多い");
                     CountingDB.V_変換_パック済みバイト列(l_期待の並び[l_件数].Key, p_k長, l_バイト列);
@@ -265,7 +265,7 @@ namespace Tsumiki.Tests.Utility
             byte[]? l_前のキー = null;
             using (var l_読み込み = new エントリ読み込み(l_結果.Get_読込ストリーム(), (p_k長 + 3) / 4))
             {
-                for (; l_読み込み.Has項目; l_読み込み.V_進む())
+                for (; l_読み込み.A_Has項目; l_読み込み.V_進む())
                 {
                     Assert.True(l_前のキー is null || l_読み込み.A_キー.SequenceCompareTo(l_前のキー) > 0, $"{l_件数} 件目のキーが昇順でない");
                     l_前のキー = l_読み込み.A_キー.ToArray();
