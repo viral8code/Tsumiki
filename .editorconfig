@@ -19,3 +19,92 @@ trim_trailing_whitespace = true
 end_of_line = crlf
 charset = utf-8-bom
 indent_size = 4
+
+# EnforceCodeStyleInBuild を csproj で true にしたとき、ビルドでも以下を検査する
+
+###############################################################################
+# 書き方
+###############################################################################
+
+# this. を付ける (例: this.A_調べた位置数)
+dotnet_style_qualification_for_field = true:warning
+dotnet_style_qualification_for_property = true:warning
+
+# ローカル関数は使わない
+csharp_style_prefer_local_over_anonymous_function = false:warning
+
+# using static Tsumiki.Commons.Consts は使わない (Consts.～ で参照) は規則では検出できない
+
+# 波括弧と改行
+csharp_prefer_braces = true:warning
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+
+###############################################################################
+# 命名 (命名規約.md)
+#
+# 細かい規則ほど上に置く (新しい SDK は自動で並べ替えるが、念のため)
+###############################################################################
+
+## 定数 (const) には C_
+dotnet_naming_symbols.定数.applicable_kinds = field, local
+dotnet_naming_symbols.定数.applicable_accessibilities = *
+dotnet_naming_symbols.定数.required_modifiers = const
+dotnet_naming_style.C接頭辞.required_prefix = C_
+dotnet_naming_style.C接頭辞.capitalization = pascal_case
+dotnet_naming_rule.定数はC接頭辞.symbols = 定数
+dotnet_naming_rule.定数はC接頭辞.style = C接頭辞
+dotnet_naming_rule.定数はC接頭辞.severity = warning
+
+## public プロパティには A_ (record の位置パラメータも public プロパティになる)
+dotnet_naming_symbols.公開プロパティ.applicable_kinds = property
+dotnet_naming_symbols.公開プロパティ.applicable_accessibilities = public
+dotnet_naming_style.A接頭辞.required_prefix = A_
+dotnet_naming_style.A接頭辞.capitalization = pascal_case
+dotnet_naming_rule.公開プロパティはA接頭辞.symbols = 公開プロパティ
+dotnet_naming_rule.公開プロパティはA接頭辞.style = A接頭辞
+dotnet_naming_rule.公開プロパティはA接頭辞.severity = warning
+
+## private static readonly は検査しない (「定数扱い C_」と「錠など _」が混ざり、宣言の形では見分けられない)
+## 下の private フィールドの決まりより上に置き、先に当てる
+dotnet_naming_symbols.非公開の静的読み取り専用.applicable_kinds = field
+dotnet_naming_symbols.非公開の静的読み取り専用.applicable_accessibilities = private
+dotnet_naming_symbols.非公開の静的読み取り専用.required_modifiers = static, readonly
+dotnet_naming_rule.非公開の静的読み取り専用は対象外.symbols = 非公開の静的読み取り専用
+dotnet_naming_rule.非公開の静的読み取り専用は対象外.style = 下線接頭辞
+dotnet_naming_rule.非公開の静的読み取り専用は対象外.severity = none
+
+## private フィールドには _ (static readonly は上の決まりで対象外)
+dotnet_naming_symbols.非公開フィールド.applicable_kinds = field
+dotnet_naming_symbols.非公開フィールド.applicable_accessibilities = private
+dotnet_naming_style.下線接頭辞.required_prefix = _
+dotnet_naming_style.下線接頭辞.capitalization = camel_case
+dotnet_naming_rule.非公開フィールドは下線.symbols = 非公開フィールド
+dotnet_naming_rule.非公開フィールドは下線.style = 下線接頭辞
+dotnet_naming_rule.非公開フィールドは下線.severity = warning
+
+## 引数には p_ (out 引数も)
+dotnet_naming_symbols.引数.applicable_kinds = parameter
+dotnet_naming_style.p接頭辞.required_prefix = p_
+dotnet_naming_style.p接頭辞.capitalization = camel_case
+dotnet_naming_rule.引数はp接頭辞.symbols = 引数
+dotnet_naming_rule.引数はp接頭辞.style = p接頭辞
+dotnet_naming_rule.引数はp接頭辞.severity = suggestion
+
+## ローカル変数には l_
+dotnet_naming_symbols.ローカル変数.applicable_kinds = local
+dotnet_naming_style.l接頭辞.required_prefix = l_
+dotnet_naming_style.l接頭辞.capitalization = camel_case
+dotnet_naming_rule.ローカル変数はl接頭辞.symbols = ローカル変数
+dotnet_naming_rule.ローカル変数はl接頭辞.style = l接頭辞
+dotnet_naming_rule.ローカル変数はl接頭辞.severity = suggestion
+
+###############################################################################
+# Consts クラスの定数は接頭辞なし
+#
+# ファイル名で上書きする (場所が違えばパスを合わせる)
+###############################################################################
+[**/Consts.cs]
+dotnet_naming_rule.定数はC接頭辞.severity = none
