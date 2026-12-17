@@ -71,6 +71,31 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_k長 = 31;
 
+        /// <summary>
+        /// 3 つの unitig を k-1 の重なりで繋いだ配列の長さ
+        /// </summary>
+        private const int C_連結の長さ = 600;
+
+        /// <summary>
+        /// 1 本目の unitig の終わり (連結の中の位置。終わりを含まない)
+        /// </summary>
+        private const int C_1本目の終わり = 250;
+
+        /// <summary>
+        /// 2 本目の unitig の終わり (連結の中の位置。終わりを含まない)
+        /// </summary>
+        private const int C_2本目の終わり = 330;
+
+        /// <summary>
+        /// 3 つの unitig を跨ぐ長いリードの長さ
+        /// </summary>
+        private const int C_長いリード長 = 150;
+
+        /// <summary>
+        /// 読み飛ばされる k 未満のリードの長さ
+        /// </summary>
+        private const int C_短いリード長 = 19;
+
         #endregion
 
         #region 内部変数
@@ -145,11 +170,11 @@ namespace Tsumiki.Tests.Core
             var l_後続パス = this.V_書き出し_FASTQ(C_ファイル名_short_2_fq, l_後続リード群);
             var l_contig構築 = new ContigMaker(l_unitigパス);
             l_contig構築.V_マッピング_ペアリード(l_先行パス, l_後続パス);
-            Assert.NotEmpty(l_contig構築.A_インサートサイズ標本);
+            Assert.Equal(Enumerable.Repeat(l_unitig配列.Length, l_長さ一覧.Count(x => x >= C_k長)), l_contig構築.A_同一unitig標本);
         }
 
         /// <summary>
-        /// k 未満のリードが混ざっていても、失敗せずに読み飛ばされる
+        /// k 未満のリードが混ざっていても、失敗せずに読み飛ばされる: 3 つの unitig を跨ぐ長いリードの本数だけが、並びとして数えられる
         /// </summary>
         [Fact]
         public void V_k未満の単一リードは失敗せずに読み飛ばされる()
@@ -159,19 +184,22 @@ namespace Tsumiki.Tests.Core
                 A_k長 = C_k長,
                 A_スレッド数 = 4
             };
-            var l_unitig配列 = V_生成_ランダム配列(400, p_シード: 654);
+            var l_配列 = V_生成_ランダム配列(C_連結の長さ, p_シード: 654);
             var l_unitigパス = Path.Combine(this._作業ディレクトリ, C_ファイル名_unitigs_single_fasta);
-            File.WriteAllText(l_unitigパス, $">1\n{l_unitig配列}\n");
+            File.WriteAllText(l_unitigパス, $">1\n{l_配列[..C_1本目の終わり]}\n>2\n{l_配列[(C_1本目の終わり - C_k長 + 1)..C_2本目の終わり]}\n>3\n{l_配列[(C_2本目の終わり - C_k長 + 1)..]}\n");
+            var l_最初の開始 = C_2本目の終わり + 1 - C_長いリード長;
+            var l_最後の開始 = C_1本目の終わり - C_k長;
             var l_リード群 = new List<(string, string)>();
-            for (var l_インデックス = 0; l_インデックス < 50; l_インデックス++)
+            for (var l_開始 = l_最初の開始; l_開始 <= l_最後の開始; l_開始++)
             {
-                var l_長さ = l_インデックス % 2 == 0 ? 19 : 150;
-                l_リード群.Add(($"read{l_インデックス}", l_unitig配列[..l_長さ]));
+                l_リード群.Add(($"long{l_開始}", l_配列.Substring(l_開始, C_長いリード長)));
+                l_リード群.Add(($"short{l_開始}", l_配列.Substring(l_開始, C_短いリード長)));
             }
 
             var l_パス = this.V_書き出し_FASTQ(C_ファイル名_short_single_fq, l_リード群);
             var l_contig構築 = new ContigMaker(l_unitigパス);
             l_contig構築.V_マッピング_リード(l_パス);
+            Assert.Equal((ulong)(l_最後の開始 - l_最初の開始 + 1), l_contig構築.Get_経路索引().Get_出現数([ContigMaker.Get_頂点番号(1), ContigMaker.Get_頂点番号(2), ContigMaker.Get_頂点番号(3)]));
         }
 
         /// <summary>
@@ -194,7 +222,7 @@ namespace Tsumiki.Tests.Core
             var l_後続パス = this.V_書き出し_FASTQ(C_ファイル名_allshort_2_fq, l_後続リード群);
             var l_contig構築 = new ContigMaker(l_unitigパス);
             l_contig構築.V_マッピング_ペアリード(l_先行パス, l_後続パス);
-            Assert.Empty(l_contig構築.A_インサートサイズ標本);
+            Assert.Empty(l_contig構築.A_同一unitig標本);
         }
 
         #endregion

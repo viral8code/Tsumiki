@@ -934,7 +934,7 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 統合の総延長が、骨格の総延長を下回らないこと
+        /// 統合は成功し、隙間を埋めて繋いだ配列と、繋ぐ相手の無い孤立した配列をそのまま出し、総延長は骨格に埋めた隙間を足した長さになること
         /// </summary>
         [Fact]
         public void Get_統合結果の総延長は骨格を下回らない()
@@ -946,9 +946,13 @@ namespace Tsumiki.Tests.Core
             var l_骨格 = this.V_書き込み_アセンブリ(C_ファイル名_backbone_len_fasta, 63, l_先頭配列, l_中間配列, l_孤立);
             var l_他 = this.V_書き込み_アセンブリ(C_ファイル名_other_len_fasta, 31, l_先頭配列 + l_g + l_中間配列);
             var l_出力 = Path.Combine(this._作業ディレクトリ, C_ファイル名_merged_len_fasta);
-            _ = AssemblyMerger.Is成功_統合(l_骨格, [l_骨格, l_他], C_アンカーk長, l_出力, p_必要な独立支持数: 1);
-            var l_骨格の総延長 = l_先頭配列.Length + l_中間配列.Length + l_孤立.Length;
-            Assert.True(V_読み込み_配列群(l_出力).Sum(x => x.Length) >= l_骨格の総延長);
+            Assert.True(AssemblyMerger.Is成功_統合(l_骨格, [l_骨格, l_他], C_アンカーk長, l_出力, p_必要な独立支持数: 1));
+            var l_結果 = V_読み込み_配列群(l_出力);
+            var l_繋いだ配列 = l_先頭配列 + l_g + l_中間配列;
+            Assert.Equal(2, l_結果.Count);
+            Assert.Contains(l_結果, x => x == l_繋いだ配列 || x == Util.V_逆相補(l_繋いだ配列));
+            Assert.Contains(l_結果, x => x == l_孤立 || x == Util.V_逆相補(l_孤立));
+            Assert.Equal(l_先頭配列.Length + l_g.Length + l_中間配列.Length + l_孤立.Length, l_結果.Sum(x => x.Length));
         }
 
         /// <summary>

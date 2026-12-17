@@ -29,11 +29,6 @@ namespace Tsumiki.Tests.Core
         private const string C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT = "GCTAAAGACAATTACATAACATACGGATCCTTAGGCAATTGACCTGAAT";
 
         /// <summary>
-        /// 区切り
-        /// </summary>
-        private const string C_区切り = ",";
-
-        /// <summary>
         /// 塩基配列 GCTAAAGACAATTACATAACATAC
         /// </summary>
         private const string C_塩基配列_GCTAAAGACAATTACATAACATAC = "GCTAAAGACAATTACATAACATAC";
@@ -235,8 +230,8 @@ namespace Tsumiki.Tests.Core
                 l_unitig群.Add(l_u.A_配列);
             }
 
-            var l_longest = l_unitig群.OrderByDescending(u => u.Length).First();
-            Assert.True(l_longest.Length >= C_主配列.Length - C_k長, $"expected a near-full-length main unitig, longest was {l_longest.Length}bp among [{string.Join(C_区切り, l_unitig群.Select(u => u.Length))}]");
+            var l_unitig = Assert.Single(l_unitig群);
+            Assert.True(l_unitig == C_主配列 || l_unitig == Util.V_逆相補(C_主配列), $"主配列と違う unitig: {l_unitig.Length}bp");
         }
 
         /// <summary>
@@ -283,15 +278,24 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// E2 では低カバレッジ端トリミングだけを独立に止められることを確かめる
+        /// E2 では低カバレッジ端トリミングだけを独立に止められる: 浅い端の無いグラフでは、止めても止めなくても同じ tip を除き、残る k-mer の集合が同じ
         /// </summary>
         [Fact]
         public void V_E2は端トリミングを止めてもtip除去の判定を変えない()
         {
-            using var l_インデックス = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4);
-            var l_前 = l_インデックス.Get_信頼kmer一覧().Count();
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: false);
-            Assert.True(l_インデックス.Get_信頼kmer一覧().Count() < l_前);
+            int l_前;
+            List<string> l_止めた残り;
+            using (var l_止めた索引 = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4))
+            {
+                l_前 = l_止めた索引.Get_信頼kmer一覧().Count();
+                _ = GraphSimplifier.V_除去_tip(l_止めた索引, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: false);
+                l_止めた残り = [.. l_止めた索引.Get_信頼kmer一覧().Select(Convert.ToHexString).Order(StringComparer.Ordinal)];
+            }
+
+            using var l_止めない索引 = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4);
+            _ = GraphSimplifier.V_除去_tip(l_止めない索引, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: true);
+            Assert.True(l_止めた残り.Count < l_前);
+            Assert.Equal(l_止めた残り, l_止めない索引.Get_信頼kmer一覧().Select(Convert.ToHexString).Order(StringComparer.Ordinal));
         }
 
         /// <summary>
