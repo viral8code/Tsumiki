@@ -278,10 +278,11 @@ namespace Tsumiki.Cores.Preprocessing
         {
             var l_開始 = Math.Max(0, p_継ぎ目 - p_k長 + 1);
             var l_終了 = Math.Min(p_継ぎ目, p_合成.Length - p_k長);
+            var l_塩基列 = Util.V_変換_塩基列(p_合成);
             for (var l_位置 = l_開始; l_位置 <= l_終了; l_位置++)
             {
-                var l_kmer = Util.V_変換_塩基列(p_合成.Substring(l_位置, p_k長));
-                if (Array.IndexOf(l_kmer, Consts.無効な塩基) >= 0 || !p_kmerインデックス.Haskmer(l_kmer))
+                var l_kmer = l_塩基列.AsSpan(l_位置, p_k長);
+                if (l_kmer.IndexOf(Consts.無効な塩基) >= 0 || !p_kmerインデックス.Haskmer(l_kmer))
                 {
                     return false;
                 }

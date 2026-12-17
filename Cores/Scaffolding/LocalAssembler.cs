@@ -409,6 +409,11 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, p_アンカー索引, p_k長, p_種集合, p_種長))
                     {
+                        if (l_一致1.Count == 0 && l_一致2.Count == 0)
+                        {
+                            continue;
+                        }
+
                         var l_pairID1 = Util.Get_ペア共通ID(l_ID1);
                         var l_pairID2 = Util.Get_ペア共通ID(l_ID2);
                         if (l_pairID1 != l_pairID2)
@@ -512,6 +517,11 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, l_拡張索引, p_k長, l_種集合, l_種長))
                     {
+                        if (l_一致1.Count == 0 && l_一致2.Count == 0)
+                        {
+                            continue;
+                        }
+
                         var l_pairID1 = Util.Get_ペア共通ID(l_ID1);
                         var l_pairID2 = Util.Get_ペア共通ID(l_ID2);
                         var l_pairID = l_pairID1 == l_pairID2 ? l_pairID1 : string.Empty;
