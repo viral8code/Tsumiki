@@ -83,12 +83,13 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 l_kmerインデックス.V_適用_カットオフ(l_設定.A_kmerカットオフ);
                 l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
+                var l_部分表 = Is部分表を使う(l_k長) ? 部分kmerの表.Get_作成(l_kmerインデックス.Get_信頼パック値一覧(), l_k長, l_設定.A_スレッド数) : null;
                 Logger.V_出力(メッセージID.エラー訂正_訂正開始);
-                var l_統計1 = Get_訂正統計_ファイル(p_順リードのパス, p_出力先1, l_kmerインデックス, l_k長, l_度数);
+                var l_統計1 = Get_訂正統計_ファイル(p_順リードのパス, p_出力先1, l_kmerインデックス, l_k長, l_度数, l_部分表);
                 Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(p_順リードのパス), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
                 if (p_逆リードのパス != null && p_出力先2 != null)
                 {
-                    var l_統計2 = Get_訂正統計_ファイル(p_逆リードのパス, p_出力先2, l_kmerインデックス, l_k長, l_度数);
+                    var l_統計2 = Get_訂正統計_ファイル(p_逆リードのパス, p_出力先2, l_kmerインデックス, l_k長, l_度数, l_部分表);
                     Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(p_逆リードのパス), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
                 }
             }
@@ -105,10 +106,21 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_k長"></param>
         /// <param name="p_最大反復数"></param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
+        /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null (使っても訂正は同じ)</param>
         /// <returns></returns>
-        public static 訂正結果 Get_訂正結果(ReadOnlySpan<byte> p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数 = 10, 無誤り区間の度数? p_度数 = null)
+        public static 訂正結果 Get_訂正結果(ReadOnlySpan<byte> p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数 = 10, 無誤り区間の度数? p_度数 = null, 部分kmerの表? p_部分表 = null)
         {
-            return p_リード.Length < p_k長 ? new 訂正結果(p_リード.ToArray(), 0) : p_k長 <= 64 ? Get_訂正結果_パック(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数, p_度数) : Get_訂正結果_逐次(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数);
+            return p_リード.Length < p_k長 ? new 訂正結果(p_リード.ToArray(), 0) : p_k長 <= 64 ? Get_訂正結果_パック(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数, p_度数, Is部分表を使う(p_k長) ? p_部分表 : null) : Get_訂正結果_逐次(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数);
+        }
+
+        /// <summary>
+        /// この k 長で短い並びの表を使うか
+        /// </summary>
+        /// <param name="p_k長">k 長</param>
+        /// <returns>使うなら true</returns>
+        public static bool Is部分表を使う(int p_k長)
+        {
+            return p_k長 is > 部分kmerの表.C_部分長 and <= 64;
         }
 
         /// <summary>
@@ -201,8 +213,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
         /// <param name="p_k長">k 長</param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
+        /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null</param>
         /// <returns>訂正の集計</returns>
-        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, TrustedKmerIndex p_kmerインデックス, int p_k長, 無誤り区間の度数? p_度数)
+        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, TrustedKmerIndex p_kmerインデックス, int p_k長, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
         {
             var l_総リード数 = 0;
             var l_訂正されたリード数 = 0;
@@ -220,7 +233,7 @@ namespace Tsumiki.Cores.Preprocessing
                     l_総リード数 += l_バッチ.A_件数;
                     _ = Parallel.For(0, l_バッチ.A_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
                     {
-                        l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_度数: p_度数);
+                        l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_度数: p_度数, p_部分表: p_部分表);
                     });
                     for (var i = 0; i < l_バッチ.A_件数; i++)
                     {
@@ -337,8 +350,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_k長"></param>
         /// <param name="p_最大反復数"></param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
+        /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null</param>
         /// <returns></returns>
-        private static 訂正結果 Get_訂正結果_パック(byte[] p_塩基列, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数, 無誤り区間の度数? p_度数)
+        private static 訂正結果 Get_訂正結果_パック(byte[] p_塩基列, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
         {
             var l_窓数 = p_塩基列.Length - p_k長 + 1;
             var l_作業域 = _作業域 ??= new 訂正作業域();
@@ -353,6 +367,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_件数 = p_k長 < C_スタックに置く長さ ? stackalloc int[p_k長 + 2] : new int[p_k長 + 2];
             var l_控え = l_作業域.A_改善数の控え.AsSpan(0, 4 * p_塩基列.Length);
             var l_控えの種類 = l_作業域.A_控えの種類.AsSpan(0, 4 * p_塩基列.Length);
+            var l_部分の欠け = l_作業域.A_部分の欠け.AsSpan(0, p_塩基列.Length);
+            var l_窓の始め = l_作業域.A_窓の始め.AsSpan(0, p_塩基列.Length);
+            var l_窓の終わり = l_作業域.A_窓の終わり.AsSpan(0, p_塩基列.Length);
             l_控えの種類.Clear();
             var l_訂正数 = 0;
             var l_直した位置 = -1;
@@ -384,7 +401,13 @@ namespace Tsumiki.Cores.Preprocessing
                     break;
                 }
 
-                var l_候補数 = Get_上限の大きい順(p_塩基列, p_k長, l_窓数, l_未信頼累積, l_上限, l_件数, l_順番);
+                if (p_部分表 is not null)
+                {
+                    V_計算_部分の欠け(p_塩基列, p_部分表, l_部分の欠け, l_直した位置 < 0 ? 0 : Math.Max(0, l_直した位置 - 部分kmerの表.C_部分長 + 1), l_直した位置 < 0 ? p_塩基列.Length - 部分kmerの表.C_部分長 : Math.Min(p_塩基列.Length - 部分kmerの表.C_部分長, l_直した位置));
+                }
+
+                V_計算_窓の範囲(p_塩基列.Length, p_k長, l_窓数, p_部分表 is not null ? l_部分の欠け : [], l_窓の始め, l_窓の終わり);
+                var l_候補数 = Get_上限の大きい順(p_塩基列, p_k長, l_未信頼累積, l_窓の始め, l_窓の終わり, l_上限, l_件数, l_順番);
                 var l_最良位置 = -1;
                 byte l_最良塩基 = 0;
                 var l_最良改善数 = 0;
@@ -401,8 +424,8 @@ namespace Tsumiki.Cores.Preprocessing
                         continue;
                     }
 
-                    var l_窓開始 = Math.Max(0, l_位置 - p_k長 + 1);
-                    var l_窓終了 = Math.Min(l_窓数 - 1, l_位置);
+                    var l_窓開始 = l_窓の始め[l_位置];
+                    var l_窓終了 = l_窓の終わり[l_位置];
                     var l_現在の塩基 = p_塩基列[l_位置];
                     for (var l_候補 = Consts.塩基ID.A; l_候補 <= Consts.塩基ID.T; l_候補++)
                     {
@@ -467,20 +490,21 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         /// <param name="p_塩基列">リードの塩基 ID 列</param>
         /// <param name="p_k長">k 長</param>
-        /// <param name="p_窓数">窓の数</param>
         /// <param name="p_未信頼累積">未信頼の窓の数の累積</param>
+        /// <param name="p_窓の始め">位置ごとの、置き換えで信頼になりうる窓の最初</param>
+        /// <param name="p_窓の終わり">位置ごとの、置き換えで信頼になりうる窓の最後</param>
         /// <param name="p_上限">位置ごとの上限を書き込む先</param>
         /// <param name="p_件数">上限ごとの件数を数える作業域 (k+2 個)</param>
         /// <param name="p_順番">並べた位置を書き込む先</param>
         /// <returns>試す位置の数</returns>
-        private static int Get_上限の大きい順(byte[] p_塩基列, int p_k長, int p_窓数, ReadOnlySpan<int> p_未信頼累積, Span<int> p_上限, Span<int> p_件数, Span<int> p_順番)
+        private static int Get_上限の大きい順(byte[] p_塩基列, int p_k長, ReadOnlySpan<int> p_未信頼累積, ReadOnlySpan<int> p_窓の始め, ReadOnlySpan<int> p_窓の終わり, Span<int> p_上限, Span<int> p_件数, Span<int> p_順番)
         {
             p_件数.Clear();
             for (var l_位置 = 0; l_位置 < p_塩基列.Length; l_位置++)
             {
-                var l_窓開始 = Math.Max(0, l_位置 - p_k長 + 1);
-                var l_窓終了 = Math.Min(p_窓数 - 1, l_位置);
-                var l_上限 = p_塩基列[l_位置] == Consts.無効な塩基 ? 0 : p_未信頼累積[l_窓終了 + 1] - p_未信頼累積[l_窓開始];
+                var l_窓開始 = p_窓の始め[l_位置];
+                var l_窓終了 = p_窓の終わり[l_位置];
+                var l_上限 = p_塩基列[l_位置] == Consts.無効な塩基 || l_窓開始 > l_窓終了 ? 0 : p_未信頼累積[l_窓終了 + 1] - p_未信頼累積[l_窓開始];
                 p_上限[l_位置] = l_上限;
                 p_件数[l_上限]++;
             }
@@ -503,6 +527,75 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             return l_書く位置;
+        }
+
+        /// <summary>
+        /// 位置ごとに、置き換えで信頼になりうる窓の範囲を求める (置き換えない側に欠けた並びをまるごと含む窓は、置き換えても信頼にならないので外す)
+        /// </summary>
+        /// <param name="p_塩基数">リードの塩基数</param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_窓数">窓の数</param>
+        /// <param name="p_部分の欠け">短い並びの始まりごとの欠け、表を使わなければ空</param>
+        /// <param name="p_窓の始め">位置ごとの窓の最初を書き込む先</param>
+        /// <param name="p_窓の終わり">位置ごとの窓の最後を書き込む先</param>
+        private static void V_計算_窓の範囲(int p_塩基数, int p_k長, int p_窓数, ReadOnlySpan<bool> p_部分の欠け, Span<int> p_窓の始め, Span<int> p_窓の終わり)
+        {
+            const int l_部分長 = 部分kmerの表.C_部分長;
+            var l_Is表あり = !p_部分の欠け.IsEmpty;
+            var l_並びの最後の始まり = p_塩基数 - l_部分長;
+            var l_左の欠け = -1;
+            for (var l_位置 = 0; l_位置 < p_塩基数; l_位置++)
+            {
+                var l_左の並び = l_位置 - l_部分長;
+                if (l_Is表あり && l_左の並び >= 0 && p_部分の欠け[l_左の並び])
+                {
+                    l_左の欠け = l_左の並び;
+                }
+
+                p_窓の始め[l_位置] = Math.Max(Math.Max(0, l_位置 - p_k長 + 1), l_左の欠け + 1);
+            }
+
+            var l_右の欠け = int.MaxValue;
+            for (var l_位置 = p_塩基数 - 1; l_位置 >= 0; l_位置--)
+            {
+                var l_右の並び = l_位置 + 1;
+                if (l_Is表あり && l_右の並び <= l_並びの最後の始まり && p_部分の欠け[l_右の並び])
+                {
+                    l_右の欠け = l_右の並び;
+                }
+
+                var l_窓終了 = Math.Min(p_窓数 - 1, l_位置);
+                p_窓の終わり[l_位置] = l_右の欠け == int.MaxValue ? l_窓終了 : Math.Min(l_窓終了, l_右の欠け + l_部分長 - 1 - p_k長);
+            }
+        }
+
+        /// <summary>
+        /// p_始め から p_終わり までを始まりとする短い並びが、表に無いか N を含むかを求める
+        /// </summary>
+        /// <param name="p_塩基列">リードの塩基 ID 列</param>
+        /// <param name="p_部分表">信頼できる k-mer の短い並びの表</param>
+        /// <param name="p_部分の欠け">始まりごとの欠けを書き込む先</param>
+        /// <param name="p_始め">求める最初の始まり</param>
+        /// <param name="p_終わり">求める最後の始まり</param>
+        private static void V_計算_部分の欠け(byte[] p_塩基列, 部分kmerの表 p_部分表, Span<bool> p_部分の欠け, int p_始め, int p_終わり)
+        {
+            const int l_部分長 = 部分kmerの表.C_部分長;
+            var l_並び = 0u;
+            var l_最後のN = -1;
+            for (var i = p_始め; i < p_終わり + l_部分長; i++)
+            {
+                if (p_塩基列[i] == Consts.無効な塩基)
+                {
+                    l_最後のN = i;
+                }
+
+                l_並び = ((l_並び << 2) | (uint)Get_コドン(p_塩基列[i])) & 部分kmerの表.C_マスク;
+                var l_始まり = i - l_部分長 + 1;
+                if (l_始まり >= p_始め)
+                {
+                    p_部分の欠け[l_始まり] = l_最後のN >= l_始まり || !p_部分表.Has並び(l_並び);
+                }
+            }
         }
 
         /// <summary>

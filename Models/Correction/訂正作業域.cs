@@ -42,6 +42,21 @@
         /// </summary>
         public byte[] A_控えの種類 { get; private set; } = [];
 
+        /// <summary>
+        /// 短い並びの始まりごとに、その並びが信頼できる k-mer に現れないか (N を含むものも)
+        /// </summary>
+        public bool[] A_部分の欠け { get; private set; } = [];
+
+        /// <summary>
+        /// 位置ごとの、置き換えで信頼になりうる窓の最初
+        /// </summary>
+        public int[] A_窓の始め { get; private set; } = [];
+
+        /// <summary>
+        /// 位置ごとの、置き換えで信頼になりうる窓の最後
+        /// </summary>
+        public int[] A_窓の終わり { get; private set; } = [];
+
         #endregion
 
         #region 公開メソッド
@@ -66,6 +81,13 @@
             {
                 this.A_改善数の控え = new int[4 * p_塩基数];
                 this.A_控えの種類 = new byte[4 * p_塩基数];
+            }
+
+            if (this.A_窓の始め.Length < p_塩基数)
+            {
+                this.A_部分の欠け = new bool[p_塩基数];
+                this.A_窓の始め = new int[p_塩基数];
+                this.A_窓の終わり = new int[p_塩基数];
             }
         }
 

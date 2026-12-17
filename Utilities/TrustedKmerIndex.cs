@@ -578,6 +578,32 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// カットオフを通過した信頼できる k-mer を、正規形の右詰めの 2 bit パック値で 1 件ずつ列挙する (k &lt;= 64)
+        /// </summary>
+        /// <returns></returns>
+        public IEnumerable<UInt128> Get_信頼パック値一覧()
+        {
+            if (this._Is小経路使用)
+            {
+                foreach (var l_パック済み in this._信頼kmer_小!.Keys)
+                {
+                    yield return l_パック済み;
+                }
+            }
+            else if (this._Is中経路使用)
+            {
+                foreach (var l_パック済み in this._信頼kmer_中!.Keys)
+                {
+                    yield return l_パック済み;
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException(nameof(Get_信頼パック値一覧));
+            }
+        }
+
+        /// <summary>
         /// カットオフを通過した信頼できる k-mer を (正規化された、いずれかの向きの) byte 配列として 1 件ずつ列挙する
         /// </summary>
         /// <returns></returns>
