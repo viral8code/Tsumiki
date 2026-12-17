@@ -13,11 +13,6 @@ namespace Tsumiki.Core
         #region プロパティ
 
         /// <summary>
-        /// 標本抽出された距離の一覧
-        /// </summary>
-        public List<int> A_インサートサイズ標本 { get; } = [];
-
-        /// <summary>
         /// 単一 unitig 内で両リードがヒットしたペアからの標本
         /// </summary>
         public List<int> A_同一unitig標本 { get; } = [];
@@ -241,7 +236,6 @@ namespace Tsumiki.Core
                     }
                 }
 
-                this.A_インサートサイズ標本.AddRange(l_確定辺標本);
                 this.A_確定辺標本.AddRange(l_確定辺標本);
                 this.Get_確定辺標本(l_ライブラリ).AddRange(l_確定辺標本);
                 Logger.V_出力(メッセージID.確定辺標本数, l_確定辺標本.Count);

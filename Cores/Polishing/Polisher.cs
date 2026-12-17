@@ -70,9 +70,8 @@ namespace Tsumiki.Cores.Polishing
         /// <param name="p_FASTAパス"></param>
         /// <param name="p_ライブラリ群">ライブラリごとのリードの組</param>
         /// <param name="p_出力パス"></param>
-        /// <param name="p_Is訂正">false なら配列を変更せず深度を再測定する</param>
         /// <returns></returns>
-        public static ポリッシュ統計? Get_磨いた結果(string p_FASTAパス, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, string p_出力パス, bool p_Is訂正 = true)
+        public static ポリッシュ統計? Get_磨いた結果(string p_FASTAパス, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, string p_出力パス)
         {
             using var l_計測 = new StageTimer(C_項目_polishing);
             var l_エントリ群 = FastaReader.Get_全エントリ(p_FASTAパス);
@@ -113,8 +112,8 @@ namespace Tsumiki.Cores.Polishing
             });
             var l_中央値 = Get_深度中央値(l_配列群, l_得票);
             Logger.V_出力(メッセージID.ポリッシュの深度中央値, l_中央値);
-            var l_候補群 = Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数, p_Is訂正), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _, p_Is訂正));
-            var l_訂正数 = p_Is訂正 ? V_書き換え([.. l_エントリ群.Select(static x => x.A_ID)], l_配列群, l_候補群, l_マッパー, l_リードのパス群, l_最大リード長.Max(), l_スレッド数) : 0L;
+            var l_候補群 = Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _));
+            var l_訂正数 = V_書き換え([.. l_エントリ群.Select(static x => x.A_ID)], l_配列群, l_候補群, l_マッパー, l_リードのパス群, l_最大リード長.Max(), l_スレッド数);
             using (var l_書き込み = new FastaWriter(p_出力パス))
             {
                 for (var l_エントリ群の番号 = 0; l_エントリ群の番号 < l_エントリ群.Count; l_エントリ群の番号++)
@@ -302,9 +301,8 @@ namespace Tsumiki.Cores.Polishing
         /// <param name="p_深度の中央値"></param>
         /// <param name="p_深度不足数"></param>
         /// <param name="p_評価位置数"></param>
-        /// <param name="p_Is訂正">false なら候補を作らない</param>
         /// <returns>配列と位置の順に並んだ候補</returns>
-        private static List<ポリッシュの書き換え候補> Get_書き換え候補群(List<char[]> p_配列群, int[][] p_得票, double p_深度の中央値, out long p_深度不足数, out long p_評価位置数, bool p_Is訂正)
+        private static List<ポリッシュの書き換え候補> Get_書き換え候補群(List<char[]> p_配列群, int[][] p_得票, double p_深度の中央値, out long p_深度不足数, out long p_評価位置数)
         {
             var l_深度不足の閾値 = p_深度の中央値 * C_深度不足とみなす比;
             List<ポリッシュの書き換え候補> l_候補群 = [];
@@ -329,7 +327,7 @@ namespace Tsumiki.Cores.Polishing
                     }
 
                     var l_深すぎる = p_深度の中央値 > 0D && l_深度 >= p_深度の中央値 * C_書き換えない深度の比;
-                    if (!p_Is訂正 || l_深度 < C_訂正に必要な深度 || l_深すぎる)
+                    if (l_深度 < C_訂正に必要な深度 || l_深すぎる)
                     {
                         continue;
                     }

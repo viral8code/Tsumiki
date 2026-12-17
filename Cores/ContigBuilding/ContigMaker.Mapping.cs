@@ -262,7 +262,6 @@ namespace Tsumiki.Core
                 l_同一unitig標本.AddRange(l_標本);
             }
 
-            this.A_インサートサイズ標本.AddRange(l_同一unitig標本);
             this.A_同一unitig標本.AddRange(l_同一unitig標本);
             this.Get_同一unitig標本(p_ライブラリ番号).AddRange(l_同一unitig標本);
             var l_ペア支持数 = l_ペア経路.Values.Sum(x => x.Count);
