@@ -73,7 +73,7 @@ namespace Tsumiki.Cores.Pipeline
             if (p_引数.A_Is再開 && p_引数.A_Isエラー訂正 && Get_再利用できる訂正済み(p_引数, p_一時ディレクトリ) is { } l_再利用)
             {
                 Logger.V_出力(メッセージID.再開_中間ファイルを再利用, l_再利用[0].A_順リード);
-                l_再利用.ForEach(x => V_読込_度数(p_引数, x.A_順リード));
+                V_読込_度数(p_引数, l_再利用[0].A_順リード);
                 p_引数.Set_ライブラリ群(l_再利用);
                 V_削除_前処理済みリード(p_一時ディレクトリ);
                 return;
@@ -234,7 +234,7 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// ライブラリごとにエラー訂正を行う
+        /// 全部のライブラリのリードで作った 1 つの k-mer スペクトルで、ライブラリごとにエラー訂正を行う
         /// </summary>
         /// <param name="p_引数">作業用設定</param>
         /// <param name="p_一時ディレクトリ">出力先</param>
@@ -242,37 +242,35 @@ namespace Tsumiki.Cores.Pipeline
         {
             Logger.V_出力(メッセージID.エラー訂正開始);
             var l_署名 = Get_署名(p_引数);
-            List<(string A_順リード, string A_逆リード)> l_出力群 = [];
+            List<(string A_順リード, string? A_逆リード, int A_Phredオフセット, string A_出力先1, string? A_出力先2)> l_訂正群 = [];
             for (var i = 0; i < p_引数.A_ライブラリ数; i++)
             {
                 var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
                 var l_Has逆リード = !string.IsNullOrWhiteSpace(l_逆リード);
-                var l_出力1 = Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 1);
-                var l_出力2 = l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 2) : null;
-                if (p_引数.A_Is再開 && StageCheckpoint.Is再利用可能(l_署名!, l_出力1, l_出力2))
-                {
-                    Logger.V_出力(メッセージID.再開_中間ファイルを再利用, l_出力1);
-                    V_読込_度数(p_引数, l_出力1);
-                }
-                else
-                {
-                    var l_度数 = ErrorCorrector.V_訂正_リードファイル(l_順リード, l_Has逆リード ? l_逆リード : null, p_一時ディレクトリ, l_出力1, l_出力2, p_引数.Get_Phredオフセット(i));
-                    if (l_度数 is not null)
-                    {
-                        p_引数.A_無誤り区間の度数群.Add(l_度数);
-                        if (!中間データ置き場.A_Is有効)
-                        {
-                            l_度数.V_書き出し(l_出力1 + C_度数の接尾辞);
-                        }
-                    }
-
-                    V_保存_記録(l_署名, l_出力1, l_出力2);
-                }
-
-                l_出力群.Add((l_出力1, l_出力2 ?? string.Empty));
+                l_訂正群.Add((l_順リード, l_Has逆リード ? l_逆リード : null, p_引数.Get_Phredオフセット(i), Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 1), l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 2) : null));
             }
 
-            p_引数.Set_ライブラリ群(l_出力群);
+            if (p_引数.A_Is再開 && l_訂正群.Count > 0 && l_訂正群.TrueForAll(x => StageCheckpoint.Is再利用可能(l_署名!, x.A_出力先1, x.A_出力先2)))
+            {
+                l_訂正群.ForEach(static x => Logger.V_出力(メッセージID.再開_中間ファイルを再利用, x.A_出力先1));
+                V_読込_度数(p_引数, l_訂正群[0].A_出力先1);
+            }
+            else if (l_訂正群.Count > 0)
+            {
+                var l_度数 = ErrorCorrector.V_訂正_ライブラリ群(l_訂正群, p_一時ディレクトリ);
+                if (l_度数 is not null)
+                {
+                    p_引数.A_無誤り区間の度数群.Add(l_度数);
+                    if (!中間データ置き場.A_Is有効)
+                    {
+                        l_度数.V_書き出し(l_訂正群[0].A_出力先1 + C_度数の接尾辞);
+                    }
+                }
+
+                l_訂正群.ForEach(x => V_保存_記録(l_署名, x.A_出力先1, x.A_出力先2));
+            }
+
+            p_引数.Set_ライブラリ群([.. l_訂正群.Select(static x => (x.A_出力先1, x.A_出力先2 ?? string.Empty))]);
             V_削除_前処理済みリード(p_一時ディレクトリ);
             Logger.V_出力_タイムスタンプ();
         }

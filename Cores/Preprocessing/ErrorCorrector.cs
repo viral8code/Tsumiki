@@ -71,6 +71,17 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>訂正の前後で数えた誤りの無い区間、カバレッジを見積もれなければ null</returns>
         public static 無誤り区間の度数? V_訂正_リードファイル(string p_順リードのパス, string? p_逆リードのパス, string p_一時ディレクトリ, string p_出力先1, string? p_出力先2, int p_Phredオフセット)
         {
+            return V_訂正_ライブラリ群([(p_順リードのパス, p_逆リードのパス, p_Phredオフセット, p_出力先1, p_出力先2)], p_一時ディレクトリ);
+        }
+
+        /// <summary>
+        /// 全部のライブラリのリードで 1 つの k-mer スペクトルを作り、ライブラリごとにエラー訂正を行って書き出す
+        /// </summary>
+        /// <param name="p_ライブラリ群">ライブラリごとの順リード・逆リード (無ければ null)・Phred オフセット・順リードの書き出し先・逆リードの書き出し先</param>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <returns>全部のリードで数えた、訂正の前後の誤りの無い区間、カバレッジを見積もれなければ null</returns>
+        public static 無誤り区間の度数? V_訂正_ライブラリ群(IReadOnlyList<(string A_順リード, string? A_逆リード, int A_Phredオフセット, string A_出力先1, string? A_出力先2)> p_ライブラリ群, string p_一時ディレクトリ)
+        {
             using var l_計測 = new StageTimer(C_項目_error_correction);
             var l_設定 = ConfigurationManager.A_実行時引数;
             var l_k長 = l_設定.A_エラー訂正k長;
@@ -78,19 +89,31 @@ namespace Tsumiki.Cores.Preprocessing
             var l_訂正用一時ディレクトリ = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_エラー訂正ディレクトリ名);
             _ = Directory.CreateDirectory(l_訂正用一時ディレクトリ);
             Logger.V_出力(メッセージID.エラー訂正_スペクトル構築);
-            List<(string A_パス, int A_Phredオフセット)> l_ファイル群 = p_逆リードのパス != null ? [(p_順リードのパス, p_Phredオフセット), (p_逆リードのパス, p_Phredオフセット)] : [(p_順リードのパス, p_Phredオフセット)];
+            List<(string A_パス, int A_Phredオフセット)> l_ファイル群 = [];
+            foreach (var l_ライブラリ in p_ライブラリ群)
+            {
+                l_ファイル群.Add((l_ライブラリ.A_順リード, l_ライブラリ.A_Phredオフセット));
+                if (l_ライブラリ.A_逆リード is { } l_逆リード)
+                {
+                    l_ファイル群.Add((l_逆リード, l_ライブラリ.A_Phredオフセット));
+                }
+            }
+
             using (var l_kmerインデックス = KmerCounting.Get_カットオフを決めた索引(l_訂正用一時ディレクトリ, l_k長, l_ファイル群, l_設定))
             {
                 l_kmerインデックス.V_適用_カットオフ(l_設定.A_kmerカットオフ);
                 l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
                 var l_部分表 = Is部分表を使う(l_k長) ? 部分kmerの表.Get_作成(l_kmerインデックス.Get_信頼パック値一覧(), l_k長, l_設定.A_スレッド数) : null;
                 Logger.V_出力(メッセージID.エラー訂正_訂正開始);
-                var l_統計1 = Get_訂正統計_ファイル(p_順リードのパス, p_出力先1, l_kmerインデックス, l_k長, l_度数, l_部分表);
-                Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(p_順リードのパス), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
-                if (p_逆リードのパス != null && p_出力先2 != null)
+                foreach (var l_ライブラリ in p_ライブラリ群)
                 {
-                    var l_統計2 = Get_訂正統計_ファイル(p_逆リードのパス, p_出力先2, l_kmerインデックス, l_k長, l_度数, l_部分表);
-                    Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(p_逆リードのパス), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
+                    var l_統計1 = Get_訂正統計_ファイル(l_ライブラリ.A_順リード, l_ライブラリ.A_出力先1, l_kmerインデックス, l_k長, l_度数, l_部分表);
+                    Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_ライブラリ.A_順リード), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
+                    if (l_ライブラリ.A_逆リード is { } l_逆リード && l_ライブラリ.A_出力先2 is { } l_出力先2)
+                    {
+                        var l_統計2 = Get_訂正統計_ファイル(l_逆リード, l_出力先2, l_kmerインデックス, l_k長, l_度数, l_部分表);
+                        Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_逆リード), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
+                    }
                 }
             }
 
