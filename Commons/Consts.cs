@@ -178,6 +178,11 @@
         public const string 継ぎ目ファイル名 = "assembly.junctions.tsv";
 
         /// <summary>
+        /// 端どうしが重なるのに繋がなかった組と、閉じなかった環の候補のファイル名
+        /// </summary>
+        public const string 繋がなかった端ファイル名 = "assembly.unjoined_ends.tsv";
+
+        /// <summary>
         /// 実行ファイルと同じ場所にあれば使う、継ぎ目の誤り確率モデルのファイル名
         /// </summary>
         public const string 継ぎ目モデルのファイル名 = "JunctionRiskModel.tsv";

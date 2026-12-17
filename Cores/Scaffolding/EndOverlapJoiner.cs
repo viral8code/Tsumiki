@@ -14,7 +14,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 繋ぐ対象の配列の最短の長さ
         /// </summary>
-        private const int C_対象の最短長 = 500;
+        internal const int C_対象の最短長 = 500;
 
         /// <summary>
         /// 端どうしの重なりとみなす完全な一致の最短の長さ (相手を探すときの鍵の長さ)
@@ -104,7 +104,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 p_候補数++;
-                if (l_重なり > C_畳む重なりの最長 || l_片長[l_頂点の番号] < l_重なり + C_錨長 || l_片長[l_x ^ 1] < l_重なり + C_錨長)
+                if (!Is続くリードを確かめられる(l_重なり, l_片長[l_頂点の番号], l_片長[l_x ^ 1]))
                 {
                     p_長くて調べない数++;
                     continue;
@@ -137,13 +137,43 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>別の配列へ続くリードがあれば true</returns>
         internal static bool Has重なりを越えて別へ続くリード(ReadMinimizerIndex p_索引, string p_u, string p_x, int p_重なり)
         {
+            return Get_続くリードの数(p_索引, p_u, p_x, p_重なり).A_別へ続く数 > 0;
+        }
+
+        /// <summary>
+        /// u の末尾と x の先頭の重なりを越えるリードを、x のとおりに続くものと別の配列へ続くものに分けて数える<br/>
+        /// u の重なりの手前の錨を含むリードの続き (重なり + C_越えて比べる長さ) が重なりと x の続きに合うか、
+        /// x の重なりの後ろの錨を含むリードの手前 (同じ長さ) が u の末尾に合うかを見る。続きが足りないリードは数えない
+        /// </summary>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_u">向き付きの配列 u (末尾が重なり)</param>
+        /// <param name="p_x">向き付きの配列 x (先頭が重なり)</param>
+        /// <param name="p_重なり">重なりの長さ</param>
+        /// <returns>x のとおりに続くリードの本数と、別の配列へ続くリードの本数 (u 側と x 側の和)</returns>
+        internal static (int A_続く数, int A_別へ続く数) Get_続くリードの数(ReadMinimizerIndex p_索引, string p_u, string p_x, int p_重なり)
+        {
             var l_比べる長さ = p_重なり + C_越えて比べる長さ;
             var l_u側の期待 = string.Concat(p_u.AsSpan(p_u.Length - p_重なり), p_x.AsSpan(p_重なり, C_越えて比べる長さ));
             var l_x側の期待 = p_u[^l_比べる長さ..];
             var l_u側 = p_索引.Get_前後群(p_u.AsSpan(p_u.Length - p_重なり - C_錨長, C_錨長), l_比べる長さ, C_続きを見るリード数の上限);
             var l_x側 = p_索引.Get_前後群(p_x.AsSpan(p_重なり, C_錨長), l_比べる長さ, C_続きを見るリード数の上限);
-            return l_u側.Any(x => x.A_続き.Length >= l_比べる長さ && !x.A_続き.StartsWith(l_u側の期待, StringComparison.Ordinal))
-                || l_x側.Any(x => x.A_前.Length >= l_比べる長さ && !x.A_前.EndsWith(l_x側の期待, StringComparison.Ordinal));
+            var l_u側の続く数 = l_u側.Count(x => x.A_続き.Length >= l_比べる長さ && x.A_続き.StartsWith(l_u側の期待, StringComparison.Ordinal));
+            var l_u側の別へ続く数 = l_u側.Count(x => x.A_続き.Length >= l_比べる長さ && !x.A_続き.StartsWith(l_u側の期待, StringComparison.Ordinal));
+            var l_x側の続く数 = l_x側.Count(x => x.A_前.Length >= l_比べる長さ && x.A_前.EndsWith(l_x側の期待, StringComparison.Ordinal));
+            var l_x側の別へ続く数 = l_x側.Count(x => x.A_前.Length >= l_比べる長さ && !x.A_前.EndsWith(l_x側の期待, StringComparison.Ordinal));
+            return (l_u側の続く数 + l_x側の続く数, l_u側の別へ続く数 + l_x側の別へ続く数);
+        }
+
+        /// <summary>
+        /// 重なりと両側の錨がそれぞれの片に収まり、重なりを越えるリードを確かめられるか
+        /// </summary>
+        /// <param name="p_重なり">重なりの長さ</param>
+        /// <param name="p_u側の片長">u の右端の片の長さ</param>
+        /// <param name="p_x側の片長">x の左端の片の長さ (x の逆相補の右端の片の長さ)</param>
+        /// <returns>重なりが C_畳む重なりの最長 以下で、両側の片が重なりと錨を収めれば true</returns>
+        internal static bool Is続くリードを確かめられる(int p_重なり, int p_u側の片長, int p_x側の片長)
+        {
+            return p_重なり <= C_畳む重なりの最長 && p_u側の片長 >= p_重なり + C_錨長 && p_x側の片長 >= p_重なり + C_錨長;
         }
 
         #endregion
@@ -155,7 +185,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_配列">向き付きの配列</param>
         /// <returns>末尾から続く A・C・G・T の長さ</returns>
-        private static int Get_右端の片長(string p_配列)
+        internal static int Get_右端の片長(string p_配列)
         {
             var l_位置 = p_配列.AsSpan().LastIndexOfAnyExcept(Consts.塩基文字);
             return p_配列.Length - l_位置 - 1;
@@ -168,7 +198,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_頂点">向き付きの配列</param>
         /// <param name="p_片長">頂点ごとの右端の片の長さ (対象外は 0)</param>
         /// <returns>頂点ごとの、重なる相手と最長の重なりの表</returns>
-        private static Dictionary<int, int>[] Get_重なる相手(string[] p_頂点, int[] p_片長)
+        internal static Dictionary<int, int>[] Get_重なる相手(string[] p_頂点, int[] p_片長)
         {
             var l_先頭 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             for (var l_頂点の番号 = 0; l_頂点の番号 < p_頂点.Length; l_頂点の番号++)

@@ -681,6 +681,111 @@ namespace Tsumiki.Cores.Output
         private const string C_項目_inside_repeat = "inside-repeat";
 
         /// <summary>
+        /// 項目 kind
+        /// </summary>
+        private const string C_項目_kind = "kind";
+
+        /// <summary>
+        /// 項目 end a
+        /// </summary>
+        private const string C_項目_end_a = "end_a";
+
+        /// <summary>
+        /// 項目 end b
+        /// </summary>
+        private const string C_項目_end_b = "end_b";
+
+        /// <summary>
+        /// 項目 overlap bp
+        /// </summary>
+        private const string C_項目_overlap_bp = "overlap_bp";
+
+        /// <summary>
+        /// 項目 reason
+        /// </summary>
+        private const string C_項目_reason = "reason";
+
+        /// <summary>
+        /// 項目 reads join
+        /// </summary>
+        private const string C_項目_reads_join = "reads_join";
+
+        /// <summary>
+        /// 項目 reads elsewhere
+        /// </summary>
+        private const string C_項目_reads_elsewhere = "reads_elsewhere";
+
+        /// <summary>
+        /// 項目 depth a
+        /// </summary>
+        private const string C_項目_depth_a = "depth_a";
+
+        /// <summary>
+        /// 項目 depth b
+        /// </summary>
+        private const string C_項目_depth_b = "depth_b";
+
+        /// <summary>
+        /// 項目 other partners
+        /// </summary>
+        private const string C_項目_other_partners = "other_partners";
+
+        /// <summary>
+        /// 繋がなかった端の種類 end pair (別の配列どうし)
+        /// </summary>
+        private const string C_項目_end_pair = "end_pair";
+
+        /// <summary>
+        /// 繋がなかった端の種類 self overlap (同じ配列の末尾と先頭)
+        /// </summary>
+        private const string C_項目_self_overlap = "self_overlap";
+
+        /// <summary>
+        /// 繋がなかった端の種類 end branch (相手が 2 つ以上ある端)
+        /// </summary>
+        private const string C_項目_end_branch = "end_branch";
+
+        /// <summary>
+        /// 繋がなかった理由 not mutual
+        /// </summary>
+        private const string C_項目_not_mutual = "not_mutual";
+
+        /// <summary>
+        /// 繋がなかった理由 overlap too long
+        /// </summary>
+        private const string C_項目_overlap_too_long = "overlap_too_long";
+
+        /// <summary>
+        /// 繋がなかった理由 reads continue elsewhere
+        /// </summary>
+        private const string C_項目_reads_continue_elsewhere = "reads_continue_elsewhere";
+
+        /// <summary>
+        /// 繋がなかった理由 reads agree
+        /// </summary>
+        private const string C_項目_reads_agree = "reads_agree";
+
+        /// <summary>
+        /// 繋がなかった理由 circle closure reads
+        /// </summary>
+        private const string C_項目_circle_closure_reads = "circle_closure_reads";
+
+        /// <summary>
+        /// 繋がなかった理由 circle depth
+        /// </summary>
+        private const string C_項目_circle_depth = "circle_depth";
+
+        /// <summary>
+        /// ほかの相手の区切り
+        /// </summary>
+        private const char C_相手の区切り = ';';
+
+        /// <summary>
+        /// ほかの相手の深さの書式 (端の後ろに括弧で付ける)
+        /// </summary>
+        private const string C_相手の書式 = "{0}({1})";
+
+        /// <summary>
         /// JSON 書式 phase timings
         /// </summary>
         private const string C_JSON書式_phase_timings = "  \"phase_timings\": [";
@@ -1095,6 +1200,24 @@ namespace Tsumiki.Cores.Output
         }
 
         /// <summary>
+        /// 端どうしが完全に重なるのに繋がなかった組と、相手の分かれる端と、閉じなかった環の候補を TSV で書き出す (値の無い欄は -)
+        /// </summary>
+        /// <param name="p_出力パス">書き出し先</param>
+        /// <param name="p_繋がなかった端群">繋がなかった端の組</param>
+        public static void V_書き出し_繋がなかった端(string p_出力パス, IReadOnlyList<繋がなかった端> p_繋がなかった端群)
+        {
+            var l_文 = new StringBuilder();
+            _ = l_文.AppendLine(string.Join('\t', C_項目_kind, C_項目_end_a, C_項目_end_b, C_項目_overlap_bp, C_項目_reason, C_項目_reads_join, C_項目_reads_elsewhere, C_項目_depth_a, C_項目_depth_b, C_項目_other_partners));
+            foreach (var l_組 in p_繋がなかった端群)
+            {
+                var l_ほか = l_組.A_ほかの相手.Count == 0 ? C_未指定表示 : string.Join(C_相手の区切り, l_組.A_ほかの相手.Select(x => string.Format(CultureInfo.InvariantCulture, C_相手の書式, x.A_端, Get_値か未指定(x.A_深さ))));
+                _ = l_文.AppendLine(string.Join('\t', Get_種類コード(l_組.A_種類), l_組.A_端a, l_組.A_端b ?? C_未指定表示, Get_値か未指定(l_組.A_重なり), Get_理由コード(l_組.A_理由), Get_値か未指定(l_組.A_続く数), Get_値か未指定(l_組.A_別へ続く数), Get_値か未指定(l_組.A_深さa), Get_値か未指定(l_組.A_深さb), l_ほか));
+            }
+
+            File.WriteAllText(p_出力パス, l_文.ToString());
+        }
+
+        /// <summary>
         /// 継ぎ目ごとの証拠と、繋ぐ相手を誤っている確率を TSV で書き出す (位置は 0 始まり・終わりを含まない)
         /// </summary>
         /// <param name="p_出力パス">書き出し先</param>
@@ -1190,6 +1313,59 @@ namespace Tsumiki.Cores.Output
                 曖昧箇所の種別.探索打切り => C_項目_search_cutoff,
                 _ => C_項目_inside_repeat,
             };
+        }
+
+        /// <summary>
+        /// 繋がなかった端の TSV に出す種類の名前
+        /// </summary>
+        /// <param name="p_種類">繋がなかった端の種類</param>
+        /// <returns>end_pair か self_overlap か end_branch</returns>
+        private static string Get_種類コード(繋がなかった端の種類 p_種類)
+        {
+            return p_種類 switch
+            {
+                繋がなかった端の種類.同じ配列 => C_項目_self_overlap,
+                繋がなかった端の種類.分かれる端 => C_項目_end_branch,
+                _ => C_項目_end_pair,
+            };
+        }
+
+        /// <summary>
+        /// 繋がなかった端の TSV に出す理由の名前
+        /// </summary>
+        /// <param name="p_理由">繋がなかった理由</param>
+        /// <returns>理由の名前</returns>
+        private static string Get_理由コード(繋がなかった理由 p_理由)
+        {
+            return p_理由 switch
+            {
+                繋がなかった理由.相手が一意でない => C_項目_not_mutual,
+                繋がなかった理由.重なりが長い => C_項目_overlap_too_long,
+                繋がなかった理由.別へ続くリード => C_項目_reads_continue_elsewhere,
+                繋がなかった理由.閉じ目のリード不足 => C_項目_circle_closure_reads,
+                繋がなかった理由.深さ不足 => C_項目_circle_depth,
+                _ => C_項目_reads_agree,
+            };
+        }
+
+        /// <summary>
+        /// 本数を書く (無ければ -)
+        /// </summary>
+        /// <param name="p_値">本数</param>
+        /// <returns>書いた値</returns>
+        private static string Get_値か未指定(int? p_値)
+        {
+            return p_値 is { } l_値 ? l_値.ToString(CultureInfo.InvariantCulture) : C_未指定表示;
+        }
+
+        /// <summary>
+        /// 比を書く (無ければ -)
+        /// </summary>
+        /// <param name="p_値">比</param>
+        /// <returns>書いた値</returns>
+        private static string Get_値か未指定(double? p_値)
+        {
+            return p_値 is { } l_値 ? Get_数値(l_値) : C_未指定表示;
         }
 
         /// <summary>

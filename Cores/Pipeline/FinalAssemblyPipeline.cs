@@ -9,6 +9,7 @@ using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Polishing;
+using Tsumiki.Models.Reporting;
 using Tsumiki.Models.Scaffolding;
 using Tsumiki.Utilities;
 
@@ -1625,7 +1626,8 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 磨いた最終配列の端から、リードに無い形を削り (UnsupportedEndTrimmer)、読み誤りだけの短い配列を除き (ErrorFragmentRemover)、両端が重なる深い配列を環に閉じ (OverlapCircleCloser)、裏付けの無い環を開く (UnsupportedCircleOpener。ロングリードで閉じた環は調べない)。リード長が分からないとき、リードの索引が使えないときは何もしない。変わったときだけ同じパスに書き戻す
+        /// 磨いた最終配列の端から、リードに無い形を削り (UnsupportedEndTrimmer)、読み誤りだけの短い配列を除き (ErrorFragmentRemover)、両端が重なる深い配列を環に閉じ (OverlapCircleCloser)、裏付けの無い環を開く (UnsupportedCircleOpener。ロングリードで閉じた環は調べない)。<br/>
+        /// 端どうしが重なるのに繋がなかった組と閉じなかった環の候補を TSV に書く (UnjoinedEndReporter)。リード長が分からないとき、リードの索引が使えないときは、見出しだけの TSV を書いてほかは何もしない。配列が変わったときだけ同じパスに書き戻す
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
         /// <param name="p_原入力">リードのパスを保持した設定</param>
@@ -1634,6 +1636,7 @@ namespace Tsumiki.Cores.Pipeline
         {
             if (p_リード長 <= 0 || !File.Exists(p_最終パス) || RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)) is not { } l_索引)
             {
+                V_書き出し_繋がなかった端(p_最終パス, []);
                 return;
             }
 
@@ -1660,6 +1663,13 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力(メッセージID.裏付けの無い環を開いた, l_開いた環.Count, string.Join(C_環の区切り, l_開いた環.Select(x => $"{x.A_ID} {x.A_配列.Length}bp")));
             }
 
+            List<繋がなかった端> l_繋がなかった端群;
+            using (new StageTimer("unjoined-end-report"))
+            {
+                l_繋がなかった端群 = UnjoinedEndReporter.Get_繋がなかった端群(l_開いた配列群, l_索引, p_リード長);
+            }
+
+            V_書き出し_繋がなかった端(p_最終パス, l_繋がなかった端群);
             RepeatRMerVerifier.V_解放_共有索引();
             Logger.V_出力(メッセージID.端のリードに無い形を削った, l_統計.A_調べた端の数, l_統計.A_削った端の数, l_統計.A_削った長さ, l_統計.A_除いた数, l_統計.A_Nで削らなかった数);
             if (l_配列群.Count < l_削った配列群.Count)
@@ -1676,6 +1686,18 @@ namespace Tsumiki.Cores.Pipeline
             {
                 l_書き込み.V_書き込み(l_ID, l_配列);
             }
+        }
+
+        /// <summary>
+        /// 繋がなかった端の組を、最終成果物と同じディレクトリの TSV に書き出す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_繋がなかった端群">繋がなかった端の組</param>
+        private static void V_書き出し_繋がなかった端(string p_最終パス, IReadOnlyList<繋がなかった端> p_繋がなかった端群)
+        {
+            var l_パス = Path.Combine(Path.GetDirectoryName(p_最終パス) ?? string.Empty, Consts.繋がなかった端ファイル名);
+            ReportWriter.V_書き出し_繋がなかった端(l_パス, p_繋がなかった端群);
+            Logger.V_出力(メッセージID.繋がなかった端を書き出した, p_繋がなかった端群.Count(x => x.A_種類 == 繋がなかった端の種類.別の配列), p_繋がなかった端群.Count(x => x.A_種類 == 繋がなかった端の種類.分かれる端), p_繋がなかった端群.Count(x => x.A_種類 == 繋がなかった端の種類.同じ配列), l_パス);
         }
 
         /// <summary>
