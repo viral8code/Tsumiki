@@ -51,6 +51,41 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_FASTQ品質区切り = "+";
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
+        /// <summary>
+        /// unitig長
+        /// </summary>
+        private const int C_unitig長 = 600;
+
+        /// <summary>
+        /// リード長
+        /// </summary>
+        private const int C_リード長 = 50;
+
+        /// <summary>
+        /// 断片開始位置
+        /// </summary>
+        private const int C_断片開始位置 = 100;
+
+        /// <summary>
+        /// 真の断片長
+        /// </summary>
+        private const int C_真の断片長 = 350;
+
+        /// <summary>
+        /// 断片長を追うunitig長
+        /// </summary>
+        private const int C_断片長を追うunitig長 = 900;
+
+        /// <summary>
+        /// 断片長を追う断片開始位置
+        /// </summary>
+        private const int C_断片長を追う断片開始位置 = 120;
+
         #endregion
 
         #region 内部変数
@@ -94,21 +129,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_SameUnitigSamples_MeasureFullFragmentLength_NotTheInnerDistance()
         {
-            const int l_k長 = 21;
-            const int l_unitig長 = 600;
-            const int l_リード長 = 50;
-            const int l_断片開始位置 = 100;
-            const int l_真の断片長 = 350;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
-            var l_unitig配列 = V_生成_乱数配列(l_unitig長, p_シード: 12_345);
+            var l_unitig配列 = V_生成_乱数配列(C_unitig長, p_シード: 12_345);
             var l_unitigパス = Path.Combine(this._一時ディレクトリ, C_ファイル名_unitigs_fasta);
             File.WriteAllText(l_unitigパス, $">1\n{l_unitig配列}\n");
-            var l_先行リード = l_unitig配列.Substring(l_断片開始位置, l_リード長);
-            var l_後続リード = Util.V_逆相補(l_unitig配列.Substring(l_断片開始位置 + l_真の断片長 - l_リード長, l_リード長));
+            var l_先行リード = l_unitig配列.Substring(C_断片開始位置, C_リード長);
+            var l_後続リード = Util.V_逆相補(l_unitig配列.Substring(C_断片開始位置 + C_真の断片長 - C_リード長, C_リード長));
             var l_先行パス = Path.Combine(this._一時ディレクトリ, C_ファイル名_r1_fq);
             var l_後続パス = Path.Combine(this._一時ディレクトリ, C_ファイル名_r2_fq);
             var l_ペア群 = Enumerable.Range(0, 5).ToList();
@@ -117,7 +147,7 @@ namespace Tsumiki.Tests.Core
             var l_contig構築 = new ContigMaker(l_unitigパス);
             l_contig構築.V_マッピング_ペアリード(l_先行パス, l_後続パス);
             Assert.NotEmpty(l_contig構築.A_同一unitig標本);
-            Assert.All(l_contig構築.A_同一unitig標本, l_標本 => Assert.Equal(l_真の断片長, l_標本));
+            Assert.All(l_contig構築.A_同一unitig標本, l_標本 => Assert.Equal(C_真の断片長, l_標本));
         }
 
         /// <summary>
@@ -130,20 +160,16 @@ namespace Tsumiki.Tests.Core
         [InlineData(500)]
         public void V_SameUnitigSamples_TrackTheActualFragmentLength(int p_真の断片長)
         {
-            const int l_k長 = 21;
-            const int l_unitig長 = 900;
-            const int l_リード長 = 50;
-            const int l_断片開始位置 = 120;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
-            var l_unitig配列 = V_生成_乱数配列(l_unitig長, p_シード: 777);
+            var l_unitig配列 = V_生成_乱数配列(C_断片長を追うunitig長, p_シード: 777);
             var l_unitigパス = Path.Combine(this._一時ディレクトリ, $"unitigs_{p_真の断片長}.fasta");
             File.WriteAllText(l_unitigパス, $">1\n{l_unitig配列}\n");
-            var l_先行リード = l_unitig配列.Substring(l_断片開始位置, l_リード長);
-            var l_後続リード = Util.V_逆相補(l_unitig配列.Substring(l_断片開始位置 + p_真の断片長 - l_リード長, l_リード長));
+            var l_先行リード = l_unitig配列.Substring(C_断片長を追う断片開始位置, C_リード長);
+            var l_後続リード = Util.V_逆相補(l_unitig配列.Substring(C_断片長を追う断片開始位置 + p_真の断片長 - C_リード長, C_リード長));
             var l_先行パス = Path.Combine(this._一時ディレクトリ, $"r1_{p_真の断片長}.fq");
             var l_後続パス = Path.Combine(this._一時ディレクトリ, $"r2_{p_真の断片長}.fq");
             V_書き込み_Fastq(l_先行パス, [(C_項目_pair_1, l_先行リード)]);

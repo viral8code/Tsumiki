@@ -74,6 +74,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_窓で選ばなかった番号 = -1;
 
+        /// <summary>
+        /// 錨を 2 bit で詰めた値に残すマスク
+        /// </summary>
+        private const ulong C_錨のマスク = (1UL << (2 * C_錨長)) - 1UL;
+
         #endregion
 
         #region 公開メソッド
@@ -219,7 +224,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>k-mer の位置、正準形、順向きが正準形か</returns>
         internal static IEnumerable<(int A_位置, ulong A_正準, bool A_順向き)> Get_錨群(string p_配列)
         {
-            const ulong l_マスク = (1UL << (2 * C_錨長)) - 1UL;
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
@@ -232,7 +236,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_順 = ((l_順 << 2) | (uint)l_値) & l_マスク;
+                l_順 = ((l_順 << 2) | (uint)l_値) & C_錨のマスク;
                 l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_錨長 - 1)));
                 l_連続++;
                 if (l_連続 >= C_錨長)

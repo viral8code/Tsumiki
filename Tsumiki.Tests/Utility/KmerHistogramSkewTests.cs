@@ -7,6 +7,15 @@ namespace Tsumiki.Tests.Utility
     /// </summary>
     public class KmerHistogramSkewTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 真のゲノムサイズ
+        /// </summary>
+        private const long C_真のゲノムサイズ = 5_000_000L;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -15,12 +24,11 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_裾の長いスペクトルでもゲノムサイズを水増ししない()
         {
-            const long l_真のゲノムサイズ = 5_000_000L;
-            var l_ヒストグラム = V_構築_対数正規スペクトル(p_中央値: 120D, p_σ: 0.45D, p_ゲノムサイズ: l_真のゲノムサイズ, p_エラー係数: 10_000_000L);
+            var l_ヒストグラム = V_構築_対数正規スペクトル(p_中央値: 120D, p_σ: 0.45D, p_ゲノムサイズ: C_真のゲノムサイズ, p_エラー係数: 10_000_000L);
             var l_解析 = KmerHistogram.Get_解析結果(l_ヒストグラム);
             Assert.NotNull(l_解析);
-            Assert.True(l_解析.A_ゲノム由来の延べ数 / (double)l_解析.A_ピーク出現回数 > 1.3D * l_真のゲノムサイズ);
-            Assert.InRange(l_解析.A_推定ゲノムサイズ, (long)(0.85D * l_真のゲノムサイズ), (long)(1.25D * l_真のゲノムサイズ));
+            Assert.True(l_解析.A_ゲノム由来の延べ数 / (double)l_解析.A_ピーク出現回数 > 1.3D * C_真のゲノムサイズ);
+            Assert.InRange(l_解析.A_推定ゲノムサイズ, (long)(0.85D * C_真のゲノムサイズ), (long)(1.25D * C_真のゲノムサイズ));
             Assert.InRange(l_解析.A_単一コピー基準値, 100D, 130D);
             Assert.True(l_解析.A_単一コピー上限 > 1.5D * l_解析.A_単一コピー基準値);
         }

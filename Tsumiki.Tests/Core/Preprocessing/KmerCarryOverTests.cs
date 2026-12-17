@@ -90,6 +90,51 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_項目_s = "s";
 
+        /// <summary>
+        /// 前k長
+        /// </summary>
+        private const int C_前k長 = 21;
+
+        /// <summary>
+        /// 未観測の範囲のk長
+        /// </summary>
+        private const int C_未観測の範囲のk長 = 31;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
+        /// <summary>
+        /// 前段のk
+        /// </summary>
+        private const int C_前段のk = 21;
+
+        /// <summary>
+        /// 次のk
+        /// </summary>
+        private const int C_次のk = 41;
+
+        /// <summary>
+        /// 観測済みを確かめる次のk
+        /// </summary>
+        private const int C_観測済みを確かめる次のk = 31;
+
+        /// <summary>
+        /// 継ぎ目の位置
+        /// </summary>
+        private const int C_継ぎ目の位置 = 1_500;
+
+        /// <summary>
+        /// r長
+        /// </summary>
+        private const int C_r長 = KmerCarryOver.C_持ち越し検証のr長;
+
+        /// <summary>
+        /// rより長いk長
+        /// </summary>
+        private const int C_rより長いk長 = 67;
+
         #endregion
 
         #region 内部変数
@@ -133,15 +178,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_除外_未観測の範囲_範囲に掛かる窓を外す()
         {
-            const int l_前k長 = 21;
-            const int l_k長 = 31;
             var l_カバレッジ = Enumerable.Repeat(40, 200).ToArray();
-            var l_引き継ぎ = new 引き継ぎ配列(new string('A', 220), l_カバレッジ, l_前k長, A_未観測の連続範囲: [(100, 113)]);
+            var l_引き継ぎ = new 引き継ぎ配列(new string('A', 220), l_カバレッジ, C_前k長, A_未観測の連続範囲: [(100, 113)]);
             var l_最小値列 = Enumerable.Repeat(40, 190).ToArray();
-            KmerCarryOver.V_除外_未観測の範囲(l_引き継ぎ, l_k長, l_最小値列);
-            Assert.Equal(0, l_最小値列[100 - l_k長 + 1]);
+            KmerCarryOver.V_除外_未観測の範囲(l_引き継ぎ, C_未観測の範囲のk長, l_最小値列);
+            Assert.Equal(0, l_最小値列[100 - C_未観測の範囲のk長 + 1]);
             Assert.Equal(0, l_最小値列[113]);
-            Assert.Equal(40, l_最小値列[100 - l_k長]);
+            Assert.Equal(40, l_最小値列[100 - C_未観測の範囲のk長]);
             Assert.Equal(40, l_最小値列[113 + KmerCarryOver.C_持ち越し検証のr長]);
         }
 
@@ -163,15 +206,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_配列中のすべてのkmerのカバレッジを記録する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(2_000, p_シード: 701);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, p_深さ: 17, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, p_深さ: 17, l_正解);
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_prep_fasta, l_正解);
-            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_インデックス, l_k長);
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_インデックス, C_k長);
             var l_項目 = Assert.Single(l_引き継ぎ);
             Assert.Equal(l_正解, l_項目.A_配列);
-            Assert.Equal(l_k長, l_項目.A_k長);
-            Assert.Equal(l_正解.Length - l_k長 + 1, l_項目.A_カバレッジ.Length);
+            Assert.Equal(C_k長, l_項目.A_k長);
+            Assert.Equal(l_正解.Length - C_k長 + 1, l_項目.A_カバレッジ.Length);
             Assert.All(l_項目.A_カバレッジ, x => Assert.Equal(17, x));
         }
 
@@ -208,19 +250,17 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_次のkでは観測されなかったkmerを前段の配列から復元する()
         {
-            const int l_前段のk = 21;
-            const int l_次のk = 41;
             var l_正解 = V_生成_ランダム配列(3_000, p_シード: 711);
             var l_左 = l_正解[..1_200];
             var l_右 = l_正解[1_800..];
-            using var l_次段 = this.V_構築_インデックス(l_次のk, p_深さ: 20, l_左, l_右);
-            using var l_前段 = this.V_構築_インデックス(l_前段のk, p_深さ: 20, l_正解);
+            using var l_次段 = this.V_構築_インデックス(C_次のk, p_深さ: 20, l_左, l_右);
+            using var l_前段 = this.V_構築_インデックス(C_前段のk, p_深さ: 20, l_正解);
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_carry_fasta, l_正解);
-            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, l_前段のk);
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, C_前段のk);
             var l_塩基列 = l_正解.Select(Util.Get_塩基ID).ToArray();
-            var l_中央 = l_塩基列.AsSpan(1_400, l_次のk);
+            var l_中央 = l_塩基列.AsSpan(1_400, C_次のk);
             Assert.False(l_次段.Haskmer(l_中央));
-            var l_追加数 = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, l_次のk, p_リード長: null);
+            var l_追加数 = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, C_次のk, p_リード長: null);
             Assert.True(l_追加数 > 0);
             Assert.True(l_次段.Haskmer(l_中央));
             Assert.True(l_次段.Get_カバレッジ(l_中央) > 0UL);
@@ -232,16 +272,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_既に観測済みのkmerのカバレッジは書き換えない()
         {
-            const int l_前段のk = 21;
-            const int l_次のk = 31;
             var l_正解 = V_生成_ランダム配列(2_000, p_シード: 721);
-            using var l_次段 = this.V_構築_インデックス(l_次のk, p_深さ: 40, l_正解);
-            using var l_前段 = this.V_構築_インデックス(l_前段のk, p_深さ: 5, l_正解);
+            using var l_次段 = this.V_構築_インデックス(C_観測済みを確かめる次のk, p_深さ: 40, l_正解);
+            using var l_前段 = this.V_構築_インデックス(C_前段のk, p_深さ: 5, l_正解);
             var l_塩基列 = l_正解.Select(Util.Get_塩基ID).ToArray();
-            var l_観測済み = l_塩基列.AsSpan(100, l_次のk);
+            var l_観測済み = l_塩基列.AsSpan(100, C_観測済みを確かめる次のk);
             var l_元のカバレッジ = l_次段.Get_カバレッジ(l_観測済み);
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_nooverwrite_fasta, l_正解);
-            _ = KmerCarryOver.V_引き継ぎ(KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, l_前段のk), l_次段, l_次のk, p_リード長: null);
+            _ = KmerCarryOver.V_引き継ぎ(KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, C_前段のk), l_次段, C_観測済みを確かめる次のk, p_リード長: null);
             Assert.Equal(l_元のカバレッジ, l_次段.Get_カバレッジ(l_観測済み));
         }
 
@@ -251,13 +289,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_反復配列の相対的なカバレッジ比を引き継ぎ後も保つ()
         {
-            const int l_前段のk = 21;
-            const int l_次のk = 41;
             var l_単一 = V_生成_ランダム配列(1_500, p_シード: 731);
             var l_反復 = V_生成_ランダム配列(1_500, p_シード: 732);
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_前段のk,
+                A_k長 = C_前段のk,
                 A_スレッド数 = 1
             };
             var l_前段の作業 = Path.Combine(this._作業ディレクトリ, Guid.NewGuid().ToString(C_GUID書式));
@@ -272,21 +308,21 @@ namespace Tsumiki.Tests.Core
             )
             {
                 var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_前段のk <= l_塩基列.Length; l_塩基列の位置++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_前段のk <= l_塩基列.Length; l_塩基列の位置++)
                 {
                     for (var l_回 = 0; l_回 < l_深さ; l_回++)
                     {
-                        l_前段.V_登録(l_塩基列.AsSpan(l_塩基列の位置, l_前段のk));
+                        l_前段.V_登録(l_塩基列.AsSpan(l_塩基列の位置, C_前段のk));
                     }
                 }
             }
 
             _ = l_前段.V_カットオフ(p_カットオフ: 2UL);
-            using var l_次段 = this.V_構築_インデックス(l_次のk, p_深さ: 20, V_生成_ランダム配列(2_000, p_シード: 733));
+            using var l_次段 = this.V_構築_インデックス(C_次のk, p_深さ: 20, V_生成_ランダム配列(2_000, p_シード: 733));
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_repeat_carry_fasta, l_単一, l_反復);
-            _ = KmerCarryOver.V_引き継ぎ(KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, l_前段のk), l_次段, l_次のk, p_リード長: null);
-            var l_単一の位置 = l_単一.Select(Util.Get_塩基ID).ToArray().AsSpan(50, l_次のk);
-            var l_反復の位置 = l_反復.Select(Util.Get_塩基ID).ToArray().AsSpan(50, l_次のk);
+            _ = KmerCarryOver.V_引き継ぎ(KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, C_前段のk), l_次段, C_次のk, p_リード長: null);
+            var l_単一の位置 = l_単一.Select(Util.Get_塩基ID).ToArray().AsSpan(50, C_次のk);
+            var l_反復の位置 = l_反復.Select(Util.Get_塩基ID).ToArray().AsSpan(50, C_次のk);
             Assert.Equal(2UL * l_次段.Get_カバレッジ(l_単一の位置), l_次段.Get_カバレッジ(l_反復の位置));
         }
 
@@ -296,28 +332,25 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_分岐の継ぎ目を丸ごと含むkmerは引き継がない()
         {
-            const int l_前段のk = 21;
-            const int l_次のk = 41;
-            const int l_継ぎ目の位置 = 1_500;
             var l_正解 = V_生成_ランダム配列(3_000, p_シード: 751);
-            using var l_次段 = this.V_構築_インデックス(l_次のk, p_深さ: 20, l_正解[..1_200], l_正解[1_800..]);
-            using var l_前段 = this.V_構築_インデックス(l_前段のk, p_深さ: 20, l_正解);
-            var l_辺 = l_正解.Substring(l_継ぎ目の位置, l_前段のk + 1);
+            using var l_次段 = this.V_構築_インデックス(C_次のk, p_深さ: 20, l_正解[..1_200], l_正解[1_800..]);
+            using var l_前段 = this.V_構築_インデックス(C_前段のk, p_深さ: 20, l_正解);
+            var l_辺 = l_正解.Substring(C_継ぎ目の位置, C_前段のk + 1);
             HashSet<string> l_継ぎ目 = new(StringComparer.Ordinal)
             {
                 l_辺,
                 Util.V_逆相補(l_辺)
             };
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_junction_fasta, l_正解);
-            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, l_前段のk, l_継ぎ目);
-            Assert.Equal([l_継ぎ目の位置], Assert.Single(l_引き継ぎ).A_分岐の継ぎ目位置);
-            _ = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, l_次のk, p_リード長: null);
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_前段, C_前段のk, l_継ぎ目);
+            Assert.Equal([C_継ぎ目の位置], Assert.Single(l_引き継ぎ).A_分岐の継ぎ目位置);
+            _ = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, C_次のk, p_リード長: null);
             var l_塩基列 = l_正解.Select(Util.Get_塩基ID).ToArray();
-            var l_辺を含む最初 = l_継ぎ目の位置 + l_前段のk + 1 - l_次のk;
-            Assert.True(l_次段.Haskmer(l_塩基列.AsSpan(l_辺を含む最初 - 1, l_次のk)));
-            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(l_辺を含む最初, l_次のk)));
-            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(l_継ぎ目の位置, l_次のk)));
-            Assert.True(l_次段.Haskmer(l_塩基列.AsSpan(l_継ぎ目の位置 + 1, l_次のk)));
+            var l_辺を含む最初 = C_継ぎ目の位置 + C_前段のk + 1 - C_次のk;
+            Assert.True(l_次段.Haskmer(l_塩基列.AsSpan(l_辺を含む最初 - 1, C_次のk)));
+            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(l_辺を含む最初, C_次のk)));
+            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(C_継ぎ目の位置, C_次のk)));
+            Assert.True(l_次段.Haskmer(l_塩基列.AsSpan(C_継ぎ目の位置 + 1, C_次のk)));
         }
 
         /// <summary>
@@ -331,19 +364,18 @@ namespace Tsumiki.Tests.Core
         [InlineData(141)]
         public void V_分岐の継ぎ目でもリードで数えたkmerは引き継ぐ(int p_次のk)
         {
-            const int l_前段のk = 21;
             var l_正解 = V_生成_ランダム配列(3_000, p_シード: 753);
             using var l_次段 = this.V_構築_インデックス_控えあり(p_次のk, l_正解[..1_200], l_正解[1_800..], l_正解[1_350..1_650]);
-            using var l_前段 = this.V_構築_インデックス(l_前段のk, p_深さ: 20, l_正解);
+            using var l_前段 = this.V_構築_インデックス(C_前段のk, p_深さ: 20, l_正解);
             HashSet<string> l_継ぎ目 = new(StringComparer.Ordinal)
             {
-                l_正解.Substring(1_300, l_前段のk + 1),
-                l_正解.Substring(1_500, l_前段のk + 1)
+                l_正解.Substring(1_300, C_前段のk + 1),
+                l_正解.Substring(1_500, C_前段のk + 1)
             };
-            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(this.V_書き出し_FASTA(C_ファイル名_junction_fasta, l_正解), l_前段, l_前段のk, l_継ぎ目);
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(this.V_書き出し_FASTA(C_ファイル名_junction_fasta, l_正解), l_前段, C_前段のk, l_継ぎ目);
             _ = KmerCarryOver.V_引き継ぎ(l_引き継ぎ, l_次段, p_次のk, p_リード長: null);
             var l_塩基列 = l_正解.Select(Util.Get_塩基ID).ToArray();
-            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(1_300 + l_前段のk + 1 - p_次のk, p_次のk)));
+            Assert.False(l_次段.Haskmer(l_塩基列.AsSpan(1_300 + C_前段のk + 1 - p_次のk, p_次のk)));
             Assert.Equal(20UL, l_次段.Get_カバレッジ(l_塩基列.AsSpan(1_500, p_次のk)));
         }
 
@@ -353,12 +385,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_短い断片は引き継がない()
         {
-            const int l_k長 = 21;
             var l_長い = V_生成_ランダム配列(2_000, p_シード: 741);
             var l_短い = V_生成_ランダム配列(120, p_シード: 742);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, p_深さ: 20, l_長い, l_短い);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, p_深さ: 20, l_長い, l_短い);
             var l_パス = this.V_書き出し_FASTA(C_ファイル名_short_fasta, l_長い, l_短い);
-            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_インデックス, l_k長);
+            var l_引き継ぎ = KmerCarryOver.Get_引き継ぎ配列(l_パス, l_インデックス, C_k長);
             var l_項目 = Assert.Single(l_引き継ぎ);
             Assert.Equal(l_長い, l_項目.A_配列);
         }
@@ -369,12 +400,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_未観測の連続範囲_下限で絞った範囲は検証器へ直接渡した場合と同じ()
         {
-            const int l_r長 = KmerCarryOver.C_持ち越し検証のr長;
             var l_配列 = V_生成_ランダム配列(500, p_シード: 2301);
             string[] l_リード群 = [l_配列[..150], l_配列[115..300], l_配列[280..]];
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_cover_fq);
             File.WriteAllText(l_パス, string.Concat(l_リード群.Select((x, i) => $"@r{i}\n{x}\n+\n{new string('I', x.Length)}\n")));
-            var l_検証器 = RepeatRMerVerifier.V_構築([l_パス, string.Empty], l_r長);
+            var l_検証器 = RepeatRMerVerifier.V_構築([l_パス, string.Empty], C_r長);
             List<(int A_開始, int A_終了)> l_全連続 = [];
             l_検証器.V_収集_未観測の連続範囲(l_配列, 1, l_全連続);
             Assert.Equal([5, 20], l_全連続.Select(x => x.A_終了 - x.A_開始 + 1));
@@ -391,15 +421,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_未観測の連続範囲_kがrより長く末尾に連続があっても落ちない()
         {
-            const int l_k長 = 67;
             var l_配列 = V_生成_ランダム配列(400, p_シード: 2302);
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_tail_fq);
             var l_リード = l_配列[..380];
             File.WriteAllText(l_パス, C_書式_r0 + l_リード + C_書式 + new string('I', l_リード.Length) + C_改行);
             var l_検証器 = RepeatRMerVerifier.V_構築([l_パス, string.Empty], KmerCarryOver.C_持ち越し検証のr長);
-            var l_カバレッジ = Enumerable.Repeat(10, l_配列.Length - l_k長 + 1).ToArray();
+            var l_カバレッジ = Enumerable.Repeat(10, l_配列.Length - C_rより長いk長 + 1).ToArray();
             var l_度数 = new 連続長の度数();
-            var l_範囲 = KmerCarryOver.Get_未観測の連続範囲(l_配列, l_検証器, null, l_k長, l_度数, C_項目_s, l_カバレッジ);
+            var l_範囲 = KmerCarryOver.Get_未観測の連続範囲(l_配列, l_検証器, null, C_rより長いk長, l_度数, C_項目_s, l_カバレッジ);
             var l_末尾 = Assert.Single(l_範囲!);
             Assert.Equal(l_配列.Length - KmerCarryOver.C_持ち越し検証のr長, l_末尾.A_終了);
             Assert.True(l_末尾.A_開始 >= l_カバレッジ.Length);
@@ -447,13 +476,12 @@ namespace Tsumiki.Tests.Core
         [InlineData(205)]
         public void V_引き継ぎ_小分けの大きさによらず結果が同じ(int p_k長)
         {
-            const int l_前k長 = 21;
             var l_元 = V_生成_ランダム配列(1_500, p_シード: 2401);
             var l_引き継ぎ群 = Enumerable.Range(0, 30).Select(i =>
             {
                 var l_開始 = i * 37 % 900;
                 var l_配列 = l_元.Substring(l_開始, 400 + (i * 53 % 200));
-                return new 引き継ぎ配列(l_配列, Enumerable.Repeat(10 + i, l_配列.Length - l_前k長 + 1).ToArray(), l_前k長);
+                return new 引き継ぎ配列(l_配列, Enumerable.Repeat(10 + i, l_配列.Length - C_前k長 + 1).ToArray(), C_前k長);
             }).ToArray();
             var l_無関係 = V_生成_ランダム配列(400, p_シード: 2402);
             using var l_1本ずつ = this.V_構築_インデックス(p_k長, 40, l_無関係);
@@ -488,13 +516,12 @@ namespace Tsumiki.Tests.Core
         [InlineData(205)]
         public void V_引き継ぎ_庫から列で渡しても一覧と同じ(int p_k長)
         {
-            const int l_前k長 = 21;
             var l_元 = V_生成_ランダム配列(1_500, p_シード: 2411);
             var l_引き継ぎ群 = Enumerable.Range(0, 30).Select(i =>
             {
                 var l_開始 = i * 41 % 900;
                 var l_配列 = l_元.Substring(l_開始, 400 + (i * 59 % 200));
-                return new 引き継ぎ配列(l_配列, Enumerable.Range(0, l_配列.Length - l_前k長 + 1).Select(j => 10 + i + (j % 7)).ToArray(), l_前k長, A_未観測の連続範囲: i % 5 == 0 ? [(30, 60)] : null);
+                return new 引き継ぎ配列(l_配列, Enumerable.Range(0, l_配列.Length - C_前k長 + 1).Select(j => 10 + i + (j % 7)).ToArray(), C_前k長, A_未観測の連続範囲: i % 5 == 0 ? [(30, 60)] : null);
             }).ToArray();
             var l_庫 = new 合成リード庫(Path.Combine(this._作業ディレクトリ, C_ファイル名_superreads_store));
             l_庫.V_書き込み(l_引き継ぎ群[12..]);

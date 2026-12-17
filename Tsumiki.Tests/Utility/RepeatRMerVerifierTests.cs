@@ -131,6 +131,16 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const string C_無関係な後続配列 = "TTTTTTTTTTTTTTTTTTTTT";
 
+        /// <summary>
+        /// 2bitを超えるR
+        /// </summary>
+        private const int C_2bitを超えるR = 40;
+
+        /// <summary>
+        /// 長いR
+        /// </summary>
+        private const int C_長いR = 140;
+
         #endregion
 
         #region 内部変数
@@ -327,15 +337,14 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_rmer長が2bitパックに収まらなくても判定できる()
         {
-            const int l_長いR = 40;
             var l_先頭 = V_生成_乱数配列(120, p_乱数種: 20_260_922);
             var l_反復配列 = l_先頭[^(C_アセンブリk長 - 1)..] + V_生成_乱数配列(120, p_乱数種: 20_260_923);
             var l_末尾 = l_反復配列[^(C_アセンブリk長 - 1)..] + V_生成_乱数配列(120, p_乱数種: 20_260_924);
             var l_跨ぐ = l_先頭 + l_反復配列[(C_アセンブリk長 - 1)..] + l_末尾[(C_アセンブリk長 - 1)..];
             var l_跨ぐパス = this.V_書き込み_fastq(C_ファイル名_long_cross_fq, V_生成_スライドリード(l_跨ぐ, 100));
             var l_跨がないパス = this.V_書き込み_fastq(C_ファイル名_long_apart_fq, V_生成_スライドリード(l_先頭, 100).Concat(V_生成_スライドリード(l_末尾, 100)));
-            var l_跨ぐ検証器 = RepeatRMerVerifier.V_構築([l_跨ぐパス, string.Empty], l_長いR);
-            var l_跨がない検証器 = RepeatRMerVerifier.V_構築([l_跨がないパス, string.Empty], l_長いR);
+            var l_跨ぐ検証器 = RepeatRMerVerifier.V_構築([l_跨ぐパス, string.Empty], C_2bitを超えるR);
+            var l_跨がない検証器 = RepeatRMerVerifier.V_構築([l_跨がないパス, string.Empty], C_2bitを超えるR);
             Assert.True(l_跨ぐ検証器.Has接合点支持(l_先頭, l_反復配列, l_末尾, Consts.r_mer接合点支持の閾値の既定値));
             Assert.Equal(0, l_跨がない検証器.Get_接合点の支持数(l_先頭, l_反復配列, l_末尾));
         }
@@ -346,15 +355,14 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_rmer長が2語のパックに収まらなくても判定できる()
         {
-            const int l_長いR = 140;
             var l_先頭 = V_生成_乱数配列(300, p_乱数種: 20_260_925);
             var l_反復配列 = l_先頭[^(C_アセンブリk長 - 1)..] + V_生成_乱数配列(300, p_乱数種: 20_260_926);
             var l_末尾 = l_反復配列[^(C_アセンブリk長 - 1)..] + V_生成_乱数配列(300, p_乱数種: 20_260_927);
             var l_跨ぐ = l_先頭 + l_反復配列[(C_アセンブリk長 - 1)..] + l_末尾[(C_アセンブリk長 - 1)..];
             var l_跨ぐパス = this.V_書き込み_fastq(C_ファイル名_wide_cross_fq, V_生成_スライドリード(l_跨ぐ, 400));
             var l_跨がないパス = this.V_書き込み_fastq(C_ファイル名_wide_apart_fq, V_生成_スライドリード(l_先頭, 250).Concat(V_生成_スライドリード(l_末尾, 250)));
-            var l_跨ぐ検証器 = RepeatRMerVerifier.V_構築([l_跨ぐパス, string.Empty], l_長いR);
-            var l_跨がない検証器 = RepeatRMerVerifier.V_構築([l_跨がないパス, string.Empty], l_長いR);
+            var l_跨ぐ検証器 = RepeatRMerVerifier.V_構築([l_跨ぐパス, string.Empty], C_長いR);
+            var l_跨がない検証器 = RepeatRMerVerifier.V_構築([l_跨がないパス, string.Empty], C_長いR);
             Assert.True(l_跨ぐ検証器.Has接合点支持(l_先頭, l_反復配列, l_末尾, Consts.r_mer接合点支持の閾値の既定値));
             Assert.Equal(0, l_跨がない検証器.Get_接合点の支持数(l_先頭, l_反復配列, l_末尾));
         }
@@ -365,11 +373,10 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_rmer長が129以上でも曖昧塩基を跨ぐ窓は観測されない()
         {
-            const int l_長いR = 140;
             var l_配列 = V_生成_乱数配列(400, p_乱数種: 20_260_928);
             var l_曖昧入り = l_配列[..200] + C_GUID書式 + l_配列[201..];
             var l_パス = this.V_書き込み_fastq(C_ファイル名_wide_ambiguous_fq, [l_曖昧入り]);
-            var l_検証器 = RepeatRMerVerifier.V_構築([l_パス, string.Empty], l_長いR);
+            var l_検証器 = RepeatRMerVerifier.V_構築([l_パス, string.Empty], C_長いR);
             List<(int A_開始, int A_終了)> l_範囲 = [];
             l_検証器.V_収集_未観測の連続範囲(l_配列, 1, l_範囲);
             Assert.Equal([(61, 200)], l_範囲);

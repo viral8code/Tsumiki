@@ -21,6 +21,21 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const char C_曖昧な塩基 = 'N';
 
+        /// <summary>
+        /// 回文のk長
+        /// </summary>
+        private const int C_回文のk長 = 32;
+
+        /// <summary>
+        /// 曖昧な塩基のk長
+        /// </summary>
+        private const int C_曖昧な塩基のk長 = 45;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
         #endregion
 
         #region 公開メソッド
@@ -71,7 +86,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_回文のkmerも辞書と同じ()
         {
-            const int l_k長 = 32;
             var l_半分 = Get_乱数配列(16, new Random(7));
             var l_回文 = l_半分 + Util.V_逆相補(l_半分);
             var l_乱数 = new Random(8);
@@ -82,8 +96,8 @@ namespace Tsumiki.Tests.Core
                 l_配列群.Add(Util.V_逆相補(l_配列));
             }
 
-            var (l_辞書, l_期待の曖昧数) = Get_今の辞書(l_配列群, l_k長);
-            var l_表 = new Unitigkmer表(l_配列群, l_k長, C_番兵);
+            var (l_辞書, l_期待の曖昧数) = Get_今の辞書(l_配列群, C_回文のk長);
+            var l_表 = new Unitigkmer表(l_配列群, C_回文のk長, C_番兵);
 
             Assert.Equal(l_期待の曖昧数, l_表.V_登録_全unitig(1));
             Assert.Equal(l_辞書.Count, l_表.Count);
@@ -98,16 +112,15 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_曖昧な塩基を含むunitigの順鎖も引ける()
         {
-            const int l_k長 = 45;
             var l_乱数 = new Random(9);
             var l_配列 = Get_乱数配列(60, l_乱数) + C_曖昧な塩基 + Get_乱数配列(60, l_乱数);
             List<string> l_配列群 = [string.Empty, string.Empty, l_配列, Get_曖昧を残した逆相補(l_配列)];
-            var l_表 = new Unitigkmer表(l_配列群, l_k長, C_番兵);
+            var l_表 = new Unitigkmer表(l_配列群, C_曖昧な塩基のk長, C_番兵);
             _ = l_表.V_登録_全unitig(1);
 
-            for (var l_位置 = 0; l_位置 + l_k長 <= l_配列.Length; l_位置++)
+            for (var l_位置 = 0; l_位置 + C_曖昧な塩基のk長 <= l_配列.Length; l_位置++)
             {
-                Assert.True(l_表.TryGetValue(new KmerKey(l_配列.AsSpan(l_位置, l_k長)), out var l_値), $"{l_位置} の k-mer が見つからない");
+                Assert.True(l_表.TryGetValue(new KmerKey(l_配列.AsSpan(l_位置, C_曖昧な塩基のk長)), out var l_値), $"{l_位置} の k-mer が見つからない");
                 Assert.Equal((1, l_位置), l_値);
             }
         }
@@ -118,11 +131,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_放したあとは何も引けない()
         {
-            const int l_k長 = 21;
-            var l_配列群 = Get_unitig配列群(l_k長, 3);
-            var l_表 = new Unitigkmer表(l_配列群, l_k長, C_番兵);
+            var l_配列群 = Get_unitig配列群(C_k長, 3);
+            var l_表 = new Unitigkmer表(l_配列群, C_k長, C_番兵);
             _ = l_表.V_登録_全unitig(1);
-            var l_キー = new KmerKey(l_配列群[2].AsSpan(0, l_k長));
+            var l_キー = new KmerKey(l_配列群[2].AsSpan(0, C_k長));
             Assert.True(l_表.TryGetValue(l_キー, out _));
 
             l_表.V_解放();

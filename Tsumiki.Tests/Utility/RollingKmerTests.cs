@@ -26,6 +26,16 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const string C_塩基配列_NN = "NN";
 
+        /// <summary>
+        /// 長さ
+        /// </summary>
+        private const int C_長さ = 139;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 135;
+
         #endregion
 
         #region 公開メソッド
@@ -124,15 +134,14 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_長い窓の速度を記録()
         {
-            const int l_長さ = 139;
             var l_配列 = Get_合成配列(200_000);
             HashSet<KmerKey> l_集合 = [];
             var l_確保前 = GC.GetAllocatedBytesForCurrentThread();
             var l_時計 = Stopwatch.StartNew();
             var l_従来数 = 0;
-            for (var l_配列の位置 = 0; l_配列の位置 + l_長さ <= l_配列.Length; l_配列の位置++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_長さ <= l_配列.Length; l_配列の位置++)
             {
-                l_従来数 += l_集合.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, l_長さ)).Get_正規形()) ? 1 : 0;
+                l_従来数 += l_集合.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, C_長さ)).Get_正規形()) ? 1 : 0;
             }
 
             var l_従来時間 = l_時計.Elapsed.TotalMilliseconds;
@@ -140,7 +149,7 @@ namespace Tsumiki.Tests.Utility
             l_確保前 = GC.GetAllocatedBytesForCurrentThread();
             l_時計.Restart();
             var l_更新数 = 0;
-            var l_窓 = new WideRollingKmer(l_長さ);
+            var l_窓 = new WideRollingKmer(C_長さ);
             foreach (var l_塩基 in l_配列)
             {
                 if (l_窓.Is成功_追加(l_塩基, out var l_キー))
@@ -152,7 +161,7 @@ namespace Tsumiki.Tests.Utility
             var l_更新時間 = l_時計.Elapsed.TotalMilliseconds;
             var l_更新確保 = GC.GetAllocatedBytesForCurrentThread() - l_確保前;
             Assert.Equal(l_従来数, l_更新数);
-            p_出力.WriteLine($"k={l_長さ}: baseline={l_従来時間:F1} ms/{l_従来確保} B, rolling={l_更新時間:F1} ms/{l_更新確保} B, ratio={l_従来時間 / l_更新時間:F2}");
+            p_出力.WriteLine($"k={C_長さ}: baseline={l_従来時間:F1} ms/{l_従来確保} B, rolling={l_更新時間:F1} ms/{l_更新確保} B, ratio={l_従来時間 / l_更新時間:F2}");
         }
 
         /// <summary>
@@ -240,16 +249,15 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_局所候補の絞り込み速度を記録()
         {
-            const int l_k長 = 135;
             var l_配列 = Get_合成配列(200_000);
-            var l_アンカー = new string('A', l_k長);
+            var l_アンカー = new string('A', C_k長);
             HashSet<KmerKey> l_索引 = [new KmerKey(l_アンカー.AsSpan()).Get_正規形()];
             var l_確保前 = GC.GetAllocatedBytesForCurrentThread();
             var l_時計 = Stopwatch.StartNew();
             var l_従来一致 = false;
-            for (var l_配列の位置 = 0; l_配列の位置 + l_k長 <= l_配列.Length; l_配列の位置++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_k長 <= l_配列.Length; l_配列の位置++)
             {
-                l_従来一致 |= l_索引.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, l_k長)).Get_正規形());
+                l_従来一致 |= l_索引.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, C_k長)).Get_正規形());
             }
 
             var l_従来時間 = l_時計.Elapsed.TotalMilliseconds;

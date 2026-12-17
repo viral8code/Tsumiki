@@ -17,6 +17,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const char C_曖昧な塩基 = 'N';
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
         #endregion
 
         #region 公開メソッド
@@ -116,9 +121,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_番号0と増える番号が入れた順で返る()
         {
-            const int l_k長 = 21;
-            var l_配列 = Get_乱数配列(l_k長, new Random(2));
-            var l_索引 = new ギャップkmer索引(l_k長);
+            var l_配列 = Get_乱数配列(C_k長, new Random(2));
+            var l_索引 = new ギャップkmer索引(C_k長);
 
             l_索引.V_登録_配列(l_配列, 5);
             Assert.Equal([5], l_索引.Get_一致するギャップ(l_配列)!.ToList());

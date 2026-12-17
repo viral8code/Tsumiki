@@ -37,6 +37,16 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         public const int C_小分けの窓数 = 2_000_000;
 
+        /// <summary>
+        /// 未観測の範囲の前後で、深さを見る幅
+        /// </summary>
+        private const int C_前後の幅 = 150;
+
+        /// <summary>
+        /// 進捗を出すリードの本数の間隔
+        /// </summary>
+        private const int C_進捗の間隔 = (int)Consts.進捗ログ間隔;
+
         #endregion
 
         #region 公開メソッド
@@ -315,13 +325,12 @@ namespace Tsumiki.Cores.Preprocessing
                 return (0, 0);
             }
 
-            const int l_前後の幅 = 150;
             var l_長さ = p_カバレッジ.Length;
             var l_開始 = Math.Min(p_連続.A_開始, l_長さ - 1);
             var l_終端 = Math.Clamp(p_連続.A_終了 + C_持ち越し検証のr長 - 1, l_開始, l_長さ - 1);
             var l_内側 = p_カバレッジ[l_開始..(l_終端 + 1)];
-            var l_前 = p_カバレッジ[Math.Max(0, l_開始 - l_前後の幅)..l_開始];
-            var l_後 = p_カバレッジ[(l_終端 + 1)..Math.Min(l_長さ, l_終端 + 1 + l_前後の幅)];
+            var l_前 = p_カバレッジ[Math.Max(0, l_開始 - C_前後の幅)..l_開始];
+            var l_後 = p_カバレッジ[(l_終端 + 1)..Math.Min(l_長さ, l_終端 + 1 + C_前後の幅)];
             return (Get_中央値(l_内側), Get_中央値([.. l_前, .. l_後]));
         }
 
@@ -505,8 +514,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_総数">引き継ぐ配列の数</param>
         private static void V_出力_進捗(int p_前の終端, int p_終端, int p_総数)
         {
-            const int l_間隔 = (int)Consts.進捗ログ間隔;
-            for (var l_区切り = ((p_前の終端 / l_間隔) + 1) * l_間隔; l_区切り <= p_終端; l_区切り += l_間隔)
+            for (var l_区切り = ((p_前の終端 / C_進捗の間隔) + 1) * C_進捗の間隔; l_区切り <= p_終端; l_区切り += C_進捗の間隔)
             {
                 Logger.V_出力(メッセージID.引き継ぎの統合進捗, l_区切り, p_総数);
             }

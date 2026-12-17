@@ -7,6 +7,15 @@ namespace Tsumiki.Tests.Common
     /// </summary>
     public class AmbiguousBaseTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 配列
+        /// </summary>
+        private const string C_配列 = "ARKBDNSW";
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -66,9 +75,8 @@ namespace Tsumiki.Tests.Common
         [Fact]
         public void V_曖昧塩基ありの逆相補が手で書いた値と同じ()
         {
-            const string l_配列 = "ARKBDNSW";
-            Assert.Equal("WSNHVMYT", Util.V_逆相補_曖昧塩基あり(l_配列));
-            Assert.Equal(l_配列, Util.V_逆相補_曖昧塩基あり(Util.V_逆相補_曖昧塩基あり(l_配列)));
+            Assert.Equal("WSNHVMYT", Util.V_逆相補_曖昧塩基あり(C_配列));
+            Assert.Equal(C_配列, Util.V_逆相補_曖昧塩基あり(Util.V_逆相補_曖昧塩基あり(C_配列)));
         }
 
         /// <summary>

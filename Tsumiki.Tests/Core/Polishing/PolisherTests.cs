@@ -56,6 +56,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_ファイル名_reads_multi_fq = "reads_multi.fq";
 
+        /// <summary>
+        /// 塩基
+        /// </summary>
+        private const string C_塩基 = Consts.塩基文字;
+
         #endregion
 
         #region 内部変数
@@ -511,8 +516,7 @@ namespace Tsumiki.Tests.Core
         private static string Get_乱数配列(int p_長さ, int p_種)
         {
             var l_乱数 = new Random(p_種);
-            const string l_塩基 = Consts.塩基文字;
-            return string.Concat(Enumerable.Range(0, p_長さ).Select(_ => l_塩基[l_乱数.Next(4)]));
+            return string.Concat(Enumerable.Range(0, p_長さ).Select(_ => C_塩基[l_乱数.Next(4)]));
         }
 
         /// <summary>

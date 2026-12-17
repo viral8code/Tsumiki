@@ -54,6 +54,26 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_項目_SCAFFOLD1 = "SCAFFOLD1";
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
+        /// <summary>
+        /// ギャップ開始
+        /// </summary>
+        private const int C_ギャップ開始 = 80;
+
+        /// <summary>
+        /// ギャップ長
+        /// </summary>
+        private const int C_ギャップ長 = 40;
+
+        /// <summary>
+        /// 実際の欠損
+        /// </summary>
+        private const int C_実際の欠損 = 40;
+
         #endregion
 
         #region 内部変数
@@ -97,17 +117,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_唯一経路の場合は真の配列に復元される()
         {
-            const int l_k長 = 21;
             var l_正解配列 = V_生成_ランダム配列(200, p_シード: 20_260_903);
-            using var l_索引 = this.V_構築_索引(l_k長, l_正解配列);
-            const int l_ギャップ開始 = 80;
-            const int l_ギャップ長 = 40;
-            var l_ギャップ入り配列 = l_正解配列[..l_ギャップ開始] + new string('N', l_ギャップ長) + l_正解配列[(l_ギャップ開始 + l_ギャップ長)..];
+            using var l_索引 = this.V_構築_索引(C_k長, l_正解配列);
+            var l_ギャップ入り配列 = l_正解配列[..C_ギャップ開始] + new string('N', C_ギャップ長) + l_正解配列[(C_ギャップ開始 + C_ギャップ長)..];
             var l_パス = this.V_書き込み_scaffold(Consts.Scaffoldファイル名, l_ギャップ入り配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_総ギャップ数);
             Assert.Equal(1, l_統計.A_埋めたギャップ数);
-            Assert.Equal(l_ギャップ長, l_統計.A_埋めた塩基数);
+            Assert.Equal(C_ギャップ長, l_統計.A_埋めた塩基数);
             Assert.Equal(l_正解配列, V_読み込み_単一配列(l_パス));
         }
 
@@ -117,14 +134,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_ギャップ長推定が多少ずれていてもマージンで埋まる()
         {
-            const int l_k長 = 21;
             var l_正解配列 = V_生成_ランダム配列(200, p_シード: 7);
-            using var l_索引 = this.V_構築_索引(l_k長, l_正解配列);
-            const int l_ギャップ開始 = 80;
-            const int l_実際の欠損 = 40;
-            var l_ギャップ入り配列 = l_正解配列[..l_ギャップ開始] + new string('N', 30) + l_正解配列[(l_ギャップ開始 + l_実際の欠損)..];
+            using var l_索引 = this.V_構築_索引(C_k長, l_正解配列);
+            var l_ギャップ入り配列 = l_正解配列[..C_ギャップ開始] + new string('N', 30) + l_正解配列[(C_ギャップ開始 + C_実際の欠損)..];
             var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_off_fasta, l_ギャップ入り配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_埋めたギャップ数);
             Assert.Equal(l_正解配列, V_読み込み_単一配列(l_パス));
         }
@@ -135,15 +149,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_経路が複数ある場合はNのまま残す()
         {
-            const int l_k長 = 21;
             var l_前半 = V_生成_ランダム配列(80, p_シード: 11);
             var l_後半 = V_生成_ランダム配列(80, p_シード: 12);
             var l_中間A = V_生成_ランダム配列(40, p_シード: 13);
             var l_中間B = V_生成_ランダム配列(40, p_シード: 14);
-            using var l_索引 = this.V_構築_索引(l_k長, l_前半 + l_中間A + l_後半, l_前半 + l_中間B + l_後半);
+            using var l_索引 = this.V_構築_索引(C_k長, l_前半 + l_中間A + l_後半, l_前半 + l_中間B + l_後半);
             var l_ギャップ入り配列 = l_前半 + new string('N', 40) + l_後半;
             var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_ambiguous_fasta, l_ギャップ入り配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_総ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Equal(1, l_統計.A_一意に定まらなかった数);
@@ -156,30 +169,27 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_経路は一意でもカバレッジが薄いときは採用しない()
         {
-            const int l_k長 = 21;
             var l_正解配列 = V_生成_ランダム配列(200, p_シード: 55);
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_バイト列 = l_正解配列.Select(Util.Get_塩基ID).ToArray();
-            for (var l_バイト列の位置 = 0; l_バイト列の位置 + l_k長 <= l_バイト列.Length; l_バイト列の位置++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + C_k長 <= l_バイト列.Length; l_バイト列の位置++)
             {
-                var l_登録回数 = l_バイト列の位置 is >= 80 - l_k長 + 1 and < 120 ? 1 : 3;
+                var l_登録回数 = l_バイト列の位置 is >= 80 - C_k長 + 1 and < 120 ? 1 : 3;
                 for (var l_繰り返し = 0; l_繰り返し < l_登録回数; l_繰り返し++)
                 {
-                    l_索引.V_登録(l_バイト列.AsSpan(l_バイト列の位置, l_k長));
+                    l_索引.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
                 }
             }
 
             _ = l_索引.V_カットオフ(p_カットオフ: 1UL);
-            const int l_ギャップ開始 = 80;
-            const int l_ギャップ長 = 40;
-            var l_ギャップ入り配列 = l_正解配列[..l_ギャップ開始] + new string('N', l_ギャップ長) + l_正解配列[(l_ギャップ開始 + l_ギャップ長)..];
+            var l_ギャップ入り配列 = l_正解配列[..C_ギャップ開始] + new string('N', C_ギャップ長) + l_正解配列[(C_ギャップ開始 + C_ギャップ長)..];
             var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_weak_fasta, l_ギャップ入り配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_総ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Contains('N', V_読み込み_単一配列(l_パス));
@@ -191,13 +201,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_経路が存在しない場合はNのまま残す()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(80, p_シード: 21);
             var l_右 = V_生成_ランダム配列(80, p_シード: 22);
-            using var l_索引 = this.V_構築_索引(l_k長, l_左, l_右);
+            using var l_索引 = this.V_構築_索引(C_k長, l_左, l_右);
             var l_ギャップ入り配列 = l_左 + new string('N', 40) + l_右;
             var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_unreachable_fasta, l_ギャップ入り配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_総ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Equal(1, l_統計.A_到達できなかった数);
@@ -210,11 +219,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_ギャップが無ければ配列はそのまま()
         {
-            const int l_k長 = 21;
             var l_正解配列 = V_生成_ランダム配列(150, p_シード: 31);
-            using var l_索引 = this.V_構築_索引(l_k長, l_正解配列);
+            using var l_索引 = this.V_構築_索引(C_k長, l_正解配列);
             var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_nogap_fasta, l_正解配列);
-            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, l_k長);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(0, l_統計.A_総ギャップ数);
             Assert.Equal(l_正解配列, V_読み込み_単一配列(l_パス));
         }

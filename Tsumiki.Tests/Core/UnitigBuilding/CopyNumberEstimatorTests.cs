@@ -29,6 +29,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_ファイル名_unitigs_fasta = "unitigs.fasta";
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
         #endregion
 
         #region 内部変数
@@ -73,10 +78,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_単一コピーと2倍_4倍コピーの配列を分離できる()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             var l_先行単一配列 = V_生成_乱数配列(400, p_乱数種: 1);
@@ -84,10 +88,10 @@ namespace Tsumiki.Tests.Core
             var l_二重配列 = V_生成_乱数配列(120, p_乱数種: 3);
             var l_四重配列 = V_生成_乱数配列(120, p_乱数種: 4);
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, l_先行単一配列, 20, l_k長);
-            V_登録_全kmer(l_インデックス, l_後続単一配列, 20, l_k長);
-            V_登録_全kmer(l_インデックス, l_二重配列, 40, l_k長);
-            V_登録_全kmer(l_インデックス, l_四重配列, 80, l_k長);
+            V_登録_全kmer(l_インデックス, l_先行単一配列, 20, C_k長);
+            V_登録_全kmer(l_インデックス, l_後続単一配列, 20, C_k長);
+            V_登録_全kmer(l_インデックス, l_二重配列, 40, C_k長);
+            V_登録_全kmer(l_インデックス, l_四重配列, 80, C_k長);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             Dictionary<int, string> l_unitig群 = new()
             {
@@ -97,7 +101,7 @@ namespace Tsumiki.Tests.Core
                 [4] = l_四重配列,
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, l_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.InRange(l_結果.A_単一コピー基準値, 15D, 25D);
             Assert.Equal(1, l_結果.A_コピー数[1]);
@@ -112,17 +116,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_わずかに高いカバレッジの配列を単一コピーとして扱う()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             var l_基準配列 = V_生成_乱数配列(400, p_乱数種: 5);
             var l_微増配列 = V_生成_乱数配列(120, p_乱数種: 6);
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, l_基準配列, 20, l_k長);
-            V_登録_全kmer(l_インデックス, l_微増配列, 26, l_k長);
+            V_登録_全kmer(l_インデックス, l_基準配列, 20, C_k長);
+            V_登録_全kmer(l_インデックス, l_微増配列, 26, C_k長);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             Dictionary<int, string> l_unitig群 = new()
             {
@@ -130,7 +133,7 @@ namespace Tsumiki.Tests.Core
                 [2] = l_微増配列
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, l_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(1, l_結果.A_コピー数[2]);
         }
@@ -141,16 +144,15 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_kmer長より短いunitigはコピー数0でなく1になる()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             var l_通常配列 = V_生成_乱数配列(300, p_乱数種: 8);
             var l_短すぎる配列 = V_生成_乱数配列(10, p_乱数種: 9);
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, l_通常配列, 20, l_k長);
+            V_登録_全kmer(l_インデックス, l_通常配列, 20, C_k長);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             Dictionary<int, string> l_unitig群 = new()
             {
@@ -158,7 +160,7 @@ namespace Tsumiki.Tests.Core
                 [2] = l_短すぎる配列
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, l_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(0D, l_カバレッジ[2]);
             Assert.Equal(1, l_結果.A_コピー数[2]);
@@ -170,10 +172,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_グラフを使うと高カバレッジのプラスミド骨格を単一コピーと認識できる()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             ConfigurationManager.A_スペクトルモデル = null;
@@ -224,10 +225,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_グラフを使っても孤立した高カバレッジunitigは補正されない()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             ConfigurationManager.A_スペクトルモデル = null;
@@ -262,10 +262,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_グラフを使うと孤立した長いunitigを単独の単一コピーレプリコンと認識できる()
         {
-            const int l_k長 = 21;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             ConfigurationManager.A_スペクトルモデル = null;

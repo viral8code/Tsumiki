@@ -182,6 +182,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_一致の重なりを確かめる長さの分母 = 2;
 
+        /// <summary>
+        /// 繋ぎ目を確かめる錨の長さ (minimizer の索引に問い合わせられる最短の長さ)
+        /// </summary>
+        private const int C_錨長 = ReadMinimizerIndex.C_最短の問い合わせ長;
+
         #endregion
 
         #region 内部変数
@@ -765,10 +770,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>繋ぐのに要る跨ぐリードが無ければ true</returns>
         private static bool Is両脇まで跨ぐリードが無い(ReadMinimizerIndex p_リード索引, string p_繋いだ配列, int p_区間の始まり, int p_区間の終わり, int p_リード長, int p_一意の出現数)
         {
-            const int l_錨長 = ReadMinimizerIndex.C_最短の問い合わせ長;
-            var l_左の始まり = p_区間の始まり - l_錨長;
-            var l_跨ぐ長さ = p_区間の終わり + l_錨長 - l_左の始まり;
-            return l_左の始まり >= 0 && p_区間の終わり + l_錨長 <= p_繋いだ配列.Length && (l_跨ぐ長さ <= p_リード長 ? p_リード索引.Get_出現数(p_繋いだ配列.AsSpan(l_左の始まり, l_跨ぐ長さ), C_繋ぎ目の支持数の下限) < C_繋ぎ目の支持数の下限 : Is反復の中(p_リード索引, p_繋いだ配列, l_左の始まり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の終わり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の始まり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の終わり - l_錨長, p_一意の出現数));
+            var l_左の始まり = p_区間の始まり - C_錨長;
+            var l_跨ぐ長さ = p_区間の終わり + C_錨長 - l_左の始まり;
+            return l_左の始まり >= 0 && p_区間の終わり + C_錨長 <= p_繋いだ配列.Length && (l_跨ぐ長さ <= p_リード長 ? p_リード索引.Get_出現数(p_繋いだ配列.AsSpan(l_左の始まり, l_跨ぐ長さ), C_繋ぎ目の支持数の下限) < C_繋ぎ目の支持数の下限 : Is反復の中(p_リード索引, p_繋いだ配列, l_左の始まり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の終わり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の始まり, p_一意の出現数) || Is反復の中(p_リード索引, p_繋いだ配列, p_区間の終わり - C_錨長, p_一意の出現数));
         }
 
         /// <summary>
@@ -790,11 +794,10 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>左の末尾から削る長さ・間に入れる配列・右の先頭から削る長さ、埋められなければ null</returns>
         private static (int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)? Get_片側から埋める方法(ReadMinimizerIndex p_リード索引, string p_左, string p_右, int p_リード長, int p_一意の出現数, int p_要るリード数, int p_削る上限)
         {
-            const int l_錨長 = ReadMinimizerIndex.C_最短の問い合わせ長;
-            for (var l_削る = 0; l_削る <= p_削る上限 && p_左.Length >= l_削る + l_錨長 + C_繋ぎ目の余白; l_削る++)
+            for (var l_削る = 0; l_削る <= p_削る上限 && p_左.Length >= l_削る + C_錨長 + C_繋ぎ目の余白; l_削る++)
             {
-                var l_錨 = p_左.Substring(p_左.Length - l_削る - l_錨長, l_錨長);
-                var l_手前 = p_左[..(p_左.Length - l_削る - l_錨長)];
+                var l_錨 = p_左.Substring(p_左.Length - l_削る - C_錨長, C_錨長);
+                var l_手前 = p_左[..(p_左.Length - l_削る - C_錨長)];
                 var l_前後群 = p_リード索引.Get_前後群(l_錨, p_リード長, C_続きを見るリード数の上限).Where(x => Is手前が同じ場所(l_手前, x.A_前, C_手前を比べる長さ)).ToList();
                 if (l_前後群.Count < p_要るリード数)
                 {
@@ -817,7 +820,7 @@ namespace Tsumiki.Cores.Scaffolding
                         }
 
                         var l_残り = Math.Min(l_錨から.Length - l_位置, p_右.Length - l_右を削る);
-                        if (l_位置 + l_残り >= l_錨長 + C_繋ぎ目の余白 && l_錨から.AsSpan(l_位置 + 1).IndexOf(l_右の錨) < 0 && l_錨から.AsSpan(l_位置, l_残り).SequenceEqual(p_右.AsSpan(l_右を削る, l_残り)))
+                        if (l_位置 + l_残り >= C_錨長 + C_繋ぎ目の余白 && l_錨から.AsSpan(l_位置 + 1).IndexOf(l_右の錨) < 0 && l_錨から.AsSpan(l_位置, l_残り).SequenceEqual(p_右.AsSpan(l_右を削る, l_残り)))
                         {
                             var l_キー = (l_右を削る, l_錨から[..l_位置]);
                             l_票[l_キー] = l_票.GetValueOrDefault(l_キー) + 1;
@@ -841,17 +844,17 @@ namespace Tsumiki.Cores.Scaffolding
                     return null;
                 }
 
-                var l_見えたはずの長さ = Math.Max(C_右の錨長, l_埋める配列.Length - l_錨長 + C_右の錨長);
+                var l_見えたはずの長さ = Math.Max(C_右の錨長, l_埋める配列.Length - C_錨長 + C_右の錨長);
                 var l_別の続きの最多 = Enumerable.Range(0, l_前後群.Count).Where(x => l_投票[x] != l_並び[0].Key && l_前後群[x].A_続き.Length >= l_見えたはずの長さ && l_前後群[x].A_前.Length >= C_場所を確かめる手前の長さ && Is手前が同じ場所(l_手前, l_前後群[x].A_前, C_場所を確かめる手前の長さ)).GroupBy(x => l_前後群[x].A_続き[..C_右の錨長]).Select(x => x.Count()).DefaultIfEmpty(0).Max();
                 if (l_別の続きの最多 >= p_要るリード数)
                 {
                     return null;
                 }
 
-                var l_繋いだ配列 = string.Concat(p_左.AsSpan(0, p_左.Length - l_削る - l_錨長), l_埋める配列, p_右.AsSpan(l_右を削る長さ));
-                var l_右の錨の位置 = p_左.Length - l_削る - l_錨長 + l_埋める配列.Length;
+                var l_繋いだ配列 = string.Concat(p_左.AsSpan(0, p_左.Length - l_削る - C_錨長), l_埋める配列, p_右.AsSpan(l_右を削る長さ));
+                var l_右の錨の位置 = p_左.Length - l_削る - C_錨長 + l_埋める配列.Length;
                 var l_左の終わり = p_左.Length - l_削る;
-                return Is縦の反復の中(l_繋いだ配列, p_左.Length - l_削る - l_錨長, l_右の錨の位置) || (l_右の錨の位置 < l_左の終わり && Is両脇まで跨ぐリードが無い(p_リード索引, l_繋いだ配列, l_右の錨の位置, l_左の終わり, p_リード長, p_一意の出現数)) ? null : (l_削る + l_錨長, l_埋める配列, l_右を削る長さ);
+                return Is縦の反復の中(l_繋いだ配列, p_左.Length - l_削る - C_錨長, l_右の錨の位置) || (l_右の錨の位置 < l_左の終わり && Is両脇まで跨ぐリードが無い(p_リード索引, l_繋いだ配列, l_右の錨の位置, l_左の終わり, p_リード長, p_一意の出現数)) ? null : (l_削る + C_錨長, l_埋める配列, l_右を削る長さ);
             }
 
             return null;

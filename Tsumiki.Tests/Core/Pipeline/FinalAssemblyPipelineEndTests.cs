@@ -21,6 +21,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_リードの長さ = 40;
 
+        /// <summary>
+        /// 塩基
+        /// </summary>
+        private const string C_塩基 = Consts.塩基文字;
+
         #endregion
 
         #region 公開メソッド
@@ -56,11 +61,10 @@ namespace Tsumiki.Tests.Core
         /// <returns>塩基列</returns>
         private static string Get_ランダムな塩基(Random p_乱数, int p_長さ)
         {
-            const string l_塩基 = Consts.塩基文字;
             var l_配列 = new char[p_長さ];
             for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_配列[l_位置] = l_塩基[p_乱数.Next(4)];
+                l_配列[l_位置] = C_塩基[p_乱数.Next(4)];
             }
 
             return new string(l_配列);

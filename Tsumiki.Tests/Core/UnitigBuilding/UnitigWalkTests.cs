@@ -23,6 +23,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_GUID書式 = "N";
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 31;
+
         #endregion
 
         #region 内部変数
@@ -119,14 +124,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_環状配列で転がし実装と従来実装が一致する()
         {
-            const int l_k長 = 31;
             var l_環 = V_生成_乱数配列(1_500, p_乱数種: 831);
-            var l_配列 = l_環 + l_環[..(l_k長 - 1)];
-            using var l_索引 = this.V_構築_索引(l_k長, l_配列);
+            var l_配列 = l_環 + l_環[..(C_k長 - 1)];
+            using var l_索引 = this.V_構築_索引(C_k長, l_配列);
             Assert.Empty(l_索引.Get_開始kmer一覧());
-            var l_開始 = l_配列[..l_k長].Select(Util.Get_塩基ID).ToArray();
+            var l_開始 = l_配列[..C_k長].Select(Util.Get_塩基ID).ToArray();
             var l_期待 = new UnitigMaker(l_索引).Get_Unitig(l_開始).A_配列;
-            var l_実際 = string.Concat(new UnitigWalk(l_索引, l_k長).Get_塩基列(l_開始, []).Select(Util.Get_塩基文字));
+            var l_実際 = string.Concat(new UnitigWalk(l_索引, C_k長).Get_塩基列(l_開始, []).Select(Util.Get_塩基文字));
             Assert.Equal(l_期待, l_実際);
         }
 

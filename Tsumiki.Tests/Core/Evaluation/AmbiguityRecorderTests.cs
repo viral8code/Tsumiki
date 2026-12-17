@@ -40,6 +40,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_項目_scaffold0_0_10 = "scaffold0:0-10";
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 90211;
+
         #endregion
 
         #region 公開メソッド
@@ -72,13 +77,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_開始_同じkの再実行でも履歴は上書きされない()
         {
-            const int l_k長 = 90211;
             var l_安定ID = AmbiguityRecorder.Get_安定ID(C_項目_再実行前アンカー左, C_項目_再実行前アンカー右);
-            AmbiguityRecorder.V_開始(l_k長);
+            AmbiguityRecorder.V_開始(C_k長);
             AmbiguityRecorder.V_記録(曖昧箇所の種別.到達不能, C_項目_scaffold0_0_10, p_安定ID: l_安定ID);
-            Assert.Contains(AmbiguityRecorder.Get_記録(l_k長), x => x.A_安定ID == l_安定ID);
-            AmbiguityRecorder.V_開始(l_k長);
-            Assert.DoesNotContain(AmbiguityRecorder.Get_記録(l_k長), x => x.A_安定ID == l_安定ID);
+            Assert.Contains(AmbiguityRecorder.Get_記録(C_k長), x => x.A_安定ID == l_安定ID);
+            AmbiguityRecorder.V_開始(C_k長);
+            Assert.DoesNotContain(AmbiguityRecorder.Get_記録(C_k長), x => x.A_安定ID == l_安定ID);
             Assert.Contains(AmbiguityRecorder.Get_履歴(), x => x.A_安定ID == l_安定ID);
         }
 

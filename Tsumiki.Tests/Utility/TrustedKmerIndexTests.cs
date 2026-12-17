@@ -77,6 +77,26 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const string C_FASTQ品質区切り = "+";
 
+        /// <summary>
+        /// 渡すk長
+        /// </summary>
+        private const int C_渡すk長 = 9;
+
+        /// <summary>
+        /// UInt128経路のk長
+        /// </summary>
+        private const int C_UInt128経路のk長 = 63;
+
+        /// <summary>
+        /// 配列
+        /// </summary>
+        private const string C_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 8;
+
         #endregion
 
         #region 内部変数
@@ -109,7 +129,6 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_索引は広域のkではなく渡したkで数える()
         {
-            const int l_k長 = 9;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
                 A_k長 = 31,
@@ -117,15 +136,15 @@ namespace Tsumiki.Tests.Utility
             };
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_reads_fq);
             File.WriteAllLines(l_パス, [C_FASTQリード名, C_塩基配列_GCTAAAGACAATTACATAACATAC, C_FASTQ品質区切り, new string('I', C_塩基配列_GCTAAAGACAATTACATAACATAC.Length)]);
-            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_渡すk長);
             KmerCounting.V_読込_リードファイル(l_パス, l_インデックス, 33);
             l_インデックス.V_適用_カットオフ(1UL);
             var l_kmer群 = l_インデックス.Get_信頼kmer一覧().ToList();
-            Assert.Equal(l_k長, l_インデックス.A_k長);
+            Assert.Equal(C_渡すk長, l_インデックス.A_k長);
             Assert.Equal(31, ConfigurationManager.A_実行時引数.A_k長);
-            Assert.InRange(l_kmer群.Count, 1, C_塩基配列_GCTAAAGACAATTACATAACATAC.Length - l_k長 + 1);
-            Assert.All(l_kmer群, x => Assert.Equal(l_k長, x.Length));
-            Assert.True(l_インデックス.Haskmer(Util.V_変換_塩基列(C_塩基配列_GCTAAAGACAATTACATAACATAC[..l_k長])));
+            Assert.InRange(l_kmer群.Count, 1, C_塩基配列_GCTAAAGACAATTACATAACATAC.Length - C_渡すk長 + 1);
+            Assert.All(l_kmer群, x => Assert.Equal(C_渡すk長, x.Length));
+            Assert.True(l_インデックス.Haskmer(Util.V_変換_塩基列(C_塩基配列_GCTAAAGACAATTACATAACATAC[..C_渡すk長])));
         }
 
         /// <summary>
@@ -294,17 +313,16 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_UInt128経路でも列挙と次数判定が正しく往復する()
         {
-            const int l_k長 = 63;
             var l_配列 = string.Concat(Enumerable.Range(0, 70).Select(i => C_塩基配列_ACGGTCATTGACCTA[(i * 11) % 15]));
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
+            using var l_インデックス = this.V_構築_直鎖索引(l_配列, C_UInt128経路のk長);
             var l_kmers = l_インデックス.Get_信頼kmer一覧().ToList();
             Assert.NotEmpty(l_kmers);
-            Assert.All(l_kmers, l_kmer => Assert.Equal(l_k長, l_kmer.Length));
+            Assert.All(l_kmers, l_kmer => Assert.Equal(C_UInt128経路のk長, l_kmer.Length));
             Assert.All(l_kmers, l_kmer => Assert.True(l_インデックス.Haskmer(l_kmer)));
             var l_バイト列 = V_変換_塩基ID列(l_配列);
-            Assert.Equal(1, l_インデックス.Get_出次数(l_バイト列.AsSpan(0, l_k長)));
-            Assert.Equal(0, l_インデックス.Get_出次数(l_バイト列.AsSpan(l_バイト列.Length - l_k長, l_k長)));
-            Assert.Equal(0, l_インデックス.Get_入次数(l_バイト列.AsSpan(0, l_k長)));
+            Assert.Equal(1, l_インデックス.Get_出次数(l_バイト列.AsSpan(0, C_UInt128経路のk長)));
+            Assert.Equal(0, l_インデックス.Get_出次数(l_バイト列.AsSpan(l_バイト列.Length - C_UInt128経路のk長, C_UInt128経路のk長)));
+            Assert.Equal(0, l_インデックス.Get_入次数(l_バイト列.AsSpan(0, C_UInt128経路のk長)));
         }
 
         /// <summary>
@@ -313,12 +331,10 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_直鎖配列の内部では出次数1で末尾では0になる()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
-            var l_バイト列 = V_変換_塩基ID列(l_配列);
-            Assert.Equal(1, l_インデックス.Get_出次数(l_バイト列.AsSpan(0, l_k長)));
-            Assert.Equal(0, l_インデックス.Get_出次数(l_バイト列.AsSpan(l_バイト列.Length - l_k長, l_k長)));
+            using var l_インデックス = this.V_構築_直鎖索引(C_配列, C_k長);
+            var l_バイト列 = V_変換_塩基ID列(C_配列);
+            Assert.Equal(1, l_インデックス.Get_出次数(l_バイト列.AsSpan(0, C_k長)));
+            Assert.Equal(0, l_インデックス.Get_出次数(l_バイト列.AsSpan(l_バイト列.Length - C_k長, C_k長)));
         }
 
         /// <summary>
@@ -327,11 +343,9 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_配列の先頭では入次数が0になる()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
-            var l_バイト列 = V_変換_塩基ID列(l_配列);
-            Assert.Equal(0, l_インデックス.Get_入次数(l_バイト列.AsSpan(0, l_k長)));
+            using var l_インデックス = this.V_構築_直鎖索引(C_配列, C_k長);
+            var l_バイト列 = V_変換_塩基ID列(C_配列);
+            Assert.Equal(0, l_インデックス.Get_入次数(l_バイト列.AsSpan(0, C_k長)));
         }
 
         /// <summary>
@@ -340,11 +354,9 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_除去は両方の向きを取り除く()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
-            var l_kmer = V_変換_塩基ID列(l_配列[..l_k長]);
-            var l_revComp = V_変換_塩基ID列(Util.V_逆相補(l_配列[..l_k長]));
+            using var l_インデックス = this.V_構築_直鎖索引(C_配列, C_k長);
+            var l_kmer = V_変換_塩基ID列(C_配列[..C_k長]);
+            var l_revComp = V_変換_塩基ID列(Util.V_逆相補(C_配列[..C_k長]));
             Assert.True(l_インデックス.Haskmer(l_kmer));
             l_インデックス.V_除去(l_kmer);
             Assert.False(l_インデックス.Haskmer(l_kmer));
@@ -357,9 +369,7 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_信頼kmer一覧は期待した件数を返す()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
+            using var l_インデックス = this.V_構築_直鎖索引(C_配列, C_k長);
             var l_count = l_インデックス.Get_信頼kmer一覧().Count();
             Assert.Equal(17, l_count);
         }
@@ -370,13 +380,11 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_直鎖配列の唯一の開始点を見つける()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_直鎖索引(l_配列, l_k長);
-            var l_バイト列 = V_変換_塩基ID列(l_配列);
+            using var l_インデックス = this.V_構築_直鎖索引(C_配列, C_k長);
+            var l_バイト列 = V_変換_塩基ID列(C_配列);
             var l_firstKmers = l_インデックス.Get_開始kmer一覧();
-            var l_startKmer = l_バイト列.AsSpan(0, l_k長).ToArray();
-            var l_startRevComp = V_変換_塩基ID列(Util.V_逆相補(l_配列[..l_k長]));
+            var l_startKmer = l_バイト列.AsSpan(0, C_k長).ToArray();
+            var l_startRevComp = V_変換_塩基ID列(Util.V_逆相補(C_配列[..C_k長]));
             Assert.Contains(l_firstKmers, l_開始kmer => l_開始kmer.SequenceEqual(l_startKmer) || l_開始kmer.SequenceEqual(l_startRevComp));
         }
 

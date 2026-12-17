@@ -24,6 +24,11 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const string C_項目_broken_input = "broken input";
 
+        /// <summary>
+        /// スレッド数
+        /// </summary>
+        private const int C_スレッド数 = 4;
+
         #endregion
 
         #region 公開メソッド
@@ -47,10 +52,9 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_ワーカー番号を範囲内で渡す()
         {
-            const int l_スレッド数 = 4;
             var l_観測した番号 = new System.Collections.Concurrent.ConcurrentBag<int>();
-            ReadPipeline.V_実行(l_スレッド数, 16, Enumerable.Range(0, 500), (_, l_番号) => l_観測した番号.Add(l_番号));
-            Assert.All(l_観測した番号, l_番号 => Assert.InRange(l_番号, 0, l_スレッド数 - 1));
+            ReadPipeline.V_実行(C_スレッド数, 16, Enumerable.Range(0, 500), (_, l_番号) => l_観測した番号.Add(l_番号));
+            Assert.All(l_観測した番号, l_番号 => Assert.InRange(l_番号, 0, C_スレッド数 - 1));
         }
 
         /// <summary>

@@ -56,6 +56,26 @@ namespace Tsumiki.Utilities
         /// </summary>
         private const string C_まとめた印 = "_merged_";
 
+        /// <summary>
+        /// パック値の経路で、1 件あたり辞書の容量に比例して要るバイト数
+        /// </summary>
+        private const int C_容量に比例する分 = (32 + 8 + 4 + 4) + 4;
+
+        /// <summary>
+        /// パック値の経路で、1 件あたり一時配列に要るバイト数
+        /// </summary>
+        private const int C_一時配列の分 = 32 + 8;
+
+        /// <summary>
+        /// 大きい k の経路で、1 件あたり辞書の容量に比例して要るバイト数
+        /// </summary>
+        private const int C_辞書の分 = (8 + 8 + 4 + 4) + 4;
+
+        /// <summary>
+        /// 大きい k の経路で、1 件あたり一時配列に要るバイト数
+        /// </summary>
+        private const int C_一時配列の分_大 = 16;
+
         #endregion
 
         #region 内部変数
@@ -405,15 +425,11 @@ namespace Tsumiki.Utilities
         {
             if (p_k長 <= TrustedKmerIndex.C_パック値のk上限)
             {
-                const int l_容量に比例する分 = (32 + 8 + 4 + 4) + 4;
-                const int l_一時配列 = 32 + 8;
-                return (l_容量に比例する分 * C_容量の膨らみ) + l_一時配列;
+                return (C_容量に比例する分 * C_容量の膨らみ) + C_一時配列の分;
             }
 
-            const int l_辞書の分 = (8 + 8 + 4 + 4) + 4;
             var l_鍵の実体 = 24 + (((((p_k長 + 3) / 4) + 7) / 8) * 8);
-            const int l_一時配列_大 = 16;
-            return (l_辞書の分 * C_容量の膨らみ) + l_鍵の実体 + l_一時配列_大;
+            return (C_辞書の分 * C_容量の膨らみ) + l_鍵の実体 + C_一時配列の分_大;
         }
 
         /// <summary>

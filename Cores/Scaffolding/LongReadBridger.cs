@@ -302,6 +302,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const string C_逆向きの印 = "-";
 
+        /// <summary>
+        /// 種を 2 bit で詰めた値に残すマスク
+        /// </summary>
+        private const ulong C_種のマスク = (1UL << (2 * C_種長)) - 1UL;
+
         #endregion
 
         #region 公開メソッド
@@ -480,7 +485,6 @@ namespace Tsumiki.Cores.Scaffolding
             var l_ハッシュ = new ulong[l_k数];
             var l_キー = new ulong[l_k数];
             var l_Is順向き = new bool[l_k数];
-            const ulong l_マスク = (1UL << (2 * C_種長)) - 1UL;
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
@@ -495,7 +499,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
                 else
                 {
-                    l_順 = ((l_順 << 2) | (uint)l_値) & l_マスク;
+                    l_順 = ((l_順 << 2) | (uint)l_値) & C_種のマスク;
                     l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_種長 - 1)));
                     l_連続 = Math.Min(l_連続 + 1, C_種長);
                 }

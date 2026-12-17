@@ -97,6 +97,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_形式の版 = 1;
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 997;
+
         #endregion
 
         #region 内部変数
@@ -220,14 +225,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_曖昧箇所の記録を読み戻す()
         {
-            const int l_k長 = 997;
-            AmbiguityRecorder.V_開始(l_k長);
+            AmbiguityRecorder.V_開始(C_k長);
             AmbiguityRecorder.V_記録(曖昧箇所の種別.僅差, C_項目_U1, 3.5D, 1.25D, 7L, C_項目_abcdef0123456789);
-            var l_記録 = AmbiguityRecorder.Get_記録(l_k長);
-            AmbiguityRecorder.V_保存(this._作業パス, l_k長);
-            AmbiguityRecorder.V_開始(l_k長);
-            AmbiguityRecorder.V_読込(this._作業パス, l_k長);
-            Assert.Equal(l_記録, AmbiguityRecorder.Get_記録(l_k長));
+            var l_記録 = AmbiguityRecorder.Get_記録(C_k長);
+            AmbiguityRecorder.V_保存(this._作業パス, C_k長);
+            AmbiguityRecorder.V_開始(C_k長);
+            AmbiguityRecorder.V_読込(this._作業パス, C_k長);
+            Assert.Equal(l_記録, AmbiguityRecorder.Get_記録(C_k長));
         }
 
         #endregion

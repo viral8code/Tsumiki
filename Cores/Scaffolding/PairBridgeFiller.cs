@@ -277,6 +277,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_越える票の下限 = 3;
 
+        /// <summary>
+        /// 種を 2 bit で詰めた値に残すマスク
+        /// </summary>
+        private const ulong C_種のマスク = (1UL << (2 * C_種長)) - 1UL;
+
         #endregion
 
         #region 公開メソッド
@@ -988,7 +993,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// </returns>
         internal static (int A_頂点, int A_位置, int A_種のずれ)? Get_当たり(string p_リード, IReadOnlyDictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> p_表, string[] p_頂点)
         {
-            const ulong l_マスク = (1UL << (2 * C_種長)) - 1UL;
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
@@ -1003,7 +1007,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_順 = ((l_順 << 2) | (uint)l_値) & l_マスク;
+                l_順 = ((l_順 << 2) | (uint)l_値) & C_種のマスク;
                 l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_種長 - 1)));
                 l_連続 = Math.Min(l_連続 + 1, C_種長);
                 if (l_連続 < C_種長)
@@ -2063,7 +2067,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_数">正準形ごとの出現数 (表に無いものは数えない)</param>
         private static void V_数える(string p_配列, Dictionary<ulong, int> p_数)
         {
-            const ulong l_マスク = (1UL << (2 * C_種長)) - 1UL;
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
@@ -2078,7 +2081,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_順 = ((l_順 << 2) | (uint)l_値) & l_マスク;
+                l_順 = ((l_順 << 2) | (uint)l_値) & C_種のマスク;
                 l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_種長 - 1)));
                 l_連続 = Math.Min(l_連続 + 1, C_種長);
                 if (l_連続 < C_種長)

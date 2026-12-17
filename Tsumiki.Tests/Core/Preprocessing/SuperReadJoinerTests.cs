@@ -47,6 +47,21 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const char C_クオリティの文字 = 'I';
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
+        /// <summary>
+        /// 長いk長
+        /// </summary>
+        private const int C_長いk長 = 121;
+
+        /// <summary>
+        /// ペア数
+        /// </summary>
+        private const int C_ペア数 = 6_000;
+
         #endregion
 
         #region 内部変数
@@ -90,12 +105,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_ペア間の経路が一意なら真のフラグメントを復元する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(200, p_シード: 20_260_907);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_先行リード = l_正解[..80];
             var l_後続リード = Util.V_逆相補(l_正解[120..200]);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長);
             Assert.Equal(l_正解, l_結果);
         }
 
@@ -105,15 +119,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_橋渡しの経路が複数あるときは推測せずnullを返す()
         {
-            const int l_k長 = 21;
             var l_接頭配列 = V_生成_ランダム配列(80, p_シード: 11);
             var l_接尾配列 = V_生成_ランダム配列(80, p_シード: 12);
             var l_主中間配列 = V_生成_ランダム配列(40, p_シード: 13);
             var l_代替中間配列 = V_生成_ランダム配列(40, p_シード: 14);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_接頭配列 + l_主中間配列 + l_接尾配列, l_接頭配列 + l_代替中間配列 + l_接尾配列);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_接頭配列 + l_主中間配列 + l_接尾配列, l_接頭配列 + l_代替中間配列 + l_接尾配列);
             var l_先行リード = l_接頭配列;
             var l_後続リード = Util.V_逆相補(l_接尾配列);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長);
             Assert.Null(l_結果);
         }
 
@@ -123,13 +136,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_ペアを繋ぐ経路が無ければnullを返す()
         {
-            const int l_k長 = 21;
             var l_左側 = V_生成_ランダム配列(80, p_シード: 21);
             var l_右側 = V_生成_ランダム配列(80, p_シード: 22);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_左側, l_右側);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_左側, l_右側);
             var l_先行リード = l_左側;
             var l_後続リード = Util.V_逆相補(l_右側);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長);
             Assert.Null(l_結果);
         }
 
@@ -139,10 +151,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_リードがk未満のときはnullを返す()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(100, p_シード: 30);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_正解[..10], Util.V_逆相補(l_正解[50..]), l_インデックス, l_k長);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_正解[..10], Util.V_逆相補(l_正解[50..]), l_インデックス, C_k長);
             Assert.Null(l_結果);
         }
 
@@ -152,12 +163,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_ペアが隙間なく接するときも正しく統合する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(160, p_シード: 40);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_先行リード = l_正解[..80];
             var l_後続リード = Util.V_逆相補(l_正解[80..]);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長);
             Assert.Equal(l_正解, l_結果);
         }
 
@@ -167,12 +177,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_ペアが重なるときは重なりから真のフラグメントを復元する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(225, p_シード: 20_260_909);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[75..225]);
-            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長);
+            var l_結果 = SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長);
             Assert.Equal(l_正解, l_結果);
         }
 
@@ -182,14 +191,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_継ぎ目に未観測のkmerができる重なりは棄却する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(225, p_シード: 20_260_910);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_文字 = l_正解[..150].ToCharArray();
             l_文字[145] = l_文字[145] == 'A' ? 'C' : 'A';
             var l_先行リード = new string(l_文字);
             var l_後続リード = Util.V_逆相補(l_正解[75..225]);
-            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長));
+            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長));
         }
 
         /// <summary>
@@ -198,12 +206,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_断片がリードより短いときは重なりで統合しない()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(120, p_シード: 20_260_911);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_先行リード = l_正解;
             var l_後続リード = Util.V_逆相補(l_正解);
-            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長));
+            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長));
         }
 
         /// <summary>
@@ -212,12 +219,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_重なりが最小長未満のときは統合しない()
         {
-            const int l_k長 = 121;
             var l_正解 = V_生成_ランダム配列(280, p_シード: 20_260_912);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[140..280]);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
-            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長));
+            using var l_インデックス = this.V_構築_インデックス(C_長いk長, l_正解);
+            Assert.Null(SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_長いk長));
         }
 
         /// <summary>
@@ -226,15 +232,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_複数のオフセットで同程度に合う重なりは統合しない()
         {
-            const int l_k長 = 21;
             var l_単位 = V_生成_ランダム配列(30, p_シード: 20_260_918);
             var l_左 = V_生成_ランダム配列(40, p_シード: 20_260_919);
             var l_右 = V_生成_ランダム配列(30, p_シード: 20_260_920);
             var l_正解 = l_左 + string.Concat(Enumerable.Repeat(l_単位, 5)) + l_右;
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[70..220]);
-            var (_, l_重なりで結合したか, l_曖昧で捨てた数) = SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, l_k長, null);
+            var (_, l_重なりで結合したか, l_曖昧で捨てた数) = SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, C_k長, null);
             Assert.False(l_重なりで結合したか);
             Assert.Equal(1, l_曖昧で捨てた数);
         }
@@ -245,12 +250,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_短い重なりでも統合する()
         {
-            const int l_k長 = 121;
             var l_正解 = V_生成_ランダム配列(260, p_シード: 20_260_921);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[110..260]);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
-            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長));
+            using var l_インデックス = this.V_構築_インデックス(C_長いk長, l_正解);
+            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_長いk長));
         }
 
         /// <summary>
@@ -259,13 +263,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_重なっているペアは反復を回り込む経路で橋渡ししない()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(260, p_シード: 20_260_930);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[110..260]);
-            var l_回り込み = l_先行リード[^l_k長..] + V_生成_ランダム配列(30, p_シード: 20_260_931) + l_正解[110..(110 + l_k長)];
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解, l_回り込み);
-            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, l_k長));
+            var l_回り込み = l_先行リード[^C_k長..] + V_生成_ランダム配列(30, p_シード: 20_260_931) + l_正解[110..(110 + C_k長)];
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解, l_回り込み);
+            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列(l_先行リード, l_後続リード, l_インデックス, C_k長));
         }
 
         /// <summary>
@@ -274,13 +277,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成配列_断片長の窓の外では統合しない()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(260, p_シード: 20_260_940);
             var l_先行リード = l_正解[..150];
             var l_後続リード = Util.V_逆相補(l_正解[110..260]);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_正解);
-            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, l_k長, null, 240, 280).A_配列);
-            Assert.NotEqual(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, l_k長, null, 100, 200).A_配列);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_正解);
+            Assert.Equal(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, C_k長, null, 240, 280).A_配列);
+            Assert.NotEqual(l_正解, SuperReadJoiner.Get_合成配列_内訳つき(l_先行リード, l_後続リード, l_インデックス, C_k長, null, 100, 200).A_配列);
         }
 
         /// <summary>
@@ -289,16 +291,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_合成リード列_印を付けながら流しても一覧に印を付けた結果と同じ()
         {
-            const int l_k長 = 21;
-            const int l_ペア数 = 6_000;
             var l_G = V_生成_ランダム配列(3_000, p_シード: 2_026_1212);
-            using var l_インデックス = this.V_構築_インデックス(l_k長, l_G);
+            using var l_インデックス = this.V_構築_インデックス(C_k長, l_G);
             var l_順パス = Path.Combine(this._作業ディレクトリ, C_項目_pairs_1_fq);
             var l_逆パス = Path.Combine(this._作業ディレクトリ, C_項目_pairs_2_fq);
             using (var l_順 = new FastqWriter(l_順パス))
             {
                 using var l_逆 = new FastqWriter(l_逆パス);
-                for (var l_ペア = 0; l_ペア < l_ペア数; l_ペア++)
+                for (var l_ペア = 0; l_ペア < C_ペア数; l_ペア++)
                 {
                     var l_始め = l_ペア * 7 % (l_G.Length - 300);
                     var l_クオリティ = new string(C_クオリティの文字, 100);
@@ -310,11 +310,11 @@ namespace Tsumiki.Tests.Core
 
             static IReadOnlyList<(int A_開始, int A_終了)>? l_印(string p_配列) => p_配列[10] == 'A' ? [(3, 40)] : null;
 
-            var l_一覧 = SuperReadJoiner.Get_合成リード(l_順パス, l_逆パス, l_インデックス, l_k長, out var l_一覧の統計);
+            var l_一覧 = SuperReadJoiner.Get_合成リード(l_順パス, l_逆パス, l_インデックス, C_k長, out var l_一覧の統計);
             List<引き継ぎ配列> l_期待 = [.. l_一覧.Select(x => l_印(x.A_配列) is { } l_範囲 ? x with { A_未観測の連続範囲 = l_範囲 } : x)];
             var l_統計 = new StrongBox<SuperRead統計>();
 
-            List<引き継ぎ配列> l_流した = [.. SuperReadJoiner.Get_合成リード列(l_順パス, l_逆パス, l_インデックス, l_k長, l_統計, p_未観測の範囲: l_印)];
+            List<引き継ぎ配列> l_流した = [.. SuperReadJoiner.Get_合成リード列(l_順パス, l_逆パス, l_インデックス, C_k長, l_統計, p_未観測の範囲: l_印)];
 
             Assert.True(l_期待.Count > 0);
             Assert.Contains(l_期待, x => x.A_未観測の連続範囲 is not null);

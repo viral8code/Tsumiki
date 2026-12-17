@@ -7,6 +7,20 @@ namespace Tsumiki.Tests.Utility
     /// </summary>
     public class SpecialFunctionsTests
     {
+        #region 定数
+
+        /// <summary>
+        /// オイラーの定数
+        /// </summary>
+        private const double C_オイラーの定数 = 0.5772156649015329D;
+
+        /// <summary>
+        /// 刻み
+        /// </summary>
+        private const double C_刻み = 1e-5D;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -28,10 +42,9 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_ディガンマが既知の値を返す()
         {
-            const double l_オイラーの定数 = 0.5772156649015329D;
-            Assert.Equal(-l_オイラーの定数, SpecialFunctions.Get_ディガンマ(1D), 9);
-            Assert.Equal(1D - l_オイラーの定数, SpecialFunctions.Get_ディガンマ(2D), 9);
-            Assert.Equal(1.5D - l_オイラーの定数, SpecialFunctions.Get_ディガンマ(3D), 9);
+            Assert.Equal(-C_オイラーの定数, SpecialFunctions.Get_ディガンマ(1D), 9);
+            Assert.Equal(1D - C_オイラーの定数, SpecialFunctions.Get_ディガンマ(2D), 9);
+            Assert.Equal(1.5D - C_オイラーの定数, SpecialFunctions.Get_ディガンマ(3D), 9);
         }
 
         /// <summary>
@@ -52,7 +65,6 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_ディガンマとトリガンマが対数ガンマの微分と整合する()
         {
-            const double l_刻み = 1e-5D;
             foreach (var l_点 in new[]
             {
                 0.7D,
@@ -63,9 +75,9 @@ namespace Tsumiki.Tests.Utility
 
             )
             {
-                var l_数値微分 = (SpecialFunctions.Get_対数ガンマ(l_点 + l_刻み) - SpecialFunctions.Get_対数ガンマ(l_点 - l_刻み)) / (2D * l_刻み);
+                var l_数値微分 = (SpecialFunctions.Get_対数ガンマ(l_点 + C_刻み) - SpecialFunctions.Get_対数ガンマ(l_点 - C_刻み)) / (2D * C_刻み);
                 Assert.Equal(l_数値微分, SpecialFunctions.Get_ディガンマ(l_点), 5);
-                var l_二階 = (SpecialFunctions.Get_ディガンマ(l_点 + l_刻み) - SpecialFunctions.Get_ディガンマ(l_点 - l_刻み)) / (2D * l_刻み);
+                var l_二階 = (SpecialFunctions.Get_ディガンマ(l_点 + C_刻み) - SpecialFunctions.Get_ディガンマ(l_点 - C_刻み)) / (2D * C_刻み);
                 Assert.Equal(l_二階, SpecialFunctions.Get_トリガンマ(l_点), 5);
             }
         }

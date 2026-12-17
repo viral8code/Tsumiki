@@ -73,6 +73,16 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_リード長 = 30;
 
+        /// <summary>
+        /// 先頭の末尾kmer開始
+        /// </summary>
+        private const int C_先頭の末尾kmer開始 = 19 - C_k長;
+
+        /// <summary>
+        /// 末尾の先頭kmer終了
+        /// </summary>
+        private const int C_末尾の先頭kmer終了 = 19 + 16 - (2 * (C_k長 - 1)) + C_k長;
+
         #endregion
 
         #region 内部変数
@@ -219,12 +229,10 @@ namespace Tsumiki.Tests.Core
         /// <returns></returns>
         private static List<string> Get_窓群(string p_連結)
         {
-            const int l_先頭の末尾kmer開始 = 19 - C_k長;
-            const int l_末尾の先頭kmer終了 = 19 + 16 - (2 * (C_k長 - 1)) + C_k長;
             List<string> l_窓群 = [];
             for (var l_連結の位置 = 0; l_連結の位置 + C_リード長 <= p_連結.Length; l_連結の位置++)
             {
-                if (l_連結の位置 <= l_先頭の末尾kmer開始 && l_連結の位置 + C_リード長 >= l_末尾の先頭kmer終了)
+                if (l_連結の位置 <= C_先頭の末尾kmer開始 && l_連結の位置 + C_リード長 >= C_末尾の先頭kmer終了)
                 {
                     l_窓群.Add(p_連結.Substring(l_連結の位置, C_リード長));
                 }

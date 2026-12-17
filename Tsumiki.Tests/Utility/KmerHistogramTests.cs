@@ -19,6 +19,21 @@ namespace Tsumiki.Tests.Utility
         /// </summary>
         private const string C_項目_1_10__2_5 = "1:10, 2:5";
 
+        /// <summary>
+        /// エラーが支配するときのtruePeak
+        /// </summary>
+        private const int C_エラーが支配するときのtruePeak = 50;
+
+        /// <summary>
+        /// trueGenomeSize
+        /// </summary>
+        private const long C_trueGenomeSize = 6_000_000L;
+
+        /// <summary>
+        /// truePeak
+        /// </summary>
+        private const int C_truePeak = 30;
+
         #endregion
 
         #region 公開メソッド
@@ -79,9 +94,7 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_低頻度エラーが集合を支配する場合はカットオフを上げる()
         {
-            const int l_truePeak = 50;
-            const long l_trueGenomeSize = 6_000_000L;
-            var l_histogram = V_構築_現実的スペクトル(l_truePeak, l_trueGenomeSize, p_エラー係数: 60_000_000L);
+            var l_histogram = V_構築_現実的スペクトル(C_エラーが支配するときのtruePeak, C_trueGenomeSize, p_エラー係数: 60_000_000L);
             l_histogram[2UL] = 9_000_000L;
             var l_suggestion = KmerHistogram.Get_推奨カットオフ(l_histogram);
             Assert.NotNull(l_suggestion);
@@ -149,14 +162,12 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_連続的な二峰性スペクトルから谷_山_ゲノムサイズを報告する()
         {
-            const int l_truePeak = 30;
-            const long l_trueGenomeSize = 6_000_000L;
-            var l_histogram = V_構築_現実的スペクトル(l_truePeak, l_trueGenomeSize, p_エラー係数: 10_000_000L);
+            var l_histogram = V_構築_現実的スペクトル(C_truePeak, C_trueGenomeSize, p_エラー係数: 10_000_000L);
             var l_analysis = KmerHistogram.Get_解析結果(l_histogram);
             Assert.NotNull(l_analysis);
             Assert.InRange(l_analysis.A_谷, 8UL, 22UL);
             Assert.InRange(l_analysis.A_ピーク出現回数, 27UL, 33UL);
-            Assert.InRange(l_analysis.A_推定ゲノムサイズ, (long)(l_trueGenomeSize * 0.8D), (long)(l_trueGenomeSize * 1.3D));
+            Assert.InRange(l_analysis.A_推定ゲノムサイズ, (long)(C_trueGenomeSize * 0.8D), (long)(C_trueGenomeSize * 1.3D));
         }
 
         /// <summary>
@@ -165,9 +176,7 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_極端な外れ値があってもゲノムサイズ推定は膨れない()
         {
-            const int l_truePeak = 30;
-            const long l_trueGenomeSize = 6_000_000L;
-            var l_histogram = V_構築_現実的スペクトル(l_truePeak, l_trueGenomeSize, p_エラー係数: 10_000_000L);
+            var l_histogram = V_構築_現実的スペクトル(C_truePeak, C_trueGenomeSize, p_エラー係数: 10_000_000L);
             var l_baseline = KmerHistogram.Get_解析結果(l_histogram);
             l_histogram[1_000_000UL] = 50L;
             var l_withOutliers = KmerHistogram.Get_解析結果(l_histogram);

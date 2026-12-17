@@ -9,6 +9,15 @@ namespace Tsumiki.Tests.Core
     /// </summary>
     public class AssemblySelectorTradeOffTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 期待延べ数
+        /// </summary>
+        private const long C_期待延べ数 = 1_000_000L;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -141,9 +150,8 @@ namespace Tsumiki.Tests.Core
         /// <returns>実行結果と評価の組</returns>
         private static (アセンブリ実行結果, アセンブリ評価) Get_候補(int p_k長, long p_NG50, double p_完全性, double p_正確性)
         {
-            const long l_期待延べ数 = 1_000_000L;
             var l_実行結果 = new アセンブリ実行結果(p_k長, $"k{p_k長}_unitigs.fasta", $"k{p_k長}_contigs.fasta", $"k{p_k長}_scaffolds.fasta", 2UL, 20.0D);
-            var l_評価 = new アセンブリ評価(A_期待延べ数: l_期待延べ数, A_欠損延べ数: (long)Math.Round(l_期待延べ数 * (1D - p_完全性)), A_過剰延べ数: (long)Math.Round(l_期待延べ数 * (1D - p_正確性)), A_総延長: 7_200_000L, A_本数: 100, A_NG50: p_NG50);
+            var l_評価 = new アセンブリ評価(A_期待延べ数: C_期待延べ数, A_欠損延べ数: (long)Math.Round(C_期待延べ数 * (1D - p_完全性)), A_過剰延べ数: (long)Math.Round(C_期待延べ数 * (1D - p_正確性)), A_総延長: 7_200_000L, A_本数: 100, A_NG50: p_NG50);
             return (l_実行結果, l_評価);
         }
 

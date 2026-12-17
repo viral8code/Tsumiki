@@ -162,6 +162,101 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_曖昧kmer番号 = int.MinValue;
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 8;
+
+        /// <summary>
+        /// shared
+        /// </summary>
+        private const string C_shared = C_塩基配列_CGTTACA;
+
+        /// <summary>
+        /// 重ならない先頭配列
+        /// </summary>
+        private const string C_重ならない先頭配列 = C_塩基配列_GCTAAAGACAATTACATAA;
+
+        /// <summary>
+        /// 中間配列
+        /// </summary>
+        private const string C_中間配列 = C_塩基配列_TTGACCTGAATCCGGTTCA;
+
+        /// <summary>
+        /// junction
+        /// </summary>
+        private const string C_junction = C_塩基配列_ACGGATCA;
+
+        /// <summary>
+        /// u
+        /// </summary>
+        private const string C_u = C_塩基配列_GCTAAAGACAATTACGCA;
+
+        /// <summary>
+        /// b1
+        /// </summary>
+        private const string C_b1 = C_塩基配列_TTACGCAAGGATCCTGCACGT;
+
+        /// <summary>
+        /// b2
+        /// </summary>
+        private const string C_b2 = C_塩基配列_TTACGCACTTAGCATGCACGT;
+
+        /// <summary>
+        /// 終点
+        /// </summary>
+        private const string C_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
+
+        /// <summary>
+        /// 大きく違うb1
+        /// </summary>
+        private const string C_大きく違うb1 = "TTACGCAATTAATACTTTTCTAGATAGGCCATTATATCTGCACGT";
+
+        /// <summary>
+        /// 大きく違うb2
+        /// </summary>
+        private const string C_大きく違うb2 = "TTACGCATTATTACTTCTTCGAATAGACATGTCGTTATTGCACGT";
+
+        /// <summary>
+        /// 勝者
+        /// </summary>
+        private const string C_勝者 = "AAAAAAAAAAAAAAAAAAAA";
+
+        /// <summary>
+        /// 編集距離10
+        /// </summary>
+        private const string C_編集距離10 = "CCCCCCCCCCAAAAAAAAAA";
+
+        /// <summary>
+        /// 編集距離9
+        /// </summary>
+        private const string C_編集距離9 = "CCCCCCCCCAAAAAAAAAAA";
+
+        /// <summary>
+        /// 長さの違うb2
+        /// </summary>
+        private const string C_長さの違うb2 = C_塩基配列_TTACGCACTTAGCAGGTCCAATTGGACCAATGCACGT;
+
+        /// <summary>
+        /// uTail
+        /// </summary>
+        private const string C_uTail = C_塩基配列_TTACGCA;
+
+        /// <summary>
+        /// wHead
+        /// </summary>
+        private const string C_wHead = C_塩基配列_TGCACGT;
+
+        /// <summary>
+        /// 反復単位
+        /// </summary>
+        private const string C_反復単位 = C_塩基配列_ACGGATCT;
+
+        /// <summary>
+        /// 先頭配列
+        /// </summary>
+        private const string C_先頭配列 = C_塩基配列_GCTAAAGACAATTAC;
+
         #endregion
 
         #region 公開メソッド
@@ -172,12 +267,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_一方のunitigの末尾がもう一方の先頭へ伸びると辺が張られる()
         {
-            const int l_k長 = 8;
-            const string l_shared = C_塩基配列_CGTTACA;
-            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + l_shared;
-            var l_中間配列 = l_shared + C_塩基配列_GGATCCTTAGGCAAT;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_中間配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + C_shared;
+            var l_中間配列 = C_shared + C_塩基配列_GGATCCTTAGGCAAT;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_先頭配列, l_中間配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_aForward = ContigMaker.Get_頂点番号(1);
             var l_bForward = ContigMaker.Get_頂点番号(2);
             Assert.Contains(l_bForward, l_グラフ.A_出辺[l_aForward]);
@@ -191,11 +284,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_k_1で重ならないunitig同士には辺が張られない()
         {
-            const int l_k長 = 8;
-            const string l_先頭配列 = C_塩基配列_GCTAAAGACAATTACATAA;
-            const string l_中間配列 = C_塩基配列_TTGACCTGAATCCGGTTCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_中間配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_重ならない先頭配列, C_中間配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             for (var l_頂点 = 2; l_頂点 < l_グラフ.A_出辺.Count; l_頂点++)
             {
                 Assert.Empty(l_グラフ.A_出辺[l_頂点]);
@@ -208,12 +298,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_一致するkmerが相手の先頭でなく途中にある場合は辺が張られない()
         {
-            const int l_k長 = 8;
-            const string l_junction = C_塩基配列_ACGGATCA;
-            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + l_junction[..(l_k長 - 1)];
-            var l_中間配列 = C_塩基配列_TT + l_junction + C_塩基配列_CCTTAGGCAAT;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_中間配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + C_junction[..(C_k長 - 1)];
+            var l_中間配列 = C_塩基配列_TT + C_junction + C_塩基配列_CCTTAGGCAAT;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_先頭配列, l_中間配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_aForward = ContigMaker.Get_頂点番号(1);
             var l_bForward = ContigMaker.Get_頂点番号(2);
             Assert.DoesNotContain(l_bForward, l_グラフ.A_出辺[l_aForward]);
@@ -225,13 +313,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_末尾が2本の異なるunitigへ伸びる場合は両方の辺が記録される()
         {
-            const int l_k長 = 8;
-            const string l_shared = C_塩基配列_CGTTACA;
-            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + l_shared;
-            var l_中間配列 = l_shared + C_塩基配列_GGATCCTTAGGCAAT;
-            var l_末尾配列 = l_shared + C_塩基配列_TGATCCTTAGGCAAT;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_中間配列, l_末尾配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC + C_shared;
+            var l_中間配列 = C_shared + C_塩基配列_GGATCCTTAGGCAAT;
+            var l_末尾配列 = C_shared + C_塩基配列_TGATCCTTAGGCAAT;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_先頭配列, l_中間配列, l_末尾配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_aForward = ContigMaker.Get_頂点番号(1);
             Assert.Equal(2, l_グラフ.A_出辺[l_aForward].Count);
             Assert.Contains(ContigMaker.Get_頂点番号(2), l_グラフ.A_出辺[l_aForward]);
@@ -244,13 +330,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_単純バブルはリード支持の高い枝だけを残し逆鎖も対称に除去する()
         {
-            const int l_k長 = 8;
-            const string l_u = C_塩基配列_GCTAAAGACAATTACGCA;
-            const string l_b1 = C_塩基配列_TTACGCAAGGATCCTGCACGT;
-            const string l_b2 = C_塩基配列_TTACGCACTTAGCATGCACGT;
-            const string l_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
             var l_b2V = ContigMaker.Get_頂点番号(3);
@@ -262,7 +343,7 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, l_b1V)] = 40UL,
                 [(l_uV, l_b2V)] = 3UL,
             };
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長);
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
             Assert.Equal([l_wV], l_グラフ.A_出辺[l_b1V]);
@@ -278,14 +359,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_多コピーの反復内で支持が拮抗する泡は残す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAATTAATACTTTTCTAGATAGGCCATTATATCTGCACGT";
-            const string l_b2 = "TTACGCATTATTACTTCTTCGAATAGACATGTCGTTATTGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_大きく違うb1, C_大きく違うb2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -306,7 +381,7 @@ namespace Tsumiki.Tests.Core
                 [4] = 2,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_コピー数: l_コピー数);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_コピー数: l_コピー数);
 
             Assert.Equal(0, l_popped);
             Assert.Equal(2, l_グラフ.A_出辺[l_uV].Count);
@@ -322,14 +397,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_一塩基だけ違う多コピーの泡は支持が拮抗していても潰す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAAGGATCCTGCACGT";
-            const string l_b2 = "TTACGCACTTAGCATGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -346,7 +415,7 @@ namespace Tsumiki.Tests.Core
                 [4] = 2,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_コピー数: l_コピー数);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_コピー数: l_コピー数);
 
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
@@ -359,14 +428,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_三コピー以上の反復内の大きく違う泡は支持が拮抗していても潰す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAATTAATACTTTTCTAGATAGGCCATTATATCTGCACGT";
-            const string l_b2 = "TTACGCATTATTACTTCTTCGAATAGACATGTCGTTATTGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_大きく違うb1, C_大きく違うb2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -383,7 +446,7 @@ namespace Tsumiki.Tests.Core
                 [4] = 3,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_コピー数: l_コピー数);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_コピー数: l_コピー数);
 
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
@@ -396,14 +459,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_多コピーの反復内でも支持の差が大きい泡は潰す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAAGGATCCTGCACGT";
-            const string l_b2 = "TTACGCACTTAGCATGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -420,7 +477,7 @@ namespace Tsumiki.Tests.Core
                 [4] = 2,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_コピー数: l_コピー数);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_コピー数: l_コピー数);
 
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
@@ -433,14 +490,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_分岐元が1コピーの泡は支持が拮抗していても潰す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAAGGATCCTGCACGT";
-            const string l_b2 = "TTACGCACTTAGCATGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -457,7 +508,7 @@ namespace Tsumiki.Tests.Core
                 [4] = 2,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_コピー数: l_コピー数);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_コピー数: l_コピー数);
 
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
@@ -470,14 +521,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_コピー数を渡さなければ支持が拮抗していても単純バブルを潰す()
         {
-            const int l_k長 = 8;
-            const string l_u = "GCTAAAGACAATTACGCA";
-            const string l_b1 = "TTACGCAAGGATCCTGCACGT";
-            const string l_b2 = "TTACGCACTTAGCATGCACGT";
-            const string l_終点 = "TGCACGTAAGGCTTACCA";
-
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
 
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1V = ContigMaker.Get_頂点番号(2);
@@ -489,7 +534,7 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, l_b2V)] = 30UL,
             };
 
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長);
 
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1V], l_グラフ.A_出辺[l_uV]);
@@ -503,10 +548,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Isコピーの違いの泡は支持の割合とコピー数と編集距離で判定する()
         {
-            const string l_勝者 = "AAAAAAAAAAAAAAAAAAAA";
-            const string l_編集距離10 = "CCCCCCCCCCAAAAAAAAAA";
-            const string l_編集距離9 = "CCCCCCCCCAAAAAAAAAAA";
-
             var l_分岐元 = ContigMaker.Get_頂点番号(1);
             var l_合流先 = ContigMaker.Get_頂点番号(4);
             Dictionary<int, int> l_コピー数 = new()
@@ -515,25 +556,25 @@ namespace Tsumiki.Tests.Core
                 [4] = 2,
             };
 
-            Assert.True(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_コピー数, [l_勝者, l_編集距離10]));
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 11UL], 0, l_コピー数, [l_勝者, l_編集距離10]));
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 0UL], 0, l_コピー数, [l_勝者, l_編集距離10]));
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, null, [l_勝者, l_編集距離10]));
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_コピー数, [l_勝者, l_編集距離9]));
+            Assert.True(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_コピー数, [C_勝者, C_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 11UL], 0, l_コピー数, [C_勝者, C_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 0UL], 0, l_コピー数, [C_勝者, C_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, null, [C_勝者, C_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_コピー数, [C_勝者, C_編集距離9]));
 
             Dictionary<int, int> l_3コピー = new()
             {
                 [1] = 2,
                 [4] = 3,
             };
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_3コピー, [l_勝者, l_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_3コピー, [C_勝者, C_編集距離10]));
 
             Dictionary<int, int> l_頂点番号キー = new()
             {
                 [l_分岐元] = 2,
                 [l_合流先] = 2,
             };
-            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_頂点番号キー, [l_勝者, l_編集距離10]));
+            Assert.False(UnitigGraph.Isコピーの違いの泡(l_分岐元, l_合流先, [40UL, 12UL], 0, l_頂点番号キー, [C_勝者, C_編集距離10]));
         }
 
         /// <summary>
@@ -542,13 +583,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_長さが大きく異なる分岐は単純バブルとして除去しない()
         {
-            const int l_k長 = 8;
-            const string l_u = C_塩基配列_GCTAAAGACAATTACGCA;
-            const string l_b1 = C_塩基配列_TTACGCAAGGATCCTGCACGT;
-            const string l_b2 = C_塩基配列_TTACGCACTTAGCAGGTCCAATTGGACCAATGCACGT;
-            const string l_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_長さの違うb2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_uV = ContigMaker.Get_頂点番号(1);
             Assert.Equal(2, l_グラフ.A_出辺[l_uV].Count);
             Dictionary<(int, int), ulong> l_支持 = new()
@@ -556,7 +592,7 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, ContigMaker.Get_頂点番号(2))] = 40UL,
                 [(l_uV, ContigMaker.Get_頂点番号(3))] = 3UL,
             };
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長);
             Assert.Equal(0, l_popped);
             Assert.Equal(2, l_グラフ.A_出辺[l_uV].Count);
         }
@@ -567,23 +603,18 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_unitig2本からなる鎖を1本の枝として扱う()
         {
-            const int l_k長 = 8;
-            const string l_uTail = C_塩基配列_TTACGCA;
-            const string l_wHead = C_塩基配列_TGCACGT;
-            const string l_u = C_塩基配列_GCTAAAGACAATTACGCA;
-            const string l_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
             var l_joint1 = V_生成_乱数配列(7, p_乱数種: 501);
             var l_joint2 = V_生成_乱数配列(7, p_乱数種: 502);
             var l_middleA1 = V_生成_乱数配列(10, p_乱数種: 511);
             var l_middleA2 = V_生成_乱数配列(10, p_乱数種: 521);
             var l_middleB1 = V_生成_乱数配列(10, p_乱数種: 512);
             var l_middleB2 = V_生成_乱数配列(10, p_乱数種: 522);
-            var l_b1a = l_uTail + l_middleA1 + l_joint1;
-            var l_b1b = l_joint1 + l_middleB1 + l_wHead;
-            var l_b2a = l_uTail + l_middleA2 + l_joint2;
-            var l_b2b = l_joint2 + l_middleB2 + l_wHead;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1a, l_b1b, l_b2a, l_b2b, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_b1a = C_uTail + l_middleA1 + l_joint1;
+            var l_b1b = l_joint1 + l_middleB1 + C_wHead;
+            var l_b2a = C_uTail + l_middleA2 + l_joint2;
+            var l_b2b = l_joint2 + l_middleB2 + C_wHead;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, l_b1a, l_b1b, l_b2a, l_b2b, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b1aV = ContigMaker.Get_頂点番号(2);
             var l_b1bV = ContigMaker.Get_頂点番号(3);
@@ -599,7 +630,7 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, l_b1aV)] = 40UL,
                 [(l_uV, l_b2aV)] = 3UL,
             };
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, p_類似度の下限: 0.0D);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, p_類似度の下限: 0.0D);
             Assert.Equal(1, l_popped);
             Assert.Equal([l_b1aV], l_グラフ.A_出辺[l_uV]);
             Assert.Equal([l_wV], l_グラフ.A_出辺[l_b1bV]);
@@ -614,13 +645,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_引き継ぎ先を指定すると除去された側の配列を集められる()
         {
-            const int l_k長 = 8;
-            const string l_u = C_塩基配列_GCTAAAGACAATTACGCA;
-            const string l_b1 = C_塩基配列_TTACGCAAGGATCCTGCACGT;
-            const string l_b2 = C_塩基配列_TTACGCACTTAGCATGCACGT;
-            const string l_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, C_b1, C_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_uV = ContigMaker.Get_頂点番号(1);
             var l_b2V = ContigMaker.Get_頂点番号(3);
             Dictionary<(int, int), ulong> l_支持 = new()
@@ -629,9 +655,9 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, l_b2V)] = 3UL,
             };
             List<string> l_carryOver = [];
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長, l_carryOver);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長, l_carryOver);
             Assert.Equal(1, l_popped);
-            Assert.Equal([l_b2], l_carryOver);
+            Assert.Equal([C_b2], l_carryOver);
         }
 
         /// <summary>
@@ -640,15 +666,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_長さは同じでも配列が無関係な分岐は除去しない()
         {
-            const int l_k長 = 8;
-            const string l_uTail = C_塩基配列_TTACGCA;
-            const string l_wHead = C_塩基配列_TGCACGT;
-            const string l_u = C_塩基配列_GCTAAAGACAATTACGCA;
-            const string l_終点 = C_塩基配列_TGCACGTAAGGCTTACCA;
-            var l_b1 = l_uTail + V_生成_乱数配列(20, p_乱数種: 601) + l_wHead;
-            var l_b2 = l_uTail + V_生成_乱数配列(20, p_乱数種: 602) + l_wHead;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_u, l_b1, l_b2, l_終点);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_b1 = C_uTail + V_生成_乱数配列(20, p_乱数種: 601) + C_wHead;
+            var l_b2 = C_uTail + V_生成_乱数配列(20, p_乱数種: 602) + C_wHead;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_u, l_b1, l_b2, C_終点);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_uV = ContigMaker.Get_頂点番号(1);
             Assert.Equal(2, l_グラフ.A_出辺[l_uV].Count);
             Dictionary<(int, int), ulong> l_支持 = new()
@@ -656,7 +677,7 @@ namespace Tsumiki.Tests.Core
                 [(l_uV, ContigMaker.Get_頂点番号(2))] = 40UL,
                 [(l_uV, ContigMaker.Get_頂点番号(3))] = 3UL,
             };
-            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, l_k長);
+            var l_popped = l_グラフ.V_除去_単純バブル(l_unitig一覧, l_支持, C_k長);
             Assert.Equal(0, l_popped);
             Assert.Equal(2, l_グラフ.A_出辺[l_uV].Count);
         }
@@ -667,11 +688,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_自己ループの辺は作らない()
         {
-            const int l_k長 = 8;
-            const string l_反復単位 = C_塩基配列_ACGGATCT;
-            var l_先頭配列 = l_反復単位 + C_塩基配列_GCTAAAGA + l_反復単位[..(l_k長 - 1)];
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_先頭配列 = C_反復単位 + C_塩基配列_GCTAAAGA + C_反復単位[..(C_k長 - 1)];
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_先頭配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_aForward = ContigMaker.Get_頂点番号(1);
             Assert.DoesNotContain(l_aForward, l_グラフ.A_出辺[l_aForward]);
         }
@@ -682,12 +701,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_行き止まりの短い枝を外して続きを一意にする()
         {
-            const int l_k長 = 8;
-            const string l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC;
-            var l_続き配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
-            var l_枝配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_TGGA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_続き配列, l_枝配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_続き配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
+            var l_枝配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_TGGA;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_先頭配列, l_続き配列, l_枝配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_先頭 = ContigMaker.Get_頂点番号(1);
             var l_続き = ContigMaker.Get_頂点番号(2);
             var l_枝 = ContigMaker.Get_頂点番号(3);
@@ -704,13 +721,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_続きに別の入口があれば行き止まりの枝を外さない()
         {
-            const int l_k長 = 8;
-            const string l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC;
-            var l_続き配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
-            var l_枝配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_TGGA;
-            var l_別の入口 = C_塩基配列_CCGGTTGAG + l_先頭配列[^(l_k長 - 1)..];
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_続き配列, l_枝配列, l_別の入口);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_続き配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
+            var l_枝配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_TGGA;
+            var l_別の入口 = C_塩基配列_CCGGTTGAG + C_先頭配列[^(C_k長 - 1)..];
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_先頭配列, l_続き配列, l_枝配列, l_別の入口);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_外した数 = l_グラフ.V_除去_行き止まり枝(l_unitig一覧, p_枝長の上限: 12);
             Assert.Equal(0, l_外した数);
             Assert.Equal(2, l_グラフ.A_出辺[ContigMaker.Get_頂点番号(1)].Count);
@@ -722,18 +737,17 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_隣接unitigにペアが無くても足場のペアで短い反復を解く()
         {
-            const int l_k長 = 8;
             var l_反復 = V_生成_乱数配列(16, p_乱数種: 1001);
-            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1002) + C_項目_A + l_反復[..(l_k長 - 1)];
-            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1003) + C_項目_C + l_反復[..(l_k長 - 1)];
-            var l_上流1 = V_生成_乱数配列(12, p_乱数種: 1004) + l_入1[..(l_k長 - 1)];
-            var l_上流2 = V_生成_乱数配列(12, p_乱数種: 1005) + l_入2[..(l_k長 - 1)];
-            var l_出1 = l_反復[^(l_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1006);
-            var l_出2 = l_反復[^(l_k長 - 1)..] + C_項目_T + V_生成_乱数配列(11, p_乱数種: 1007);
-            var l_下流1 = l_出1[^(l_k長 - 1)..] + V_生成_乱数配列(12, p_乱数種: 1008);
-            var l_下流2 = l_出2[^(l_k長 - 1)..] + V_生成_乱数配列(12, p_乱数種: 1009);
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_上流1, l_上流2, l_入1, l_入2, l_反復, l_出1, l_出2, l_下流1, l_下流2);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1002) + C_項目_A + l_反復[..(C_k長 - 1)];
+            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1003) + C_項目_C + l_反復[..(C_k長 - 1)];
+            var l_上流1 = V_生成_乱数配列(12, p_乱数種: 1004) + l_入1[..(C_k長 - 1)];
+            var l_上流2 = V_生成_乱数配列(12, p_乱数種: 1005) + l_入2[..(C_k長 - 1)];
+            var l_出1 = l_反復[^(C_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1006);
+            var l_出2 = l_反復[^(C_k長 - 1)..] + C_項目_T + V_生成_乱数配列(11, p_乱数種: 1007);
+            var l_下流1 = l_出1[^(C_k長 - 1)..] + V_生成_乱数配列(12, p_乱数種: 1008);
+            var l_下流2 = l_出2[^(C_k長 - 1)..] + V_生成_乱数配列(12, p_乱数種: 1009);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_上流1, l_上流2, l_入1, l_入2, l_反復, l_出1, l_出2, l_下流1, l_下流2);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_反復頂点 = ContigMaker.Get_頂点番号(5);
             var l_隣接 = string.Join(C_空白, Enumerable.Range(2, l_グラフ.A_出辺.Count - 2).Select(v => $"{v}->[{string.Join(C_区切り, l_グラフ.A_出辺[v])}]"));
             Assert.True(l_グラフ.A_出辺[l_反復頂点].Count == 2 && l_グラフ.Get_入次数(l_反復頂点) == 2, l_隣接);
@@ -757,14 +771,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Is通過可能_入口と出口が両方分岐する頂点はコピー数1でも通さない()
         {
-            const int l_k長 = 8;
             var l_反復 = V_生成_乱数配列(16, p_乱数種: 1101);
-            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1102) + C_項目_A + l_反復[..(l_k長 - 1)];
-            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1103) + C_項目_C + l_反復[..(l_k長 - 1)];
-            var l_出1 = l_反復[^(l_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1104);
-            var l_出2 = l_反復[^(l_k長 - 1)..] + C_項目_T + V_生成_乱数配列(11, p_乱数種: 1105);
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1102) + C_項目_A + l_反復[..(C_k長 - 1)];
+            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1103) + C_項目_C + l_反復[..(C_k長 - 1)];
+            var l_出1 = l_反復[^(C_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1104);
+            var l_出2 = l_反復[^(C_k長 - 1)..] + C_項目_T + V_生成_乱数配列(11, p_乱数種: 1105);
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_反復頂点 = ContigMaker.Get_頂点番号(3);
             Assert.True(l_グラフ.A_出辺[l_反復頂点].Count == 2 && l_グラフ.Get_入次数(l_反復頂点) == 2);
             Dictionary<int, int> l_コピー数 = new()
@@ -790,13 +803,12 @@ namespace Tsumiki.Tests.Core
         [InlineData("TGACGGTAC", false)]
         public void Is通過可能_短い脇道だけの分岐は通す(string p_脇道の中身, bool p_期待)
         {
-            const int l_k長 = 8;
             var l_反復 = V_生成_乱数配列(16, p_乱数種: 1201);
-            var l_入 = V_生成_乱数配列(11, p_乱数種: 1202) + C_項目_A + l_反復[..(l_k長 - 1)];
-            var l_出 = l_反復[^(l_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1203);
-            var l_脇道 = l_反復[^(l_k長 - 1)..] + p_脇道の中身 + l_反復[..(l_k長 - 1)];
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_入, l_反復, l_出, l_脇道);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_入 = V_生成_乱数配列(11, p_乱数種: 1202) + C_項目_A + l_反復[..(C_k長 - 1)];
+            var l_出 = l_反復[^(C_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1203);
+            var l_脇道 = l_反復[^(C_k長 - 1)..] + p_脇道の中身 + l_反復[..(C_k長 - 1)];
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_入, l_反復, l_出, l_脇道);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_反復頂点 = ContigMaker.Get_頂点番号(2);
             var l_隣接 = string.Join(C_空白, Enumerable.Range(2, l_グラフ.A_出辺.Count - 2).Select(v => $"{v}->[{string.Join(C_区切り, l_グラフ.A_出辺[v])}]"));
             Assert.True(l_グラフ.A_出辺[l_反復頂点].Count == 2 && l_グラフ.Get_入次数(l_反復頂点) == 2, l_隣接);
@@ -818,14 +830,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_反復の頂点で枝を外したら通り抜けさせない()
         {
-            const int l_k長 = 8;
             var l_反復 = V_生成_乱数配列(16, p_乱数種: 1301);
-            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1302) + C_項目_A + l_反復[..(l_k長 - 1)];
-            var l_入2 = C_塩基配列_GGA + C_項目_C + l_反復[..(l_k長 - 1)];
-            var l_出1 = l_反復[^(l_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1304);
-            var l_出2 = l_反復[^(l_k長 - 1)..] + C_項目_T + C_塩基配列_CCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1302) + C_項目_A + l_反復[..(C_k長 - 1)];
+            var l_入2 = C_塩基配列_GGA + C_項目_C + l_反復[..(C_k長 - 1)];
+            var l_出1 = l_反復[^(C_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1304);
+            var l_出2 = l_反復[^(C_k長 - 1)..] + C_項目_T + C_塩基配列_CCA;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_反復頂点 = ContigMaker.Get_頂点番号(3);
             Assert.True(l_グラフ.A_出辺[l_反復頂点].Count == 2 && l_グラフ.Get_入次数(l_反復頂点) == 2);
             Assert.Equal(2, l_グラフ.V_除去_行き止まり枝(l_unitig一覧, p_枝長の上限: 12));
@@ -850,14 +861,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_入口が2本残る反復の頂点は続きとだけ繋げる()
         {
-            const int l_k長 = 8;
             var l_反復 = V_生成_乱数配列(16, p_乱数種: 1311);
-            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1312) + C_項目_A + l_反復[..(l_k長 - 1)];
-            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1313) + C_項目_C + l_反復[..(l_k長 - 1)];
-            var l_出1 = l_反復[^(l_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1314);
-            var l_出2 = l_反復[^(l_k長 - 1)..] + C_項目_T + C_塩基配列_CCA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_入1 = V_生成_乱数配列(11, p_乱数種: 1312) + C_項目_A + l_反復[..(C_k長 - 1)];
+            var l_入2 = V_生成_乱数配列(11, p_乱数種: 1313) + C_項目_C + l_反復[..(C_k長 - 1)];
+            var l_出1 = l_反復[^(C_k長 - 1)..] + C_項目_G + V_生成_乱数配列(11, p_乱数種: 1314);
+            var l_出2 = l_反復[^(C_k長 - 1)..] + C_項目_T + C_塩基配列_CCA;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, l_入1, l_入2, l_反復, l_出1, l_出2);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             var l_反復頂点 = ContigMaker.Get_頂点番号(3);
             Assert.True(l_グラフ.A_出辺[l_反復頂点].Count == 2 && l_グラフ.Get_入次数(l_反復頂点) == 2);
             Assert.Equal(1, l_グラフ.V_除去_行き止まり枝(l_unitig一覧, p_枝長の上限: 12));
@@ -885,12 +895,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_長い行き止まりの枝は外さない()
         {
-            const int l_k長 = 8;
-            const string l_先頭配列 = C_塩基配列_GCTAAAGACAATTAC;
-            var l_続き配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
-            var l_枝配列 = l_先頭配列[^(l_k長 - 1)..] + C_塩基配列_TGGA;
-            var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_続き配列, l_枝配列);
-            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
+            var l_続き配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_GCATTGAGTCCA;
+            var l_枝配列 = C_先頭配列[^(C_k長 - 1)..] + C_塩基配列_TGGA;
+            var (l_unitig一覧, l_kmer辞書) = V_構築(C_k長, C_先頭配列, l_続き配列, l_枝配列);
+            var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, C_k長, C_曖昧kmer番号);
             Assert.Equal(0, l_グラフ.V_除去_行き止まり枝(l_unitig一覧, p_枝長の上限: 5));
         }
 

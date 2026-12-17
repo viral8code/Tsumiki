@@ -25,6 +25,31 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_塩基配列_ACG = "ACG";
 
+        /// <summary>
+        /// 配列
+        /// </summary>
+        private const string C_配列 = C_塩基配列_TTGACCAGTA;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 5;
+
+        /// <summary>
+        /// 本体
+        /// </summary>
+        private const string C_本体 = C_塩基配列_ACGTTGCAAGCTTAGGCATC;
+
+        /// <summary>
+        /// 短い閉路のk長
+        /// </summary>
+        private const int C_短い閉路のk長 = 7;
+
+        /// <summary>
+        /// kより短い本体
+        /// </summary>
+        private const string C_kより短い本体 = C_塩基配列_ACG;
+
         #endregion
 
         #region 公開メソッド
@@ -35,8 +60,7 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_正規向き_逆相補どうしは同じになる()
         {
-            const string l_配列 = C_塩基配列_TTGACCAGTA;
-            Assert.Equal(AssemblyPipeline.Get_正規向き(l_配列), AssemblyPipeline.Get_正規向き(Util.V_逆相補(l_配列)));
+            Assert.Equal(AssemblyPipeline.Get_正規向き(C_配列), AssemblyPipeline.Get_正規向き(Util.V_逆相補(C_配列)));
         }
 
         /// <summary>
@@ -45,17 +69,15 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_正規回転_起点と向きに左右されない()
         {
-            const int l_k長 = 5;
-            const string l_本体 = C_塩基配列_ACGTTGCAAGCTTAGGCATC;
-            var l_期待 = AssemblyPipeline.Get_正規回転(Get_一周配列(l_本体, 0, l_k長), l_k長);
-            var l_逆本体 = Util.V_逆相補(l_本体);
-            for (var l_本体の位置 = 0; l_本体の位置 < l_本体.Length; l_本体の位置++)
+            var l_期待 = AssemblyPipeline.Get_正規回転(Get_一周配列(C_本体, 0, C_k長), C_k長);
+            var l_逆本体 = Util.V_逆相補(C_本体);
+            for (var l_本体の位置 = 0; l_本体の位置 < C_本体.Length; l_本体の位置++)
             {
-                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_本体, l_本体の位置, l_k長), l_k長));
-                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_逆本体, l_本体の位置, l_k長), l_k長));
+                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(C_本体, l_本体の位置, C_k長), C_k長));
+                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_逆本体, l_本体の位置, C_k長), C_k長));
             }
 
-            Assert.Equal(l_本体.Length + l_k長 - 1, l_期待.Length);
+            Assert.Equal(C_本体.Length + C_k長 - 1, l_期待.Length);
         }
 
         /// <summary>
@@ -64,11 +86,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_正規回転_kより短い閉路でも扱える()
         {
-            const int l_k長 = 7;
-            const string l_本体 = C_塩基配列_ACG;
-            var l_1周 = l_本体 + string.Concat(Enumerable.Repeat(l_本体, 3))[..(l_k長 - 1)];
-            var l_結果 = AssemblyPipeline.Get_正規回転(l_1周, l_k長);
-            Assert.Equal(l_本体.Length + l_k長 - 1, l_結果.Length);
+            var l_1周 = C_kより短い本体 + string.Concat(Enumerable.Repeat(C_kより短い本体, 3))[..(C_短い閉路のk長 - 1)];
+            var l_結果 = AssemblyPipeline.Get_正規回転(l_1周, C_短い閉路のk長);
+            Assert.Equal(C_kより短い本体.Length + C_短い閉路のk長 - 1, l_結果.Length);
         }
 
         #endregion

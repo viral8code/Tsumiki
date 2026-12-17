@@ -145,6 +145,16 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_ファイル名_2_fq = ".2.fq";
 
+        /// <summary>
+        /// 基準k
+        /// </summary>
+        private const int C_基準k = 37;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 21;
+
         #endregion
 
         #region 内部変数
@@ -204,7 +214,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_非連結なら低kで真の橋を回復する()
         {
-            const int l_基準k = 37;
             var l_左 = V_生成_ランダム配列(300, 501);
             var l_充填 = V_生成_ランダム配列(90, 502);
             var l_右 = V_生成_ランダム配列(300, 503);
@@ -217,9 +226,9 @@ namespace Tsumiki.Tests.Core
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);
             var l_証拠 = Get_証拠(l_局所リード);
-            Assert.Null(LocalAssembler.Get_固定kの局所結果(l_ギャップ, l_証拠, l_基準k, out var l_固定判定));
+            Assert.Null(LocalAssembler.Get_固定kの局所結果(l_ギャップ, l_証拠, C_基準k, out var l_固定判定));
             Assert.Equal(ギャップ充填判定.到達不能, l_固定判定);
-            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_証拠, l_基準k, out var l_判定);
+            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_証拠, C_基準k, out var l_判定);
             Assert.Equal(ギャップ充填判定.充填済み, l_判定);
             Assert.Equal(l_充填, l_結果);
         }
@@ -230,7 +239,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_適応kの局所結果_base_kでも複数リードの支持が無ければ採用しない()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, 701);
             var l_橋 = V_生成_ランダム配列(40, 702);
             var l_右 = V_生成_ランダム配列(300, 703);
@@ -240,7 +248,7 @@ namespace Tsumiki.Tests.Core
                 l_正解.Substring(l_左.Length - 30, 30 + l_橋.Length + 30)
             };
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_橋.Length, l_左, l_右);
-            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_単一リード), l_k長, out _);
+            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_単一リード), C_k長, out _);
             Assert.Null(l_結果);
         }
 
@@ -250,7 +258,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_適応kの局所結果_逆相補でも同じ結果になる()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, 901);
             var l_橋 = V_生成_ランダム配列(60, 902);
             var l_右 = V_生成_ランダム配列(300, 903);
@@ -262,10 +269,10 @@ namespace Tsumiki.Tests.Core
             }
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_橋.Length, l_左, l_右);
-            var l_順鎖結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_リード), l_k長, out var l_順鎖判定);
+            var l_順鎖結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_リード), C_k長, out var l_順鎖判定);
             var l_逆相補ギャップ = new 局所ギャップ(0, l_左.Length, l_橋.Length, Util.V_逆相補(l_右), Util.V_逆相補(l_左));
             var l_逆相補リード = l_リード.Select(Util.V_逆相補).ToList();
-            var l_逆鎖結果 = LocalAssembler.Get_適応kの局所結果(l_逆相補ギャップ, Get_証拠(l_逆相補リード), l_k長, out var l_逆鎖判定);
+            var l_逆鎖結果 = LocalAssembler.Get_適応kの局所結果(l_逆相補ギャップ, Get_証拠(l_逆相補リード), C_k長, out var l_逆鎖判定);
             Assert.Equal(ギャップ充填判定.充填済み, l_順鎖判定);
             Assert.Equal(l_橋, l_順鎖結果);
             Assert.Equal(ギャップ充填判定.充填済み, l_逆鎖判定);
@@ -278,7 +285,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_適応kの局所結果_同一リードの重複は追加の支持にならない()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, 911);
             var l_橋 = V_生成_ランダム配列(40, 912);
             var l_右 = V_生成_ランダム配列(300, 913);
@@ -286,7 +292,7 @@ namespace Tsumiki.Tests.Core
             var l_単一リード = l_正解.Substring(l_左.Length - 30, 30 + l_橋.Length + 30);
             var l_重複リード群 = Enumerable.Repeat(l_単一リード, 50).ToList();
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_橋.Length, l_左, l_右);
-            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_重複リード群), l_k長, out _);
+            var l_結果 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, Get_証拠(l_重複リード群), C_k長, out _);
             Assert.Null(l_結果);
         }
 
@@ -296,7 +302,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_mate1とmate2は同一分子として1件にしか数えない()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, 921);
             var l_橋 = V_生成_ランダム配列(40, 922);
             var l_右 = V_生成_ランダム配列(300, 923);
@@ -311,7 +316,7 @@ namespace Tsumiki.Tests.Core
                 Util.V_逆相補(l_正解.Substring(l_左.Length - 25, 25 + l_橋.Length + 25))
             };
             var (l_read1, l_read2) = this.V_書き出し_リードペア(C_項目_matepair_dup, l_mate1, l_mate2);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_read1, l_read2)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_read1, l_read2)], C_k長);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Contains('N', Get_単一配列(l_scaffold));
         }
@@ -322,7 +327,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_近傍thread拡張でアンカーに届かないリードも拾って埋める()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, p_シード: 1001);
             var l_橋 = V_生成_ランダム配列(200, p_シード: 1002);
             var l_右 = V_生成_ランダム配列(300, p_シード: 1003);
@@ -332,7 +336,7 @@ namespace Tsumiki.Tests.Core
             var l_ゾーンC = l_正解.Substring(420, 120);
             var l_scaffold = this.V_書き出し_scaffold(C_ファイル名_threadexp_fasta, l_左 + new string('N', l_橋.Length) + l_右);
             var l_リード = this.V_書き出し_リード(C_ファイル名_threadexp_fq, [l_ゾーンA, l_ゾーンB, l_ゾーンC], p_リード長: 80);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_リード, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_リード, string.Empty)], C_k長);
             Assert.Equal(1, l_統計.A_埋めたギャップ数);
             Assert.Equal(l_正解, Get_単一配列(l_scaffold));
         }
@@ -343,7 +347,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_近傍thread拡張が無ければ中間の欠落で埋まらない()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, p_シード: 1001);
             var l_橋 = V_生成_ランダム配列(200, p_シード: 1002);
             var l_右 = V_生成_ランダム配列(300, p_シード: 1003);
@@ -352,7 +355,7 @@ namespace Tsumiki.Tests.Core
             var l_ゾーンC = l_正解.Substring(420, 120);
             var l_scaffold = this.V_書き出し_scaffold(C_ファイル名_threadexp_noB_fasta, l_左 + new string('N', l_橋.Length) + l_右);
             var l_リード = this.V_書き出し_リード(C_ファイル名_threadexp_noB_fq, [l_ゾーンA, l_ゾーンC], p_リード長: 80);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_リード, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_リード, string.Empty)], C_k長);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Contains('N', Get_単一配列(l_scaffold));
         }
@@ -363,7 +366,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_アンカーに当たったリードのmateも回収する()
         {
-            const int l_k長 = 21;
             var l_左 = V_生成_ランダム配列(300, 601);
             var l_充填 = V_生成_ランダム配列(100, 602);
             var l_右 = V_生成_ランダム配列(300, 603);
@@ -378,7 +380,7 @@ namespace Tsumiki.Tests.Core
             }
 
             var (l_read1, l_read2) = this.V_書き出し_リードペア(C_項目_mate, l_アンカー側, l_mate側);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_read1, l_read2)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffold, [(l_read1, l_read2)], C_k長);
             Assert.Equal(1, l_統計.A_埋めたギャップ数);
             Assert.Equal(l_正解, Get_単一配列(l_scaffold));
         }
@@ -400,14 +402,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_リードがギャップを実際に跨ぐときは真の配列を復元する()
         {
-            const int l_k長 = 21;
             var l_接頭配列 = V_生成_ランダム配列(300, p_シード: 1);
             var l_充填配列 = V_生成_ランダム配列(60, p_シード: 2);
             var l_接尾配列 = V_生成_ランダム配列(300, p_シード: 3);
             var l_正解 = l_接頭配列 + l_充填配列 + l_接尾配列;
             var l_scaffoldパス = this.V_書き出し_scaffold(C_ファイル名_scaffold_fasta, l_接頭配列 + new string('N', l_充填配列.Length) + l_接尾配列);
             var l_リードパス = this.V_書き出し_リード(C_ファイル名_reads_fq, [l_正解], p_リード長: 100);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], C_k長);
             Assert.Equal(1, l_統計.A_対象ギャップ数);
             Assert.Equal(1, l_統計.A_埋めたギャップ数);
             Assert.Equal(l_充填配列.Length, l_統計.A_埋めた塩基数);
@@ -420,14 +421,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_どちらのアンカー付近にも局所リードが無いときはギャップをNのまま残す()
         {
-            const int l_k長 = 21;
             var l_接頭配列 = V_生成_ランダム配列(300, p_シード: 10);
             var l_充填配列 = V_生成_ランダム配列(60, p_シード: 11);
             var l_接尾配列 = V_生成_ランダム配列(300, p_シード: 12);
             var l_scaffoldパス = this.V_書き出し_scaffold(C_ファイル名_scaffold_noreads_fasta, l_接頭配列 + new string('N', l_充填配列.Length) + l_接尾配列);
             var l_無関係配列 = V_生成_ランダム配列(500, p_シード: 999);
             var l_リードパス = this.V_書き出し_リード(C_ファイル名_reads_unrelated_fq, [l_無関係配列], p_リード長: 100);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], C_k長);
             Assert.Equal(1, l_統計.A_対象ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Equal(1, l_統計.A_局所リードが集まらなかった数);
@@ -440,13 +440,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_局所リードがギャップを橋渡ししないときは経路無しとしてNのまま残す()
         {
-            const int l_k長 = 21;
             var l_接頭配列 = V_生成_ランダム配列(300, p_シード: 20);
             var l_充填配列 = V_生成_ランダム配列(60, p_シード: 21);
             var l_接尾配列 = V_生成_ランダム配列(300, p_シード: 22);
             var l_scaffoldパス = this.V_書き出し_scaffold(C_ファイル名_scaffold_nopath_fasta, l_接頭配列 + new string('N', l_充填配列.Length) + l_接尾配列);
             var l_リードパス = this.V_書き出し_リード(C_ファイル名_reads_nopath_fq, [l_接頭配列, l_接尾配列], p_リード長: 100);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], C_k長);
             Assert.Equal(1, l_統計.A_対象ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Equal(1, l_統計.A_到達できなかった数);
@@ -459,14 +458,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_橋渡しの配列が2通り同程度に支持されるときは推測せずNのまま残す()
         {
-            const int l_k長 = 21;
             var l_接頭配列 = V_生成_ランダム配列(300, p_シード: 30);
             var l_接尾配列 = V_生成_ランダム配列(300, p_シード: 31);
             var l_主充填配列 = V_生成_ランダム配列(60, p_シード: 32);
             var l_代替充填配列 = V_生成_ランダム配列(60, p_シード: 33);
             var l_scaffoldパス = this.V_書き出し_scaffold(C_ファイル名_scaffold_ambiguous_fasta, l_接頭配列 + new string('N', l_主充填配列.Length) + l_接尾配列);
             var l_リードパス = this.V_書き出し_リード(C_ファイル名_reads_ambiguous_fq, [l_接頭配列 + l_主充填配列 + l_接尾配列, l_接頭配列 + l_代替充填配列 + l_接尾配列], p_リード長: 100);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], C_k長);
             Assert.Equal(1, l_統計.A_対象ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
             Assert.Equal(1, l_統計.A_一意に定まらなかった数);
@@ -479,11 +477,10 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_scaffoldにギャップが無いときは対象ギャップ数をゼロとして報告する()
         {
-            const int l_k長 = 21;
             var l_正解 = V_生成_ランダム配列(300, p_シード: 40);
             var l_scaffoldパス = this.V_書き出し_scaffold(C_ファイル名_scaffold_nogap_fasta, l_正解);
             var l_リードパス = this.V_書き出し_リード(C_ファイル名_reads_nogap_fq, [l_正解], p_リード長: 100);
-            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], l_k長);
+            var l_統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, [(l_リードパス, string.Empty)], C_k長);
             Assert.Equal(0, l_統計.A_対象ギャップ数);
             Assert.Equal(l_正解, Get_単一配列(l_scaffoldパス));
         }

@@ -103,6 +103,76 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_塩基配列_GACAATTTGCA = "GACAATTTGCA";
 
+        /// <summary>
+        /// 主配列
+        /// </summary>
+        private const string C_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 8;
+
+        /// <summary>
+        /// 分岐点
+        /// </summary>
+        private const int C_分岐点 = 20;
+
+        /// <summary>
+        /// tipExtra
+        /// </summary>
+        private const int C_tipExtra = 4;
+
+        /// <summary>
+        /// 浅い端を見るk長
+        /// </summary>
+        private const int C_浅い端を見るk長 = 12;
+
+        /// <summary>
+        /// 配列
+        /// </summary>
+        private const string C_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
+
+        /// <summary>
+        /// commonBefore
+        /// </summary>
+        private const string C_commonBefore = C_塩基配列_GAAGTTGCCGTACTAAATTA;
+
+        /// <summary>
+        /// sharedAfter
+        /// </summary>
+        private const string C_sharedAfter = C_塩基配列_TGACAGCCGGGGATCTTCCC;
+
+        /// <summary>
+        /// seqHighCoverage
+        /// </summary>
+        private const string C_seqHighCoverage = C_commonBefore + C_項目_A + C_sharedAfter;
+
+        /// <summary>
+        /// seqLowCoverage
+        /// </summary>
+        private const string C_seqLowCoverage = C_commonBefore + C_項目_C + C_sharedAfter;
+
+        /// <summary>
+        /// prefixA
+        /// </summary>
+        private const string C_prefixA = C_塩基配列_ATATCACACCCAACCTTCAA;
+
+        /// <summary>
+        /// prefixB
+        /// </summary>
+        private const string C_prefixB = C_塩基配列_ATGCCGTGCCCTAACGCCCT;
+
+        /// <summary>
+        /// shared
+        /// </summary>
+        private const string C_shared = C_塩基配列_AATCCTGCGCTAGGGGTTGCAGCGACCAGA;
+
+        /// <summary>
+        /// 別の続き
+        /// </summary>
+        private const string C_別の続き = C_塩基配列_ATGCCGTGCCCTAACGCCCTAATCCTGCGCTAGGGG;
+
         #endregion
 
         #region 内部変数
@@ -147,12 +217,8 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_tip除去で短い行き止まり分岐を除去し単一の主unitigに再構築される()
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const int l_k長 = 8;
-            const int l_分岐点 = 20;
-            const int l_tipExtra = 4;
-            using var l_インデックス = this.V_構築_tip付き索引(l_主配列, l_k長, l_分岐点, l_tipExtra);
-            var l_simplifiedFirstKmers = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            using var l_インデックス = this.V_構築_tip付き索引(C_主配列, C_k長, C_分岐点, C_tipExtra);
+            var l_simplifiedFirstKmers = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
             var l_unitig構築 = new UnitigMaker(l_インデックス);
             HashSet<string> l_seen = [];
             var l_unitig群 = new List<string>();
@@ -170,7 +236,7 @@ namespace Tsumiki.Tests.Core
             }
 
             var l_longest = l_unitig群.OrderByDescending(u => u.Length).First();
-            Assert.True(l_longest.Length >= l_主配列.Length - l_k長, $"expected a near-full-length main unitig, longest was {l_longest.Length}bp among [{string.Join(C_区切り, l_unitig群.Select(u => u.Length))}]");
+            Assert.True(l_longest.Length >= C_主配列.Length - C_k長, $"expected a near-full-length main unitig, longest was {l_longest.Length}bp among [{string.Join(C_区切り, l_unitig群.Select(u => u.Length))}]");
         }
 
         /// <summary>
@@ -179,13 +245,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_主経路並みのカバレッジを持つ短い行き止まり分岐は除去されない()
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const int l_k長 = 8;
-            const int l_分岐点 = 20;
-            const int l_tipExtra = 4;
-            using var l_インデックス = this.V_構築_tip付き索引(l_主配列, l_k長, l_分岐点, l_tipExtra, p_主経路反復回数: 10, p_末端反復回数: 10);
+            using var l_インデックス = this.V_構築_tip付き索引(C_主配列, C_k長, C_分岐点, C_tipExtra, p_主経路反復回数: 10, p_末端反復回数: 10);
             var l_before = l_インデックス.Get_信頼kmer一覧().Count();
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
             Assert.Equal(l_before, l_インデックス.Get_信頼kmer一覧().Count());
         }
 
@@ -199,9 +261,7 @@ namespace Tsumiki.Tests.Core
         [InlineData(30, false)]
         public void V_反復の上限まで除去を続けたら警告を出す(int p_最大反復数, bool p_Is警告)
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_tip付き索引(l_主配列, l_k長, 20, 4);
+            using var l_インデックス = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4);
             List<string> l_最後のunitig群 = [];
             var l_元の出力 = Console.Out;
             var l_元の水準 = Logger.A_水準;
@@ -210,7 +270,7 @@ namespace Tsumiki.Tests.Core
             Logger.A_水準 = ログ水準.標準;
             try
             {
-                _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2, p_最大反復数: p_最大反復数, p_Is低カバレッジ端トリミング: false, p_最後のunitig群: l_最後のunitig群);
+                _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2, p_最大反復数: p_最大反復数, p_Is低カバレッジ端トリミング: false, p_最後のunitig群: l_最後のunitig群);
             }
             finally
             {
@@ -218,7 +278,7 @@ namespace Tsumiki.Tests.Core
                 Logger.A_水準 = l_元の水準;
             }
 
-            Assert.Equal(p_Is警告, l_出力.ToString().Contains(Messages.Get_文言(メッセージID.グラフ単純化が収束しない, p_最大反復数, l_k長), StringComparison.Ordinal));
+            Assert.Equal(p_Is警告, l_出力.ToString().Contains(Messages.Get_文言(メッセージID.グラフ単純化が収束しない, p_最大反復数, C_k長), StringComparison.Ordinal));
             Assert.Equal(p_Is警告, l_最後のunitig群.Count == 0);
         }
 
@@ -228,11 +288,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_E2は端トリミングを止めてもtip除去の判定を変えない()
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const int l_k長 = 8;
-            using var l_インデックス = this.V_構築_tip付き索引(l_主配列, l_k長, 20, 4);
+            using var l_インデックス = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4);
             var l_前 = l_インデックス.Get_信頼kmer一覧().Count();
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2, p_Is低カバレッジ端トリミング: false);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: false);
             Assert.True(l_インデックス.Get_信頼kmer一覧().Count() < l_前);
         }
 
@@ -242,10 +300,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_合流点の端は全体の深さの半分以上なら削らない()
         {
-            const int l_k長 = 12;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_浅い端を見るk長,
                 A_スレッド数 = 1
             };
             var l_乱数 = new Random(1);
@@ -253,14 +310,14 @@ namespace Tsumiki.Tests.Core
             var l_並の枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 300) + "A" + l_合流後);
             var l_深い枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 100) + "C" + l_合流後);
             var l_浅い枝 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 60) + "G" + l_合流後);
-            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
-            V_登録_全kmer(l_インデックス, l_並の枝, l_k長, 10);
-            V_登録_全kmer(l_インデックス, l_深い枝, l_k長, 100);
-            V_登録_全kmer(l_インデックス, l_浅い枝, l_k長, 2);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_浅い端を見るk長);
+            V_登録_全kmer(l_インデックス, l_並の枝, C_浅い端を見るk長, 10);
+            V_登録_全kmer(l_インデックス, l_深い枝, C_浅い端を見るk長, 100);
+            V_登録_全kmer(l_インデックス, l_浅い枝, C_浅い端を見るk長, 2);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
-            Assert.All(Enumerable.Range(0, l_並の枝.Length - l_k長 + 1), x => Assert.True(l_インデックス.Haskmer(l_並の枝.AsSpan(x, l_k長).ToArray())));
-            Assert.All(Enumerable.Range(0, 61), x => Assert.False(l_インデックス.Haskmer(l_浅い枝.AsSpan(x, l_k長).ToArray())));
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_浅い端を見るk長, p_tip長閾値: C_浅い端を見るk長 * 2);
+            Assert.All(Enumerable.Range(0, l_並の枝.Length - C_浅い端を見るk長 + 1), x => Assert.True(l_インデックス.Haskmer(l_並の枝.AsSpan(x, C_浅い端を見るk長).ToArray())));
+            Assert.All(Enumerable.Range(0, 61), x => Assert.False(l_インデックス.Haskmer(l_浅い枝.AsSpan(x, C_浅い端を見るk長).ToArray())));
         }
 
         /// <summary>
@@ -276,24 +333,23 @@ namespace Tsumiki.Tests.Core
         [InlineData(1_000, 250, true)]
         public void V_深い配列の上の読み誤りの枝は削る(int p_競う枝の深さ, int p_枝の深さ, bool p_Is残す)
         {
-            const int l_k長 = 12;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_浅い端を見るk長,
                 A_スレッド数 = 1
             };
             var l_乱数 = new Random(3);
             var l_染色体 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 2_000));
             var l_左 = Get_乱数配列(l_乱数, 60);
             var l_右 = Get_乱数配列(l_乱数, 60);
-            var l_枝 = V_変換_塩基ID列(l_左[^(l_k長 - 1)..] + "C" + l_右[..(l_k長 - 1)]);
-            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
-            V_登録_全kmer(l_インデックス, l_染色体, l_k長, 20);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_左 + "A" + l_右), l_k長, p_競う枝の深さ);
-            V_登録_全kmer(l_インデックス, l_枝, l_k長, p_枝の深さ);
+            var l_枝 = V_変換_塩基ID列(l_左[^(C_浅い端を見るk長 - 1)..] + "C" + l_右[..(C_浅い端を見るk長 - 1)]);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_浅い端を見るk長);
+            V_登録_全kmer(l_インデックス, l_染色体, C_浅い端を見るk長, 20);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_左 + "A" + l_右), C_浅い端を見るk長, p_競う枝の深さ);
+            V_登録_全kmer(l_インデックス, l_枝, C_浅い端を見るk長, p_枝の深さ);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
-            Assert.All(Enumerable.Range(0, l_k長), x => Assert.Equal(p_Is残す, l_インデックス.Haskmer(l_枝.AsSpan(x, l_k長).ToArray())));
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_浅い端を見るk長, p_tip長閾値: C_浅い端を見るk長 * 2);
+            Assert.All(Enumerable.Range(0, C_浅い端を見るk長), x => Assert.Equal(p_Is残す, l_インデックス.Haskmer(l_枝.AsSpan(x, C_浅い端を見るk長).ToArray())));
         }
 
         /// <summary>
@@ -302,22 +358,21 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_長い配列が反復へ合流する浅い尾は削らない()
         {
-            const int l_k長 = 12;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_浅い端を見るk長,
                 A_スレッド数 = 1
             };
             var l_乱数 = new Random(4);
             var l_反復 = Get_乱数配列(l_乱数, 60);
             var l_長い配列 = V_変換_塩基ID列(Get_乱数配列(l_乱数, 300) + "A" + l_反復);
-            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
-            V_登録_全kmer(l_インデックス, l_長い配列[..300], l_k長, 17);
-            V_登録_全kmer(l_インデックス, l_長い配列, l_k長, 3);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(Get_乱数配列(l_乱数, 100) + "C" + l_反復), l_k長, 100);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_浅い端を見るk長);
+            V_登録_全kmer(l_インデックス, l_長い配列[..300], C_浅い端を見るk長, 17);
+            V_登録_全kmer(l_インデックス, l_長い配列, C_浅い端を見るk長, 3);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(Get_乱数配列(l_乱数, 100) + "C" + l_反復), C_浅い端を見るk長, 100);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
-            Assert.All(Enumerable.Range(0, l_長い配列.Length - l_k長 + 1), x => Assert.True(l_インデックス.Haskmer(l_長い配列.AsSpan(x, l_k長).ToArray())));
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_浅い端を見るk長, p_tip長閾値: C_浅い端を見るk長 * 2);
+            Assert.All(Enumerable.Range(0, l_長い配列.Length - C_浅い端を見るk長 + 1), x => Assert.True(l_インデックス.Haskmer(l_長い配列.AsSpan(x, C_浅い端を見るk長).ToArray())));
         }
 
         /// <summary>
@@ -326,19 +381,18 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_行き止まりの浅い端は削らない()
         {
-            const int l_k長 = 12;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_浅い端を見るk長,
                 A_スレッド数 = 1
             };
             var l_配列 = V_変換_塩基ID列(Get_乱数配列(new Random(2), 300));
-            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, l_k長);
-            V_登録_全kmer(l_インデックス, l_配列[..260], l_k長, 17);
-            V_登録_全kmer(l_インデックス, l_配列, l_k長, 3);
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_浅い端を見るk長);
+            V_登録_全kmer(l_インデックス, l_配列[..260], C_浅い端を見るk長, 17);
+            V_登録_全kmer(l_インデックス, l_配列, C_浅い端を見るk長, 3);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
-            Assert.Equal(l_配列.Length - l_k長 + 1, l_インデックス.Get_信頼kmer一覧().Count());
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_浅い端を見るk長, p_tip長閾値: C_浅い端を見るk長 * 2);
+            Assert.Equal(l_配列.Length - C_浅い端を見るk長 + 1, l_インデックス.Get_信頼kmer一覧().Count());
         }
 
         /// <summary>
@@ -347,18 +401,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_分岐の無い直鎖配列はtip除去で変化しない()
         {
-            const string l_配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC;
-            const int l_k長 = 8;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_配列), l_k長, 3);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_配列), C_k長, 3);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             var l_before = l_インデックス.Get_信頼kmer一覧().Count();
-            var l_firstKmers = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            var l_firstKmers = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
             var l_after = l_インデックス.Get_信頼kmer一覧().Count();
             Assert.Equal(l_before, l_after);
             Assert.NotEmpty(l_firstKmers);
@@ -370,21 +422,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_低カバレッジのbubble分岐を除去し高カバレッジ分岐は残す()
         {
-            const string l_commonBefore = C_塩基配列_GAAGTTGCCGTACTAAATTA;
-            const string l_sharedAfter = C_塩基配列_TGACAGCCGGGGATCTTCCC;
-            const string l_seqHighCoverage = l_commonBefore + C_項目_A + l_sharedAfter;
-            const string l_seqLowCoverage = l_commonBefore + C_項目_C + l_sharedAfter;
-            const int l_k長 = 8;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_seqHighCoverage), l_k長, 20);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_seqLowCoverage), l_k長, 3);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_seqHighCoverage), C_k長, 20);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_seqLowCoverage), C_k長, 3);
             _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
-            var l_simplifiedFirstKmers = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            var l_simplifiedFirstKmers = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
             var l_unitig構築 = new UnitigMaker(l_インデックス);
             HashSet<string> l_seen = [];
             var l_unitig群 = new List<string>();
@@ -401,8 +448,8 @@ namespace Tsumiki.Tests.Core
                 l_unitig群.Add(l_u.A_配列);
             }
 
-            Assert.DoesNotContain(l_unitig群, u => u.Contains('C' + l_sharedAfter[..(l_k長 - 1)]));
-            var l_fullHigh = l_seqHighCoverage;
+            Assert.DoesNotContain(l_unitig群, u => u.Contains('C' + C_sharedAfter[..(C_k長 - 1)]));
+            var l_fullHigh = C_seqHighCoverage;
             var l_fullHighRevComp = Util.V_逆相補(l_fullHigh);
             Assert.Contains(l_unitig群, u => u == l_fullHigh || u == l_fullHighRevComp || u.Contains(l_fullHigh) || u.Contains(l_fullHighRevComp));
         }
@@ -413,18 +460,14 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_合流点でunitig構築が止まり共有配列が重複出力されない()
         {
-            const string l_prefixA = C_塩基配列_ATATCACACCCAACCTTCAA;
-            const string l_prefixB = C_塩基配列_ATGCCGTGCCCTAACGCCCT;
-            const string l_shared = C_塩基配列_AATCCTGCGCTAGGGGTTGCAGCGACCAGA;
-            const int l_k長 = 8;
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_prefixA + l_shared), l_k長, 10);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_prefixB + l_shared), l_k長, 10);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_prefixA + C_shared), C_k長, 10);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_prefixB + C_shared), C_k長, 10);
             var l_firstKmers = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
             var l_unitig構築 = new UnitigMaker(l_インデックス);
             HashSet<string> l_seen = [];
@@ -442,7 +485,7 @@ namespace Tsumiki.Tests.Core
                 l_unitig群.Add(l_u.A_配列);
             }
 
-            var l_sharedKmer = l_shared[..l_k長];
+            var l_sharedKmer = C_shared[..C_k長];
             var l_sharedKmerRc = Util.V_逆相補(l_sharedKmer);
             var l_occurrences = l_unitig群.Sum(u => Get_出現回数(u, l_sharedKmer) + Get_出現回数(u, l_sharedKmerRc));
             Assert.Equal(1, l_occurrences);
@@ -454,24 +497,21 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_競合する枝の無い低カバレッジの行き止まりは除去されない()
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const string l_別の続き = C_塩基配列_ATGCCGTGCCCTAACGCCCTAATCCTGCGCTAGGGG;
-            const int l_k長 = 8;
-            var l_上流 = l_主配列[..12];
-            var l_続き = l_主配列[12..];
+            var l_上流 = C_主配列[..12];
+            var l_続き = C_主配列[12..];
             ConfigurationManager.A_実行時引数 = new Parameters
             {
-                A_k長 = l_k長,
+                A_k長 = C_k長,
                 A_スレッド数 = 1
             };
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_上流 + l_続き), l_k長, 4);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_上流 + l_別の続き), l_k長, 4);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_続き), l_k長, 36);
-            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_別の続き), l_k長, 36);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_上流 + l_続き), C_k長, 4);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_上流 + C_別の続き), C_k長, 4);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_続き), C_k長, 36);
+            V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_別の続き), C_k長, 36);
             l_インデックス.V_適用_カットオフ(2UL);
             var l_前 = l_インデックス.Get_信頼kmer一覧().Count();
-            _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+            _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
             Assert.Equal(l_前, l_インデックス.Get_信頼kmer一覧().Count());
         }
 
@@ -481,28 +521,26 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_kmerを足す順番を変えても整理の結果は同じ()
         {
-            const string l_主配列 = C_塩基配列_GCTAAAGACAATTACATAACATAC_GGCAATTGACCTGAAT;
-            const int l_k長 = 8;
             string[] l_枝群 = [C_塩基配列_GGATCCTTCACGT, C_塩基配列_ACATAACAGTCA, C_塩基配列_ACATAACCTTGA, C_塩基配列_CAATTGACGATC, C_塩基配列_GACAATTTGCA];
             List<string>[] l_結果 = [[], []];
             for (var l_回 = 0; l_回 < 2; l_回++)
             {
                 ConfigurationManager.A_実行時引数 = new Parameters
                 {
-                    A_k長 = l_k長,
+                    A_k長 = C_k長,
                     A_スレッド数 = 4
                 };
                 var l_場所 = Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, l_回.ToString())).FullName;
                 using var l_インデックス = new TrustedKmerIndex(l_場所, ConfigurationManager.A_実行時引数.A_k長);
-                V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_主配列), l_k長, 10);
+                V_登録_全kmer(l_インデックス, V_変換_塩基ID列(C_主配列), C_k長, 10);
                 _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
                 List<(byte[] A_kmer, ulong A_出現回数)> l_足すkmer = [];
                 for (var l_枝群の番号 = 0; l_枝群の番号 < l_枝群.Length; l_枝群の番号++)
                 {
                     var l_塩基列 = V_変換_塩基ID列(l_枝群[l_枝群の番号]);
-                    for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_k長 <= l_塩基列.Length; l_塩基列の位置++)
+                    for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_k長 <= l_塩基列.Length; l_塩基列の位置++)
                     {
-                        l_足すkmer.Add((l_塩基列[l_塩基列の位置..(l_塩基列の位置 + l_k長)], (ulong)(2 + l_枝群の番号)));
+                        l_足すkmer.Add((l_塩基列[l_塩基列の位置..(l_塩基列の位置 + C_k長)], (ulong)(2 + l_枝群の番号)));
                     }
                 }
 
@@ -516,7 +554,7 @@ namespace Tsumiki.Tests.Core
                     _ = l_インデックス.Is成功_追加_信頼kmer(l_kmer, l_出現回数);
                 }
 
-                _ = GraphSimplifier.V_除去_tip(l_インデックス, l_k長, p_tip長閾値: l_k長 * 2);
+                _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2);
                 l_結果[l_回] = [..l_インデックス.Get_信頼kmer一覧().Select(x => string.Concat(x.Select(Util.V_変換_塩基文字))).Order(StringComparer.Ordinal)];
             }
 

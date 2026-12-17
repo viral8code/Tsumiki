@@ -23,6 +23,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_GUID書式 = "N";
 
+        /// <summary>
+        /// 塩基
+        /// </summary>
+        private const string C_塩基 = Consts.塩基文字;
+
         #endregion
 
         #region 内部変数
@@ -74,8 +79,7 @@ namespace Tsumiki.Tests.Core
         public void V_パック経路は逐次経路と同じ訂正を返す(int p_k長)
         {
             var l_乱数 = new Random(p_k長);
-            const string l_塩基 = Consts.塩基文字;
-            var l_真の配列 = string.Concat(Enumerable.Range(0, 4_000).Select(_ => l_塩基[l_乱数.Next(4)]));
+            var l_真の配列 = string.Concat(Enumerable.Range(0, 4_000).Select(_ => C_塩基[l_乱数.Next(4)]));
             using var l_インデックス = this.Get_インデックス(l_真の配列, p_k長);
             for (var l_回 = 0; l_回 < 200; l_回++)
             {
@@ -83,7 +87,7 @@ namespace Tsumiki.Tests.Core
                 var l_リード = l_真の配列.Substring(l_開始, 150).ToCharArray();
                 for (var l_誤り = 0; l_誤り < l_乱数.Next(4); l_誤り++)
                 {
-                    l_リード[l_乱数.Next(l_リード.Length)] = l_塩基[l_乱数.Next(4)];
+                    l_リード[l_乱数.Next(l_リード.Length)] = C_塩基[l_乱数.Next(4)];
                 }
 
                 if (l_回 % 10 == 0)
@@ -110,15 +114,14 @@ namespace Tsumiki.Tests.Core
         public void V_誤りが密集したリードでもパック経路は逐次経路と同じ訂正を返す(int p_k長)
         {
             var l_乱数 = new Random(100 + p_k長);
-            const string l_塩基 = Consts.塩基文字;
-            var l_固有 = string.Concat(Enumerable.Range(0, 3_000).Select(_ => l_塩基[l_乱数.Next(4)]));
+            var l_固有 = string.Concat(Enumerable.Range(0, 3_000).Select(_ => C_塩基[l_乱数.Next(4)]));
             var l_写し = l_固有.Substring(1_000, 400).ToCharArray();
             for (var l_内側のインデックス = 0; l_内側のインデックス < 12; l_内側のインデックス++)
             {
-                l_写し[l_乱数.Next(l_写し.Length)] = l_塩基[l_乱数.Next(4)];
+                l_写し[l_乱数.Next(l_写し.Length)] = C_塩基[l_乱数.Next(4)];
             }
 
-            var l_真の配列 = l_固有 + new string(l_写し) + string.Concat(Enumerable.Range(0, 600).Select(_ => l_塩基[l_乱数.Next(4)]));
+            var l_真の配列 = l_固有 + new string(l_写し) + string.Concat(Enumerable.Range(0, 600).Select(_ => C_塩基[l_乱数.Next(4)]));
             using var l_インデックス = this.Get_インデックス(l_真の配列, p_k長);
             for (var l_回 = 0; l_回 < 60; l_回++)
             {
@@ -128,7 +131,7 @@ namespace Tsumiki.Tests.Core
                 for (var l_誤り = 0; l_誤り < l_誤り数; l_誤り++)
                 {
                     var l_位置 = l_乱数.Next(2) == 0 ? l_リード.Length - 1 - l_乱数.Next(80) : l_乱数.Next(l_リード.Length);
-                    l_リード[l_位置] = l_塩基[l_乱数.Next(4)];
+                    l_リード[l_位置] = C_塩基[l_乱数.Next(4)];
                 }
 
                 var l_塩基列 = Get_塩基列(new string(l_リード));

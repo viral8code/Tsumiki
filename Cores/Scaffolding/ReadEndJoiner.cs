@@ -60,6 +60,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private static readonly int[] C_反復を見る位置群 = [0, 50, 100, 150];
 
+        /// <summary>
+        /// 一意かを数える並びを 2 bit で詰めた値に残すマスク
+        /// </summary>
+        private const ulong C_一意の長さのマスク = (1UL << (2 * C_一意の長さ)) - 1UL;
+
         #endregion
 
         #region 公開メソッド
@@ -208,7 +213,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_数">正準形ごとの出現数 (表に無いものは数えない)</param>
         private static void V_数える(string p_配列, Dictionary<ulong, int> p_数)
         {
-            const ulong l_マスク = (1UL << (2 * C_一意の長さ)) - 1UL;
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
@@ -223,7 +227,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                l_順 = ((l_順 << 2) | (uint)l_値) & l_マスク;
+                l_順 = ((l_順 << 2) | (uint)l_値) & C_一意の長さのマスク;
                 l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_一意の長さ - 1)));
                 l_連続 = Math.Min(l_連続 + 1, C_一意の長さ);
                 if (l_連続 < C_一意の長さ)

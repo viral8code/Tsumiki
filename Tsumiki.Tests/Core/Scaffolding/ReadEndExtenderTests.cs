@@ -41,6 +41,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_元の長さ = 700;
 
+        /// <summary>
+        /// 塩基
+        /// </summary>
+        private const string C_塩基 = Consts.塩基文字;
+
         #endregion
 
         #region 公開メソッド
@@ -185,11 +190,10 @@ namespace Tsumiki.Tests.Core
         /// <returns>塩基列</returns>
         private static string Get_ランダムな塩基(Random p_乱数, int p_長さ)
         {
-            const string l_塩基 = Consts.塩基文字;
             var l_配列 = new char[p_長さ];
             for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_配列[l_位置] = l_塩基[p_乱数.Next(4)];
+                l_配列[l_位置] = C_塩基[p_乱数.Next(4)];
             }
 
             return new string(l_配列);
@@ -203,11 +207,10 @@ namespace Tsumiki.Tests.Core
         /// <returns>置き換えた配列</returns>
         private static string Get_末尾を別の塩基にした(string p_配列, int p_長さ)
         {
-            const string l_塩基 = Consts.塩基文字;
             var l_配列 = p_配列.ToCharArray();
             for (var l_配列の位置 = l_配列.Length - p_長さ; l_配列の位置 < l_配列.Length; l_配列の位置++)
             {
-                l_配列[l_配列の位置] = l_塩基[(l_塩基.IndexOf(l_配列[l_配列の位置]) + 1) % l_塩基.Length];
+                l_配列[l_配列の位置] = C_塩基[(C_塩基.IndexOf(l_配列[l_配列の位置]) + 1) % C_塩基.Length];
             }
 
             return new string(l_配列);
@@ -220,9 +223,8 @@ namespace Tsumiki.Tests.Core
         /// <returns>続きが割れた別のゲノム</returns>
         private static string Get_続きが別のゲノム(string p_ゲノム)
         {
-            const string l_塩基 = Consts.塩基文字;
             var l_乱数 = new Random(20240702);
-            var l_位置の塩基 = l_塩基[(l_塩基.IndexOf(p_ゲノム[670]) + 1) % l_塩基.Length];
+            var l_位置の塩基 = C_塩基[(C_塩基.IndexOf(p_ゲノム[670]) + 1) % C_塩基.Length];
             return p_ゲノム[..670] + l_位置の塩基 + Get_ランダムな塩基(l_乱数, p_ゲノム.Length - 671);
         }
 
@@ -318,7 +320,6 @@ namespace Tsumiki.Tests.Core
         /// <returns>リード群</returns>
         private static List<string> Get_同じ位置が1本だけ違うリード群(string p_ゲノム, int p_違う位置)
         {
-            const string l_塩基 = Consts.塩基文字;
             var l_リード群 = new List<string>();
             for (var l_インデックス = 0; l_インデックス < 17; l_インデックス++)
             {
@@ -327,7 +328,7 @@ namespace Tsumiki.Tests.Core
                 if (l_インデックス == 0)
                 {
                     var l_位置 = p_違う位置 - l_始め;
-                    l_リード[l_位置] = l_塩基[(l_塩基.IndexOf(l_リード[l_位置]) + 1) % l_塩基.Length];
+                    l_リード[l_位置] = C_塩基[(C_塩基.IndexOf(l_リード[l_位置]) + 1) % C_塩基.Length];
                 }
 
                 l_リード群.Add(new string(l_リード));

@@ -99,6 +99,16 @@ namespace Tsumiki.Cores.Evaluation
         /// </summary>
         internal const double C_切る確率 = 0.5D;
 
+        /// <summary>
+        /// 反復の k-mer を 2 bit で詰めた値に残すマスク
+        /// </summary>
+        private const ulong C_反復のkのマスク = (1UL << (C_反復のk長 * 2)) - 1UL;
+
+        /// <summary>
+        /// 逆鎖の値へ入る塩基を最上位へ移すビット数
+        /// </summary>
+        private const int C_反復のkの最上位への移動 = (C_反復のk長 - 1) * 2;
+
         #endregion
 
         #region 公開メソッド
@@ -358,8 +368,6 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns></returns>
         private static IEnumerable<(int A_位置, ulong A_正規形)> Get_正規kmer列(string p_配列)
         {
-            const ulong l_マスク = (1UL << (C_反復のk長 * 2)) - 1UL;
-            const int l_最上位へ = (C_反復のk長 - 1) * 2;
             var l_順鎖 = 0UL;
             var l_逆鎖 = 0UL;
             var l_直近のN = -1;
@@ -368,8 +376,8 @@ namespace Tsumiki.Cores.Evaluation
                 var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
                 var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
                 var l_値 = l_Is有効 ? (ulong)(l_塩基ID - 1) : 0UL;
-                l_順鎖 = ((l_順鎖 << 2) | l_値) & l_マスク;
-                l_逆鎖 = (l_逆鎖 >> 2) | ((l_値 ^ 3UL) << l_最上位へ);
+                l_順鎖 = ((l_順鎖 << 2) | l_値) & C_反復のkのマスク;
+                l_逆鎖 = (l_逆鎖 >> 2) | ((l_値 ^ 3UL) << C_反復のkの最上位への移動);
                 if (!l_Is有効)
                 {
                     l_直近のN = l_配列の位置;

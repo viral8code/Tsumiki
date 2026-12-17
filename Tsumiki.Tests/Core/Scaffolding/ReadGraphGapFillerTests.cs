@@ -121,6 +121,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_反復の位置 = 2000;
 
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 45;
+
         #endregion
 
         #region 公開メソッド
@@ -259,22 +264,21 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void 道群_同じ塩基の連なりでは同じkmerを表から引く()
         {
-            const int l_k長 = 45;
             var l_G = V_生成_ゲノム(C_ゲノム長, C_ゲノムの種);
             var l_配列 = l_G[..C_反復の位置] + new string(Consts.塩基コード.G, 600);
             var l_リード = V_リードの窓(l_配列, 150);
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
-            var l_始まり = l_G[(C_反復の位置 - l_k長)..C_反復の位置];
-            var l_終わり = l_G[(C_反復の位置 - 1000)..(C_反復の位置 - 1000 + l_k長)];
-            var l_長さの上限 = (2 * l_k長) + 2000;
+            var l_始まり = l_G[(C_反復の位置 - C_k長)..C_反復の位置];
+            var l_終わり = l_G[(C_反復の位置 - 1000)..(C_反復の位置 - 1000 + C_k長)];
+            var l_長さの上限 = (2 * C_k長) + 2000;
             Dictionary<string, bool> l_表 = [];
 
             var l_道群 = ReadGraphGapFiller.Get_道群(l_始まり, l_終わり, l_長さの上限, l_索引, out var l_Is打ち切り, l_表);
 
             Assert.Empty(l_道群);
             Assert.False(l_Is打ち切り);
-            Assert.InRange(l_表.Count, 1, 4 * (l_k長 + 1));
-            Assert.True(l_表[new string(Consts.塩基コード.G, l_k長)]);
+            Assert.InRange(l_表.Count, 1, 4 * (C_k長 + 1));
+            Assert.True(l_表[new string(Consts.塩基コード.G, C_k長)]);
         }
 
         /// <summary>

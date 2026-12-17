@@ -33,6 +33,21 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_塩基配列_ACGTACGTACGTACGTACGTACGT_ACGTACGTACGTACGT = "ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT";
 
+        /// <summary>
+        /// 正解配列
+        /// </summary>
+        private const string C_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
+
+        /// <summary>
+        /// k長
+        /// </summary>
+        private const int C_k長 = 15;
+
+        /// <summary>
+        /// 長い正解配列
+        /// </summary>
+        private const string C_長い正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGT_ACGTACGTACGTACGT;
+
         #endregion
 
         #region 内部変数
@@ -76,14 +91,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_単一の置換エラーを真の配列へ訂正する()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
-            var l_変異配列 = l_正解配列.ToCharArray();
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_正解配列, C_k長);
+            var l_変異配列 = C_正解配列.ToCharArray();
             l_変異配列[20] = l_変異配列[20] == 'A' ? 'C' : 'A';
             var l_変異塩基列 = Get_塩基列(new string(l_変異配列));
-            var l_結果 = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, l_k長);
-            Assert.Equal(l_正解配列, Get_配列(l_結果.A_塩基列));
+            var l_結果 = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, C_k長);
+            Assert.Equal(C_正解配列, Get_配列(l_結果.A_塩基列));
             Assert.Equal(1, l_結果.A_訂正数);
         }
 
@@ -93,11 +106,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_エラーが無ければ変更せず訂正数もゼロになる()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
-            var l_結果 = ErrorCorrector.Get_訂正結果(Get_塩基列(l_正解配列), l_インデックス, l_k長);
-            Assert.Equal(l_正解配列, Get_配列(l_結果.A_塩基列));
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_正解配列, C_k長);
+            var l_結果 = ErrorCorrector.Get_訂正結果(Get_塩基列(C_正解配列), l_インデックス, C_k長);
+            Assert.Equal(C_正解配列, Get_配列(l_結果.A_塩基列));
             Assert.Equal(0, l_結果.A_訂正数);
         }
 
@@ -107,15 +118,13 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_十分離れた2箇所のエラーを両方とも訂正する()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGT_ACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
-            var l_変異配列 = l_正解配列.ToCharArray();
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_長い正解配列, C_k長);
+            var l_変異配列 = C_長い正解配列.ToCharArray();
             l_変異配列[10] = l_変異配列[10] == 'A' ? 'G' : 'A';
             l_変異配列[55] = l_変異配列[55] == 'A' ? 'G' : 'A';
             var l_変異塩基列 = Get_塩基列(new string(l_変異配列));
-            var l_結果 = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, l_k長);
-            Assert.Equal(l_正解配列, Get_配列(l_結果.A_塩基列));
+            var l_結果 = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, C_k長);
+            Assert.Equal(C_長い正解配列, Get_配列(l_結果.A_塩基列));
             Assert.Equal(2, l_結果.A_訂正数);
         }
 
@@ -125,11 +134,9 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_k長より短いリードはそのまま返す()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_正解配列, C_k長);
             var l_短いリード = Get_塩基列(Consts.塩基文字);
-            var l_結果 = ErrorCorrector.Get_訂正結果(l_短いリード, l_インデックス, l_k長);
+            var l_結果 = ErrorCorrector.Get_訂正結果(l_短いリード, l_インデックス, C_k長);
             Assert.Equal(Consts.塩基文字, Get_配列(l_結果.A_塩基列));
             Assert.Equal(0, l_結果.A_訂正数);
         }
@@ -140,13 +147,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_無効な塩基の位置は書き換えない()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
-            var l_曖昧塩基付き配列 = l_正解配列.ToCharArray();
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_正解配列, C_k長);
+            var l_曖昧塩基付き配列 = C_正解配列.ToCharArray();
             l_曖昧塩基付き配列[20] = 'N';
             var l_曖昧塩基付きバイト列 = Get_塩基列(new string(l_曖昧塩基付き配列));
-            var l_結果 = ErrorCorrector.Get_訂正結果(l_曖昧塩基付きバイト列, l_インデックス, l_k長);
+            var l_結果 = ErrorCorrector.Get_訂正結果(l_曖昧塩基付きバイト列, l_インデックス, C_k長);
             Assert.Equal(Consts.無効な塩基, l_結果.A_塩基列[20]);
         }
 
@@ -156,14 +161,12 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_入力配列を変更しない()
         {
-            const string l_正解配列 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_k長 = 15;
-            using var l_インデックス = this.V_構築_信頼できるインデックス(l_正解配列, l_k長);
-            var l_変異配列 = l_正解配列.ToCharArray();
+            using var l_インデックス = this.V_構築_信頼できるインデックス(C_正解配列, C_k長);
+            var l_変異配列 = C_正解配列.ToCharArray();
             l_変異配列[20] = l_変異配列[20] == 'A' ? 'C' : 'A';
             var l_変異塩基列 = Get_塩基列(new string(l_変異配列));
             var l_元配列 = (byte[])l_変異塩基列.Clone();
-            _ = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, l_k長);
+            _ = ErrorCorrector.Get_訂正結果(l_変異塩基列, l_インデックス, C_k長);
             Assert.Equal(l_元配列, l_変異塩基列);
         }
 

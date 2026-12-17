@@ -34,6 +34,21 @@ namespace Tsumiki.Tests.Common
         /// </summary>
         private const string C_塩基配列_TGGCAAGTCACTCTCGACCGA = "TGGCAAGTCACTCTCGACCGA";
 
+        /// <summary>
+        /// 起点を変える元配列
+        /// </summary>
+        private const string C_起点を変える元配列 = C_塩基配列_ACGTTGCAACGTAGGCTTAA;
+
+        /// <summary>
+        /// 反復配列
+        /// </summary>
+        private const string C_反復配列 = C_塩基配列_AAAAAA;
+
+        /// <summary>
+        /// 回転を確かめる元配列
+        /// </summary>
+        private const string C_回転を確かめる元配列 = C_塩基配列_TGGCAAGTCACTCTCGACCGA;
+
         #endregion
 
         #region 公開メソッド
@@ -71,9 +86,8 @@ namespace Tsumiki.Tests.Common
         [InlineData(19)]
         public void V_どの回転から始めても結果は同じ(int p_回転量)
         {
-            const string l_元 = C_塩基配列_ACGTTGCAACGTAGGCTTAA;
-            var l_回転後 = l_元[p_回転量..] + l_元[..p_回転量];
-            Assert.Equal(Util.Get_最小回転(l_元), Util.Get_最小回転(l_回転後));
+            var l_回転後 = C_起点を変える元配列[p_回転量..] + C_起点を変える元配列[..p_回転量];
+            Assert.Equal(Util.Get_最小回転(C_起点を変える元配列), Util.Get_最小回転(l_回転後));
         }
 
         /// <summary>
@@ -82,8 +96,7 @@ namespace Tsumiki.Tests.Common
         [Fact]
         public void V_反復配列も扱える()
         {
-            const string l_反復配列 = C_塩基配列_AAAAAA;
-            Assert.Equal(l_反復配列, Util.Get_最小回転(l_反復配列));
+            Assert.Equal(C_反復配列, Util.Get_最小回転(C_反復配列));
         }
 
         /// <summary>
@@ -92,10 +105,9 @@ namespace Tsumiki.Tests.Common
         [Fact]
         public void V_結果は入力の有効な回転になっている()
         {
-            const string l_元 = C_塩基配列_TGGCAAGTCACTCTCGACCGA;
-            var l_結果 = Util.Get_最小回転(l_元);
-            Assert.Equal(l_元.Length, l_結果.Length);
-            Assert.Contains(l_結果, l_元 + l_元);
+            var l_結果 = Util.Get_最小回転(C_回転を確かめる元配列);
+            Assert.Equal(C_回転を確かめる元配列.Length, l_結果.Length);
+            Assert.Contains(l_結果, C_回転を確かめる元配列 + C_回転を確かめる元配列);
         }
 
         #endregion

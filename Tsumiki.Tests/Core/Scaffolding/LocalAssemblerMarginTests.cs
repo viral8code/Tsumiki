@@ -12,6 +12,15 @@ namespace Tsumiki.Tests.Core
     /// </summary>
     public class LocalAssemblerMarginTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 基準k
+        /// </summary>
+        private const int C_基準k = 37;
+
+        #endregion
+
         #region コンストラクタ
 
         /// <summary>
@@ -54,7 +63,6 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void 余裕幅を省いた結果と30を明示した結果が同じになる()
         {
-            const int l_基準k = 37;
             var l_左 = V_生成_ランダム配列(300, 501);
             var l_充填 = V_生成_ランダム配列(90, 502);
             var l_右 = V_生成_ランダム配列(300, 503);
@@ -66,8 +74,8 @@ namespace Tsumiki.Tests.Core
             }
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);
-            var l_省略 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_局所リード, l_基準k, out var l_省略判定);
-            var l_明示 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_局所リード, l_基準k, out var l_明示判定, 30);
+            var l_省略 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_局所リード, C_基準k, out var l_省略判定);
+            var l_明示 = LocalAssembler.Get_適応kの局所結果(l_ギャップ, l_局所リード, C_基準k, out var l_明示判定, 30);
 
             Assert.Equal(l_明示, l_省略);
             Assert.Equal(l_明示判定, l_省略判定);

@@ -45,6 +45,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const int C_先読みするバッチ数 = 2;
 
+        /// <summary>
+        /// 短い並びの表の、並びの長さ
+        /// </summary>
+        private const int C_部分長 = 部分kmerの表.C_部分長;
+
         #endregion
 
         #region 内部変数
@@ -563,13 +568,12 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_窓の終わり">位置ごとの窓の最後を書き込む先</param>
         private static void V_計算_窓の範囲(int p_塩基数, int p_k長, int p_窓数, ReadOnlySpan<bool> p_部分の欠け, Span<int> p_窓の始め, Span<int> p_窓の終わり)
         {
-            const int l_部分長 = 部分kmerの表.C_部分長;
             var l_Is表あり = !p_部分の欠け.IsEmpty;
-            var l_並びの最後の始まり = p_塩基数 - l_部分長;
+            var l_並びの最後の始まり = p_塩基数 - C_部分長;
             var l_左の欠け = -1;
             for (var l_位置 = 0; l_位置 < p_塩基数; l_位置++)
             {
-                var l_左の並び = l_位置 - l_部分長;
+                var l_左の並び = l_位置 - C_部分長;
                 if (l_Is表あり && l_左の並び >= 0 && p_部分の欠け[l_左の並び])
                 {
                     l_左の欠け = l_左の並び;
@@ -588,7 +592,7 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 var l_窓終了 = Math.Min(p_窓数 - 1, l_位置);
-                p_窓の終わり[l_位置] = l_右の欠け == int.MaxValue ? l_窓終了 : Math.Min(l_窓終了, l_右の欠け + l_部分長 - 1 - p_k長);
+                p_窓の終わり[l_位置] = l_右の欠け == int.MaxValue ? l_窓終了 : Math.Min(l_窓終了, l_右の欠け + C_部分長 - 1 - p_k長);
             }
         }
 
@@ -602,10 +606,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_終わり">求める最後の始まり</param>
         private static void V_計算_部分の欠け(byte[] p_塩基列, 部分kmerの表 p_部分表, Span<bool> p_部分の欠け, int p_始め, int p_終わり)
         {
-            const int l_部分長 = 部分kmerの表.C_部分長;
             var l_並び = 0u;
             var l_最後のN = -1;
-            for (var l_位置 = p_始め; l_位置 < p_終わり + l_部分長; l_位置++)
+            for (var l_位置 = p_始め; l_位置 < p_終わり + C_部分長; l_位置++)
             {
                 if (p_塩基列[l_位置] == Consts.無効な塩基)
                 {
@@ -613,7 +616,7 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 l_並び = ((l_並び << 2) | (uint)Get_コドン(p_塩基列[l_位置])) & 部分kmerの表.C_マスク;
-                var l_始まり = l_位置 - l_部分長 + 1;
+                var l_始まり = l_位置 - C_部分長 + 1;
                 if (l_始まり >= p_始め)
                 {
                     p_部分の欠け[l_始まり] = l_最後のN >= l_始まり || !p_部分表.Has並び(l_並び);

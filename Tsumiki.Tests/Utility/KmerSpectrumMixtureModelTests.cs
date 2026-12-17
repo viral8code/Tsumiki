@@ -8,6 +8,55 @@ namespace Tsumiki.Tests.Utility
     /// </summary>
     public class KmerSpectrumMixtureModelTests
     {
+        #region 定数
+
+        /// <summary>
+        /// 真のλ
+        /// </summary>
+        private const double C_真のλ = 30.0D;
+
+        /// <summary>
+        /// 真の誤り平均
+        /// </summary>
+        private const double C_真の誤り平均 = 3.0D;
+
+        /// <summary>
+        /// 真の誤り混合比
+        /// </summary>
+        private const double C_真の誤り混合比 = 0.35D;
+
+        /// <summary>
+        /// 低カバレッジの真のλ
+        /// </summary>
+        private const double C_低カバレッジの真のλ = 12.0D;
+
+        /// <summary>
+        /// 低カバレッジの真の誤り平均
+        /// </summary>
+        private const double C_低カバレッジの真の誤り平均 = 2.0D;
+
+        /// <summary>
+        /// 低カバレッジの真の誤り混合比
+        /// </summary>
+        private const double C_低カバレッジの真の誤り混合比 = 0.5D;
+
+        /// <summary>
+        /// 過分散の真のλ
+        /// </summary>
+        private const double C_過分散の真のλ = 120.0D;
+
+        /// <summary>
+        /// 真の過分散
+        /// </summary>
+        private const double C_真の過分散 = 8.0D;
+
+        /// <summary>
+        /// 反復配列
+        /// </summary>
+        private const double C_反復配列 = 0.15D;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -64,15 +113,12 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_理論混合分布から単一コピー平均を復元できる()
         {
-            const double l_真のλ = 30.0D;
-            const double l_真の誤り平均 = 3.0D;
-            const double l_真の誤り混合比 = 0.35D;
             var l_コピー数別混合比 = Get_コピー数別混合比_単一コピー優勢();
-            var l_ヒストグラム = Get_理論ヒストグラム(l_真のλ, l_真の誤り混合比, l_真の誤り平均, l_コピー数別混合比, p_上限: 300, p_総数: 1_000_000L);
+            var l_ヒストグラム = Get_理論ヒストグラム(C_真のλ, C_真の誤り混合比, C_真の誤り平均, l_コピー数別混合比, p_上限: 300, p_総数: 1_000_000L);
             var l_結果 = KmerSpectrumMixtureModel.Get_解析結果(l_ヒストグラム);
             Assert.NotNull(l_結果);
-            Assert.InRange(l_結果!.A_単一コピー平均, l_真のλ - 2D, l_真のλ + 2D);
-            Assert.InRange((double)l_結果.A_カットオフ, 1D, l_真のλ);
+            Assert.InRange(l_結果!.A_単一コピー平均, C_真のλ - 2D, C_真のλ + 2D);
+            Assert.InRange((double)l_結果.A_カットオフ, 1D, C_真のλ);
             Assert.True(l_結果.A_信頼下限 >= l_結果.A_カットオフ);
         }
 
@@ -82,14 +128,11 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_低カバレッジでも成分を分離できる()
         {
-            const double l_真のλ = 12.0D;
-            const double l_真の誤り平均 = 2.0D;
-            const double l_真の誤り混合比 = 0.5D;
             var l_コピー数別混合比 = Get_コピー数別混合比_単一コピー優勢();
-            var l_ヒストグラム = Get_理論ヒストグラム(l_真のλ, l_真の誤り混合比, l_真の誤り平均, l_コピー数別混合比, p_上限: 150, p_総数: 500_000L);
+            var l_ヒストグラム = Get_理論ヒストグラム(C_低カバレッジの真のλ, C_低カバレッジの真の誤り混合比, C_低カバレッジの真の誤り平均, l_コピー数別混合比, p_上限: 150, p_総数: 500_000L);
             var l_結果 = KmerSpectrumMixtureModel.Get_解析結果(l_ヒストグラム);
             Assert.NotNull(l_結果);
-            Assert.InRange(l_結果!.A_単一コピー平均, l_真のλ - 2D, l_真のλ + 2D);
+            Assert.InRange(l_結果!.A_単一コピー平均, C_低カバレッジの真のλ - 2D, C_低カバレッジの真のλ + 2D);
         }
 
         /// <summary>
@@ -98,12 +141,10 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_過分散のある分布から単一コピー平均を復元できる()
         {
-            const double l_真のλ = 120.0D;
-            const double l_真の過分散 = 8.0D;
-            var l_ヒストグラム = Get_理論ヒストグラム_負の二項(l_真のλ, l_真の過分散, p_誤り混合比: 0.4D, p_誤り平均: 2.0D, Get_コピー数別混合比_単一コピー優勢(), p_上限: 900, p_総数: 5_000_000L);
+            var l_ヒストグラム = Get_理論ヒストグラム_負の二項(C_過分散の真のλ, C_真の過分散, p_誤り混合比: 0.4D, p_誤り平均: 2.0D, Get_コピー数別混合比_単一コピー優勢(), p_上限: 900, p_総数: 5_000_000L);
             var l_結果 = KmerSpectrumMixtureModel.Get_解析結果(l_ヒストグラム);
             Assert.NotNull(l_結果);
-            Assert.InRange(l_結果!.A_単一コピー平均, l_真のλ * 0.8D, l_真のλ * 1.25D);
+            Assert.InRange(l_結果!.A_単一コピー平均, C_過分散の真のλ * 0.8D, C_過分散の真のλ * 1.25D);
         }
 
         /// <summary>
@@ -265,12 +306,11 @@ namespace Tsumiki.Tests.Utility
         /// <returns>コピー数ごとの混合比</returns>
         private static double[] Get_コピー数別混合比_単一コピー優勢()
         {
-            const double l_反復配列 = 0.15D;
             var l_比 = new double[10];
             var l_合計 = 0.0D;
             for (var l_インデックス = 0; l_インデックス < 10; l_インデックス++)
             {
-                l_比[l_インデックス] = Math.Pow(l_反復配列, l_インデックス);
+                l_比[l_インデックス] = Math.Pow(C_反復配列, l_インデックス);
                 l_合計 += l_比[l_インデックス];
             }
 

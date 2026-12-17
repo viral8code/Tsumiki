@@ -45,6 +45,46 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_Phredオフセット = 33;
 
+        /// <summary>
+        /// 基準配列
+        /// </summary>
+        private const string C_基準配列 = C_塩基配列_ACGTGCATTGCAGTCAGGCTAACG_CATGCAGTACGGCTTA;
+
+        /// <summary>
+        /// 比較配列
+        /// </summary>
+        private const string C_比較配列 = C_塩基配列_TTGGCACCGGATCCAAGTTGGCCA_ATCGTAGGCCTTAACG;
+
+        /// <summary>
+        /// 読み抜けの真の断片
+        /// </summary>
+        private const string C_読み抜けの真の断片 = C_塩基配列_TGACCTGAAGCTTAGGCATCGGTAACCTTGGACGTCAGTA;
+
+        /// <summary>
+        /// アダプタ1
+        /// </summary>
+        private const string C_アダプタ1 = C_塩基配列_AGATCGGAAG;
+
+        /// <summary>
+        /// アダプタ2
+        /// </summary>
+        private const string C_アダプタ2 = C_塩基配列_TTTTTTTTTT;
+
+        /// <summary>
+        /// 真の断片
+        /// </summary>
+        private const string C_真の断片 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
+
+        /// <summary>
+        /// エラー位置
+        /// </summary>
+        private const int C_エラー位置 = 5;
+
+        /// <summary>
+        /// N位置
+        /// </summary>
+        private const int C_N位置 = 5;
+
         #endregion
 
         #region 公開メソッド
@@ -55,13 +95,11 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_前処理結果_フラグメント長がリード長を超える通常のペアは変更しない()
         {
-            const string l_基準配列 = C_塩基配列_ACGTGCATTGCAGTCAGGCTAACG_CATGCAGTACGGCTTA;
-            const string l_比較配列 = C_塩基配列_TTGGCACCGGATCCAAGTTGGCCA_ATCGTAGGCCTTAACG;
-            var l_クオリティ1 = V_高品質クオリティ(l_基準配列.Length);
-            var l_クオリティ2 = V_高品質クオリティ(l_比較配列.Length);
-            var l_結果 = Preprocessor.Get_前処理結果(l_基準配列, l_クオリティ1, l_比較配列, l_クオリティ2, C_Phredオフセット);
-            Assert.Equal(l_基準配列, l_結果.A_順リード配列);
-            Assert.Equal(l_比較配列, l_結果.A_逆リード配列);
+            var l_クオリティ1 = V_高品質クオリティ(C_基準配列.Length);
+            var l_クオリティ2 = V_高品質クオリティ(C_比較配列.Length);
+            var l_結果 = Preprocessor.Get_前処理結果(C_基準配列, l_クオリティ1, C_比較配列, l_クオリティ2, C_Phredオフセット);
+            Assert.Equal(C_基準配列, l_結果.A_順リード配列);
+            Assert.Equal(C_比較配列, l_結果.A_逆リード配列);
             Assert.False(l_結果.A_Hasアダプタ検出);
             Assert.Equal(0, l_結果.A_訂正塩基数);
         }
@@ -72,19 +110,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_前処理結果_アダプタリードスルーを検出してフラグメント長までトリムする()
         {
-            const string l_真の断片 = C_塩基配列_TGACCTGAAGCTTAGGCATCGGTAACCTTGGACGTCAGTA;
-            const string l_アダプタ1 = C_塩基配列_AGATCGGAAG;
-            const string l_アダプタ2 = C_塩基配列_TTTTTTTTTT;
-            var l_基準配列 = l_真の断片 + l_アダプタ1;
-            var l_比較配列 = Tsumiki.Commons.Util.V_逆相補(l_真の断片) + l_アダプタ2;
+            var l_基準配列 = C_読み抜けの真の断片 + C_アダプタ1;
+            var l_比較配列 = Tsumiki.Commons.Util.V_逆相補(C_読み抜けの真の断片) + C_アダプタ2;
             var l_クオリティ1 = V_高品質クオリティ(l_基準配列.Length);
             var l_クオリティ2 = V_高品質クオリティ(l_比較配列.Length);
             var l_結果 = Preprocessor.Get_前処理結果(l_基準配列, l_クオリティ1, l_比較配列, l_クオリティ2, C_Phredオフセット);
             Assert.True(l_結果.A_Hasアダプタ検出);
-            Assert.Equal(l_真の断片, l_結果.A_順リード配列);
-            Assert.Equal(Tsumiki.Commons.Util.V_逆相補(l_真の断片), l_結果.A_逆リード配列);
-            Assert.Equal(l_真の断片.Length, l_結果.A_順リード品質.Length);
-            Assert.Equal(l_真の断片.Length, l_結果.A_逆リード品質.Length);
+            Assert.Equal(C_読み抜けの真の断片, l_結果.A_順リード配列);
+            Assert.Equal(Tsumiki.Commons.Util.V_逆相補(C_読み抜けの真の断片), l_結果.A_逆リード配列);
+            Assert.Equal(C_読み抜けの真の断片.Length, l_結果.A_順リード品質.Length);
+            Assert.Equal(C_読み抜けの真の断片.Length, l_結果.A_逆リード品質.Length);
         }
 
         /// <summary>
@@ -93,20 +128,18 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_前処理結果_一方が高信頼で他方が低信頼のときだけ低信頼側を上書きする()
         {
-            const string l_真の断片 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_エラー位置 = 5;
-            var l_誤った塩基 = l_真の断片[l_エラー位置] == 'A' ? 'C' : 'A';
-            var l_変更塩基列 = l_真の断片.ToCharArray();
-            l_変更塩基列[l_エラー位置] = l_誤った塩基;
+            var l_誤った塩基 = C_真の断片[C_エラー位置] == 'A' ? 'C' : 'A';
+            var l_変更塩基列 = C_真の断片.ToCharArray();
+            l_変更塩基列[C_エラー位置] = l_誤った塩基;
             var l_基準配列 = new string(l_変更塩基列);
-            var l_比較配列 = l_真の断片;
-            var l_クオリティ1 = V_位置だけ変更したクオリティ(l_基準配列.Length, p_基本スコア: 35, l_エラー位置, p_その位置のスコア: 5);
-            var l_対応する読み2の位置 = l_比較配列.Length - 1 - l_エラー位置;
+            var l_比較配列 = C_真の断片;
+            var l_クオリティ1 = V_位置だけ変更したクオリティ(l_基準配列.Length, p_基本スコア: 35, C_エラー位置, p_その位置のスコア: 5);
+            var l_対応する読み2の位置 = l_比較配列.Length - 1 - C_エラー位置;
             var l_クオリティ2 = V_位置だけ変更したクオリティ(l_比較配列.Length, p_基本スコア: 35, l_対応する読み2の位置, p_その位置のスコア: 35);
             var l_結果 = Preprocessor.Get_前処理結果(l_基準配列, l_クオリティ1, l_比較配列, l_クオリティ2, C_Phredオフセット);
             Assert.False(l_結果.A_Hasアダプタ検出);
             Assert.Equal(1, l_結果.A_訂正塩基数);
-            Assert.Equal(l_真の断片, l_結果.A_順リード配列);
+            Assert.Equal(C_真の断片, l_結果.A_順リード配列);
             Assert.Equal(l_比較配列, l_結果.A_逆リード配列);
         }
 
@@ -116,18 +149,16 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void Get_前処理結果_曖昧塩基を含む位置は書き換えない()
         {
-            const string l_真の断片 = C_塩基配列_ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT;
-            const int l_N位置 = 5;
-            var l_変更塩基列 = l_真の断片.ToCharArray();
-            l_変更塩基列[l_N位置] = 'N';
+            var l_変更塩基列 = C_真の断片.ToCharArray();
+            l_変更塩基列[C_N位置] = 'N';
             var l_基準配列 = new string(l_変更塩基列);
-            var l_比較配列 = l_真の断片;
-            var l_クオリティ1 = V_位置だけ変更したクオリティ(l_基準配列.Length, p_基本スコア: 35, l_N位置, p_その位置のスコア: 2);
-            var l_対応する読み2の位置 = l_比較配列.Length - 1 - l_N位置;
+            var l_比較配列 = C_真の断片;
+            var l_クオリティ1 = V_位置だけ変更したクオリティ(l_基準配列.Length, p_基本スコア: 35, C_N位置, p_その位置のスコア: 2);
+            var l_対応する読み2の位置 = l_比較配列.Length - 1 - C_N位置;
             var l_クオリティ2 = V_位置だけ変更したクオリティ(l_比較配列.Length, p_基本スコア: 35, l_対応する読み2の位置, p_その位置のスコア: 35);
             var l_結果 = Preprocessor.Get_前処理結果(l_基準配列, l_クオリティ1, l_比較配列, l_クオリティ2, C_Phredオフセット);
             Assert.Equal(0, l_結果.A_訂正塩基数);
-            Assert.Equal('N', l_結果.A_順リード配列[l_N位置]);
+            Assert.Equal('N', l_結果.A_順リード配列[C_N位置]);
         }
 
         #endregion
