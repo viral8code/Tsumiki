@@ -98,12 +98,12 @@ namespace Tsumiki.Tests.Utility
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_reads_fq);
             using (var l_書き込み = new StreamWriter(l_パス))
             {
-                for (var i = 0; i < 3_000; i++)
+                for (var l_インデックス = 0; l_インデックス < 3_000; l_インデックス++)
                 {
                     var l_長さ = l_乱数.Next(60, 151);
                     var l_リード = Get_変異(l_乱数, l_ゲノム.Substring(l_乱数.Next(0, l_ゲノム.Length - l_長さ), l_長さ), 0.01D);
                     l_リード = l_乱数.Next(2) == 0 ? l_リード : Get_逆相補(l_リード);
-                    l_書き込み.WriteLine($"@r{i}\n{l_リード}\n+\n{new string('I', l_リード.Length)}");
+                    l_書き込み.WriteLine($"@r{l_インデックス}\n{l_リード}\n+\n{new string('I', l_リード.Length)}");
                 }
             }
 
@@ -189,9 +189,9 @@ namespace Tsumiki.Tests.Utility
             {
                 foreach (var l_配列 in p_配列群)
                 {
-                    for (var i = 0; i + 100 <= l_配列.Length; i += 5)
+                    for (var l_配列の位置 = 0; l_配列の位置 + 100 <= l_配列.Length; l_配列の位置 += 5)
                     {
-                        l_書き込み.WriteLine($"@r\n{l_配列.AsSpan(i, 100)}\n+\n{new string('I', 100)}");
+                        l_書き込み.WriteLine($"@r\n{l_配列.AsSpan(l_配列の位置, 100)}\n+\n{new string('I', 100)}");
                     }
                 }
             }
@@ -236,11 +236,11 @@ namespace Tsumiki.Tests.Utility
         private static string Get_変異(Random p_乱数, string p_配列, double p_率)
         {
             var l_文字 = p_配列.ToCharArray();
-            for (var i = 0; i < l_文字.Length; i++)
+            for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
             {
                 if (p_乱数.NextDouble() < p_率)
                 {
-                    l_文字[i] = p_乱数.Next(20) == 0 ? 'N' : Consts.塩基文字[p_乱数.Next(4)];
+                    l_文字[l_文字の位置] = p_乱数.Next(20) == 0 ? 'N' : Consts.塩基文字[p_乱数.Next(4)];
                 }
             }
 

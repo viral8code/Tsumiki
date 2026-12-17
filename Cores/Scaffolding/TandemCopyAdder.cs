@@ -227,9 +227,9 @@ namespace Tsumiki.Cores.Scaffolding
         {
             List<(int A_始め, int A_終わり)> l_続き群 = [];
             var l_続き = 0;
-            for (var i = 0; i + p_周期 < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_周期 < p_配列.Length; l_配列の位置++)
             {
-                if (Is塩基(p_配列[i]) && p_配列[i] == p_配列[i + p_周期])
+                if (Is塩基(p_配列[l_配列の位置]) && p_配列[l_配列の位置] == p_配列[l_配列の位置 + p_周期])
                 {
                     l_続き++;
                     continue;
@@ -237,7 +237,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                 if (l_続き >= C_続きの下限)
                 {
-                    l_続き群.Add((i - l_続き, i + p_周期));
+                    l_続き群.Add((l_配列の位置 - l_続き, l_配列の位置 + p_周期));
                 }
 
                 l_続き = 0;
@@ -269,9 +269,9 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 var l_一覧 = p_採った[l_約数];
-                for (var k = Get_始めの下限の番号(l_一覧, p_始め - C_重なりを探す手前); k < l_一覧.Count && l_一覧[k].A_始め < p_終わり; k++)
+                for (var l_一覧の番号 = Get_始めの下限の番号(l_一覧, p_始め - C_重なりを探す手前); l_一覧の番号 < l_一覧.Count && l_一覧[l_一覧の番号].A_始め < p_終わり; l_一覧の番号++)
                 {
-                    var (l_相手の始め, l_相手の終わり) = l_一覧[k];
+                    var (l_相手の始め, l_相手の終わり) = l_一覧[l_一覧の番号];
                     if (p_始め < l_相手の終わり && Math.Min(p_終わり, l_相手の終わり) - Math.Max(p_始め, l_相手の始め) >= (p_終わり - p_始め) / 2)
                     {
                         return true;
@@ -312,9 +312,9 @@ namespace Tsumiki.Cores.Scaffolding
             for (var l_短い周期 = 1; l_短い周期 <= C_単純な周期の上限 && l_短い周期 < p_長さ; l_短い周期++)
             {
                 var l_一致 = 0;
-                for (var i = p_始め; i + l_短い周期 < p_始め + p_長さ; i++)
+                for (var l_位置 = p_始め; l_位置 + l_短い周期 < p_始め + p_長さ; l_位置++)
                 {
-                    l_一致 += p_配列[i] == p_配列[i + l_短い周期] ? 1 : 0;
+                    l_一致 += p_配列[l_位置] == p_配列[l_位置 + l_短い周期] ? 1 : 0;
                 }
 
                 if (l_一致 * C_百分率の分母 >= C_単純な一致の百分率 * (p_長さ - l_短い周期))
@@ -334,11 +334,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<int> Get_塩基でない位置群(string p_配列)
         {
             List<int> l_位置群 = [];
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                if (!Is塩基(p_配列[i]))
+                if (!Is塩基(p_配列[l_配列の位置]))
                 {
-                    l_位置群.Add(i);
+                    l_位置群.Add(l_配列の位置);
                 }
             }
 

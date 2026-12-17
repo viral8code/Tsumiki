@@ -20,9 +20,9 @@ namespace Tsumiki.Utilities
         public static bool Is成功_正規化パック(string p_配列, int p_開始位置, int p_k長, out UInt128 p_正規形)
         {
             UInt128 l_順鎖 = 0;
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     p_正規形 = 0;
@@ -78,16 +78,16 @@ namespace Tsumiki.Utilities
             }
 
             var l_塩基列 = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     p_キー = 0;
                     return false;
                 }
 
-                l_塩基列[i] = l_塩基ID;
+                l_塩基列[l_位置] = l_塩基ID;
             }
 
             p_キー = Get_正規化ハッシュ(l_塩基列);
@@ -105,9 +105,9 @@ namespace Tsumiki.Utilities
         public static bool Is成功_パック(string p_配列, int p_開始位置, int p_k長, out UInt128 p_順鎖)
         {
             UInt128 l_順鎖 = 0;
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始位置 + l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     p_順鎖 = 0;
@@ -131,7 +131,7 @@ namespace Tsumiki.Utilities
         {
             var l_残り = p_パック済み;
             UInt128 l_逆相補 = 0;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_コドン = l_残り & 3;
                 l_逆相補 = (l_逆相補 << 2) | (l_コドン ^ 3);
@@ -181,9 +181,9 @@ namespace Tsumiki.Utilities
             var l_Is順鎖最小 = Is順鎖最小(p_kmer);
             var l_上位 = 14_695_981_039_346_656_037UL;
             var l_下位 = 1_099_511_628_211UL;
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                var l_塩基 = l_Is順鎖最小 ? p_kmer[i] : (byte)(5 - p_kmer[p_kmer.Length - 1 - i]);
+                var l_塩基 = l_Is順鎖最小 ? p_kmer[l_kmerの位置] : (byte)(5 - p_kmer[p_kmer.Length - 1 - l_kmerの位置]);
                 l_上位 = (l_上位 ^ l_塩基) * 1_099_511_628_211UL;
                 l_下位 = (l_下位 ^ l_塩基) * 14_695_981_039_346_656_037UL;
             }
@@ -198,12 +198,12 @@ namespace Tsumiki.Utilities
         /// <returns>順鎖のほうが小さいか等しければ true</returns>
         private static bool Is順鎖最小(ReadOnlySpan<byte> p_kmer)
         {
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                var l_逆 = (byte)(5 - p_kmer[p_kmer.Length - 1 - i]);
-                if (p_kmer[i] != l_逆)
+                var l_逆 = (byte)(5 - p_kmer[p_kmer.Length - 1 - l_kmerの位置]);
+                if (p_kmer[l_kmerの位置] != l_逆)
                 {
-                    return p_kmer[i] < l_逆;
+                    return p_kmer[l_kmerの位置] < l_逆;
                 }
             }
 

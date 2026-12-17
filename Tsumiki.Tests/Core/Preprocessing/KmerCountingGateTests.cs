@@ -169,11 +169,11 @@ namespace Tsumiki.Tests.Core.Preprocessing
             foreach (var l_配列 in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    if (!l_塩基列.AsSpan(i, p_k長).Contains(Consts.無効な塩基))
+                    if (!l_塩基列.AsSpan(l_塩基列の位置, p_k長).Contains(Consts.無効な塩基))
                     {
-                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長)));
+                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)));
                     }
                 }
             }
@@ -274,11 +274,11 @@ namespace Tsumiki.Tests.Core.Preprocessing
             foreach (var l_配列 in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                for (var i = 0; i + l_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    if (!l_塩基列.AsSpan(i, l_k長).Contains(Consts.無効な塩基))
+                    if (!l_塩基列.AsSpan(l_塩基列の位置, l_k長).Contains(Consts.無効な塩基))
                     {
-                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(i, l_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(i, l_k長)));
+                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, l_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, l_k長)));
                     }
                 }
             }
@@ -403,28 +403,28 @@ namespace Tsumiki.Tests.Core.Preprocessing
             var l_名前群 = new[] { C_ファイル名_L1_R1, C_ファイル名_L1_R2, C_ファイル名_L2_R1, C_ファイル名_L2_R2 };
             var l_ファイル別 = l_名前群.Select(_ => new List<(string A_配列, string A_クオリティ)>()).ToArray();
             var l_長さ = p_k長 + C_リードの余り長;
-            for (var f = 0; f < l_名前群.Length; f++)
+            for (var l_名前群の番号 = 0; l_名前群の番号 < l_名前群.Length; l_名前群の番号++)
             {
-                for (var i = 0; i < C_ファイルごとのリード数; i++)
+                for (var l_ファイルごとのリード = 0; l_ファイルごとのリード < C_ファイルごとのリード数; l_ファイルごとのリード++)
                 {
                     var l_配列 = l_ゲノム.Substring(l_乱数.Next(C_ゲノム長 - l_長さ), l_長さ).ToCharArray();
                     var l_クオリティ = Enumerable.Repeat(C_高い品質, l_長さ).ToArray();
-                    if (i % 3 == 0)
+                    if (l_ファイルごとのリード % 3 == 0)
                     {
                         l_配列[l_乱数.Next(l_長さ)] = Consts.塩基文字[l_乱数.Next(4)];
                     }
 
-                    if (i % 5 == 0)
+                    if (l_ファイルごとのリード % 5 == 0)
                     {
                         l_配列[l_乱数.Next(l_長さ)] = 'N';
                     }
 
-                    if (i % 7 == 0)
+                    if (l_ファイルごとのリード % 7 == 0)
                     {
                         l_クオリティ[l_乱数.Next(l_長さ)] = C_低い品質;
                     }
 
-                    l_ファイル別[f].Add((new string(l_配列), new string(l_クオリティ)));
+                    l_ファイル別[l_名前群の番号].Add((new string(l_配列), new string(l_クオリティ)));
                 }
             }
 
@@ -437,10 +437,10 @@ namespace Tsumiki.Tests.Core.Preprocessing
             l_ファイル別[2].Add((l_置いた.A_ライブラリをまたぐ, l_高い品質のk));
             l_ファイル別[1].Add((l_置いた.A_1回だけ, l_高い品質のk));
             List<(string A_パス, int A_Phredオフセット)> l_ファイル群 = [];
-            for (var f = 0; f < l_名前群.Length; f++)
+            for (var l_名前群の番号 = 0; l_名前群の番号 < l_名前群.Length; l_名前群の番号++)
             {
-                var l_パス = Path.Combine(this._作業ディレクトリ, l_名前群[f]);
-                V_書く_FASTQ(l_パス, l_ファイル別[f]);
+                var l_パス = Path.Combine(this._作業ディレクトリ, l_名前群[l_名前群の番号]);
+                V_書く_FASTQ(l_パス, l_ファイル別[l_名前群の番号]);
                 l_ファイル群.Add((l_パス, C_Phred));
             }
 

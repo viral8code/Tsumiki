@@ -41,9 +41,9 @@ namespace Tsumiki.Tests.Utility
                 _ => l_乱数.Next(4),
             }).ToArray();
             var l_語 = new ulong[(l_文字群.Length + C_語あたりの文字数 - 1) / C_語あたりの文字数];
-            for (var i = 0; i < l_文字群.Length; i++)
+            for (var l_文字群の番号 = 0; l_文字群の番号 < l_文字群.Length; l_文字群の番号++)
             {
-                l_語[i / C_語あたりの文字数] |= (ulong)l_文字群[i] << (62 - (2 * (i % C_語あたりの文字数)));
+                l_語[l_文字群の番号 / C_語あたりの文字数] |= (ulong)l_文字群[l_文字群の番号] << (62 - (2 * (l_文字群の番号 % C_語あたりの文字数)));
             }
 
             foreach (var (l_開始, l_長さ) in new[] { (0L, 3_000), (5L, 200), (17L, ReadMinimizerIndex.C_種長 + p_窓の種数 - 1), (40L, ReadMinimizerIndex.C_種長 + p_窓の種数 - 2), (100L, 151), (1_000L, 1_999) })
@@ -82,16 +82,16 @@ namespace Tsumiki.Tests.Utility
             var l_ハッシュ = new ulong[l_種数];
             var l_順 = 0UL;
             var l_逆 = 0UL;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                var l_文字 = p_文字群[p_開始 + i];
+                var l_文字 = p_文字群[p_開始 + l_位置];
                 l_順 = ((l_順 << 2) | (uint)l_文字) & l_マスク;
                 l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (l_種長 - 1)));
-                if (i >= l_種長 - 1)
+                if (l_位置 >= l_種長 - 1)
                 {
                     var l_値 = (uint)Math.Min(l_順, l_逆);
-                    l_正準値[i - l_種長 + 1] = l_値;
-                    l_ハッシュ[i - l_種長 + 1] = ReadMinimizerIndex.Get_ハッシュ(l_値);
+                    l_正準値[l_位置 - l_種長 + 1] = l_値;
+                    l_ハッシュ[l_位置 - l_種長 + 1] = ReadMinimizerIndex.Get_ハッシュ(l_値);
                 }
             }
 
@@ -99,11 +99,11 @@ namespace Tsumiki.Tests.Utility
             for (var l_窓 = 0; l_窓 + p_窓の種数 <= l_種数; l_窓++)
             {
                 var l_最小位置 = l_窓;
-                for (var j = l_窓 + 1; j < l_窓 + p_窓の種数; j++)
+                for (var l_窓の種 = l_窓 + 1; l_窓の種 < l_窓 + p_窓の種数; l_窓の種++)
                 {
-                    if (l_ハッシュ[j] < l_ハッシュ[l_最小位置])
+                    if (l_ハッシュ[l_窓の種] < l_ハッシュ[l_最小位置])
                     {
-                        l_最小位置 = j;
+                        l_最小位置 = l_窓の種;
                     }
                 }
 

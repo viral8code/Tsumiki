@@ -51,14 +51,14 @@ namespace Tsumiki.Tests.Utility
         {
             var l_配列 = Get_合成配列(900) + C_項目_NRYACGT + Get_合成配列(900);
             var l_窓 = new RollingKmer(p_長さ);
-            for (var i = 0; i < l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < l_配列.Length; l_配列の位置++)
             {
-                var l_有効 = l_窓.Is成功_追加(l_配列[i], out var l_キー);
-                var l_期待 = i >= p_長さ - 1 && !l_配列.Substring(i - p_長さ + 1, p_長さ).Any(Util.Is曖昧塩基);
+                var l_有効 = l_窓.Is成功_追加(l_配列[l_配列の位置], out var l_キー);
+                var l_期待 = l_配列の位置 >= p_長さ - 1 && !l_配列.Substring(l_配列の位置 - p_長さ + 1, p_長さ).Any(Util.Is曖昧塩基);
                 Assert.Equal(l_期待, l_有効);
                 if (l_期待)
                 {
-                    Assert.Equal(RepeatRMerVerifier.Get_正準値(l_配列.AsSpan(i - p_長さ + 1, p_長さ)), l_キー);
+                    Assert.Equal(RepeatRMerVerifier.Get_正準値(l_配列.AsSpan(l_配列の位置 - p_長さ + 1, p_長さ)), l_キー);
                 }
             }
         }
@@ -86,14 +86,14 @@ namespace Tsumiki.Tests.Utility
         {
             var l_配列 = Get_合成配列(900) + C_項目_NRYACGT + Get_合成配列(900) + Util.V_逆相補(Get_合成配列(400));
             var l_窓 = new WideRollingKmer(p_長さ);
-            for (var i = 0; i < l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < l_配列.Length; l_配列の位置++)
             {
-                var l_有効 = l_窓.Is成功_追加(l_配列[i], out var l_キー);
-                var l_期待 = i >= p_長さ - 1 && !l_配列.Substring(i - p_長さ + 1, p_長さ).Any(Util.Is曖昧塩基);
+                var l_有効 = l_窓.Is成功_追加(l_配列[l_配列の位置], out var l_キー);
+                var l_期待 = l_配列の位置 >= p_長さ - 1 && !l_配列.Substring(l_配列の位置 - p_長さ + 1, p_長さ).Any(Util.Is曖昧塩基);
                 Assert.Equal(l_期待, l_有効);
                 if (l_期待)
                 {
-                    Assert.Equal(new KmerKey(l_配列.AsSpan(i - p_長さ + 1, p_長さ)).Get_正規形(), l_キー);
+                    Assert.Equal(new KmerKey(l_配列.AsSpan(l_配列の位置 - p_長さ + 1, p_長さ)).Get_正規形(), l_キー);
                 }
             }
         }
@@ -107,9 +107,9 @@ namespace Tsumiki.Tests.Utility
             var l_配列 = Get_合成配列(200);
             var l_窓 = new WideRollingKmer(139);
             KmerKey? l_保存 = null;
-            for (var i = 0; i < l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < l_配列.Length; l_配列の位置++)
             {
-                if (l_窓.Is成功_追加(l_配列[i], out var l_キー) && l_保存 is null)
+                if (l_窓.Is成功_追加(l_配列[l_配列の位置], out var l_キー) && l_保存 is null)
                 {
                     l_保存 = l_キー.Get_複製();
                 }
@@ -130,9 +130,9 @@ namespace Tsumiki.Tests.Utility
             var l_確保前 = GC.GetAllocatedBytesForCurrentThread();
             var l_時計 = Stopwatch.StartNew();
             var l_従来数 = 0;
-            for (var i = 0; i + l_長さ <= l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + l_長さ <= l_配列.Length; l_配列の位置++)
             {
-                l_従来数 += l_集合.Contains(new KmerKey(l_配列.AsSpan(i, l_長さ)).Get_正規形()) ? 1 : 0;
+                l_従来数 += l_集合.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, l_長さ)).Get_正規形()) ? 1 : 0;
             }
 
             var l_従来時間 = l_時計.Elapsed.TotalMilliseconds;
@@ -191,10 +191,10 @@ namespace Tsumiki.Tests.Utility
             {
                 var l_結果 = new int[320];
                 KmerCarryOver.V_計算_最小値列(l_値, l_幅, l_結果, new int[l_値.Length]);
-                for (var i = 0; i < l_結果.Length; i++)
+                for (var l_結果の番号 = 0; l_結果の番号 < l_結果.Length; l_結果の番号++)
                 {
-                    var l_期待 = l_値.Skip(i).Take(Math.Max(0, l_幅)).DefaultIfEmpty(0).Min();
-                    Assert.Equal(l_期待, l_結果[i]);
+                    var l_期待 = l_値.Skip(l_結果の番号).Take(Math.Max(0, l_幅)).DefaultIfEmpty(0).Min();
+                    Assert.Equal(l_期待, l_結果[l_結果の番号]);
                 }
             }
         }
@@ -212,9 +212,9 @@ namespace Tsumiki.Tests.Utility
             var l_配列 = Get_合成配列(500_000);
             UInt128 l_従来合計 = 0;
             var l_時計 = Stopwatch.StartNew();
-            for (var i = 0; i + p_長さ <= l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_長さ <= l_配列.Length; l_配列の位置++)
             {
-                l_従来合計 ^= RepeatRMerVerifier.Get_正準値(l_配列.AsSpan(i, p_長さ)).A_下位;
+                l_従来合計 ^= RepeatRMerVerifier.Get_正準値(l_配列.AsSpan(l_配列の位置, p_長さ)).A_下位;
             }
 
             var l_従来時間 = l_時計.Elapsed.TotalMilliseconds;
@@ -247,9 +247,9 @@ namespace Tsumiki.Tests.Utility
             var l_確保前 = GC.GetAllocatedBytesForCurrentThread();
             var l_時計 = Stopwatch.StartNew();
             var l_従来一致 = false;
-            for (var i = 0; i + l_k長 <= l_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + l_k長 <= l_配列.Length; l_配列の位置++)
             {
-                l_従来一致 |= l_索引.Contains(new KmerKey(l_配列.AsSpan(i, l_k長)).Get_正規形());
+                l_従来一致 |= l_索引.Contains(new KmerKey(l_配列.AsSpan(l_配列の位置, l_k長)).Get_正規形());
             }
 
             var l_従来時間 = l_時計.Elapsed.TotalMilliseconds;

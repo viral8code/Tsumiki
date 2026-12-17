@@ -126,9 +126,9 @@ namespace Tsumiki.Tests.Core
             Assert.False(l_索引.Haskmer(Get_kmer(C_主配列, C_谷の先頭)));
             var l_追加数 = LowCoverageBridger.Get_架橋kmer数(l_索引, C_k長, null);
             Assert.Equal(C_谷の末尾 - C_谷の先頭 + 1, l_追加数);
-            for (var i = 0; i + C_k長 <= C_主配列.Length; i++)
+            for (var l_主配列の位置 = 0; l_主配列の位置 + C_k長 <= C_主配列.Length; l_主配列の位置++)
             {
-                Assert.True(l_索引.Haskmer(Get_kmer(C_主配列, i)), $"位置 {i} の k-mer が集合に無い");
+                Assert.True(l_索引.Haskmer(Get_kmer(C_主配列, l_主配列の位置)), $"位置 {l_主配列の位置} の k-mer が集合に無い");
             }
 
             Assert.True(l_索引.A_控えkmer数 > 0);
@@ -159,9 +159,9 @@ namespace Tsumiki.Tests.Core
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             V_登録_谷つき(l_索引, C_主配列);
             var l_対立配列 = C_主配列[..21] + C_項目_G + C_主配列[22..];
-            for (var i = C_谷の先頭; i <= 21; i++)
+            for (var l_インデックス = C_谷の先頭; l_インデックス <= 21; l_インデックス++)
             {
-                V_登録(l_索引, Get_kmer(l_対立配列, i), C_谷の深さ);
+                V_登録(l_索引, Get_kmer(l_対立配列, l_インデックス), C_谷の深さ);
             }
 
             l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
@@ -180,9 +180,9 @@ namespace Tsumiki.Tests.Core
         public void V_合流先に別の入口があれば3本以上の道だけ足す(int p_最も浅い深さ, int p_期待数)
         {
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            for (var i = 0; i + C_k長 <= C_主配列.Length; i++)
+            for (var l_主配列の位置 = 0; l_主配列の位置 + C_k長 <= C_主配列.Length; l_主配列の位置++)
             {
-                V_登録(l_索引, Get_kmer(C_主配列, i), i is < C_谷の先頭 or > C_谷の末尾 ? C_主経路の深さ : i == C_谷の末尾 ? p_最も浅い深さ : C_谷の深さ);
+                V_登録(l_索引, Get_kmer(C_主配列, l_主配列の位置), l_主配列の位置 is < C_谷の先頭 or > C_谷の末尾 ? C_主経路の深さ : l_主配列の位置 == C_谷の末尾 ? p_最も浅い深さ : C_谷の深さ);
             }
 
             var l_合流先 = C_主配列.Substring(C_谷の末尾 + 1, C_k長);
@@ -220,9 +220,9 @@ namespace Tsumiki.Tests.Core
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             V_登録_全kmer(l_索引, C_主配列, C_主経路の深さ);
             var l_続き = C_主配列[^(C_k長 - 1)..] + C_塩基配列_CGTCGA;
-            for (var i = 0; i + C_k長 <= l_続き.Length; i++)
+            for (var l_続きの位置 = 0; l_続きの位置 + C_k長 <= l_続き.Length; l_続きの位置++)
             {
-                V_登録(l_索引, Get_kmer(l_続き, i), i < 4 ? C_谷の深さ : 2);
+                V_登録(l_索引, Get_kmer(l_続き, l_続きの位置), l_続きの位置 < 4 ? C_谷の深さ : 2);
             }
 
             l_索引.V_適用_カットオフ(C_カットオフ, LowCoverageBridger.C_控えの最小出現回数);
@@ -285,9 +285,9 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_配列"></param>
         private static void V_登録_谷つき(TrustedKmerIndex p_索引, string p_配列)
         {
-            for (var i = 0; i + C_k長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_k長 <= p_配列.Length; l_配列の位置++)
             {
-                V_登録(p_索引, Get_kmer(p_配列, i), i is >= C_谷の先頭 and <= C_谷の末尾 ? C_谷の深さ : C_主経路の深さ);
+                V_登録(p_索引, Get_kmer(p_配列, l_配列の位置), l_配列の位置 is >= C_谷の先頭 and <= C_谷の末尾 ? C_谷の深さ : C_主経路の深さ);
             }
         }
 
@@ -299,9 +299,9 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_深さ"></param>
         private static void V_登録_全kmer(TrustedKmerIndex p_索引, string p_配列, int p_深さ)
         {
-            for (var i = 0; i + C_k長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_k長 <= p_配列.Length; l_配列の位置++)
             {
-                V_登録(p_索引, Get_kmer(p_配列, i), p_深さ);
+                V_登録(p_索引, Get_kmer(p_配列, l_配列の位置), p_深さ);
             }
         }
 
@@ -313,7 +313,7 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_回数"></param>
         private static void V_登録(TrustedKmerIndex p_索引, byte[] p_kmer, int p_回数)
         {
-            for (var i = 0; i < p_回数; i++)
+            for (var l_回数の番号 = 0; l_回数の番号 < p_回数; l_回数の番号++)
             {
                 p_索引.V_登録(p_kmer);
             }

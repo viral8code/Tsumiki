@@ -222,7 +222,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static bool Is長い一本道の端(TrustedKmerIndex p_kmerインデックス, byte[] p_行き止まり, int p_k長)
         {
             var l_現在 = Util.V_逆相補(p_行き止まり).ToArray();
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
                 if (p_kmerインデックス.Get_出次数(l_現在) != 1)
                 {

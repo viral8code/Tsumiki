@@ -357,9 +357,9 @@ namespace Tsumiki.Cores.Scaffolding
                 return !l_Is多コピー[x.A_錨] && Is証拠に使える(x, l_区画の深さ[x.A_錨], Math.Max(l_基準, l_錨の深さ[x.A_錨]));
             }
 
-            for (var r = 0; r < l_当たり群.Count; r++)
+            for (var l_当たり群の番号 = 0; l_当たり群の番号 < l_当たり群.Count; l_当たり群の番号++)
             {
-                V_数える_証拠(l_当たり群[r].Where(Is使える).ToList(), l_リード長群[r], l_長さ, l_票);
+                V_数える_証拠(l_当たり群[l_当たり群の番号].Where(Is使える).ToList(), l_リード長群[l_当たり群の番号], l_長さ, l_票);
             }
 
             var l_橋群 = Get_互いに一意な橋(l_票);
@@ -383,10 +383,10 @@ namespace Tsumiki.Cores.Scaffolding
         public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IReadOnlyList<ロングリードの橋> p_橋群, IEnumerable<string>? p_経路の材料, IReadOnlyList<IReadOnlyList<string>>? p_区間群, Func<string, bool>? p_短いリードで確かめる, int p_k長, out List<ロングリードの繋ぎ方> p_繋ぎ方群, out ロングリード繋ぎ統計 p_統計)
         {
             var l_頂点 = new string[2 * p_配列群.Count];
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                l_頂点[2 * i] = p_配列群[i].A_配列;
-                l_頂点[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[i].A_配列);
+                l_頂点[2 * l_配列群の番号] = p_配列群[l_配列群の番号].A_配列;
+                l_頂点[(2 * l_配列群の番号) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[l_配列群の番号].A_配列);
             }
 
             var l_集合 = p_経路の材料 is null ? null : Get_経路の材料(p_経路の材料, p_橋群, l_頂点, p_k長);
@@ -395,19 +395,19 @@ namespace Tsumiki.Cores.Scaffolding
             Array.Fill(l_入る, -1);
             p_繋ぎ方群 = [];
             var l_直した塩基数 = 0;
-            for (var b = 0; b < p_橋群.Count; b++)
+            for (var l_橋群の番号 = 0; l_橋群の番号 < p_橋群.Count; l_橋群の番号++)
             {
-                var l_橋 = p_橋群[b];
+                var l_橋 = p_橋群[l_橋群の番号];
                 var l_繋ぎ方 = Get_繋ぎ方(l_頂点[l_橋.A_u], l_頂点[l_橋.A_x], l_橋.A_間の長さ, l_集合, p_k長);
-                if (l_繋ぎ方.A_理由 is C_理由_一意でない or C_理由_到達不能 or C_理由_打切り && l_集合 is not null && p_区間群 is not null && b < p_区間群.Count
-                    && Get_ロングリードで選んだ経路(l_頂点[l_橋.A_u], l_頂点[l_橋.A_x], l_橋.A_間の長さ, l_集合, p_k長, p_区間群[b]) is { } l_選んだ経路)
+                if (l_繋ぎ方.A_理由 is C_理由_一意でない or C_理由_到達不能 or C_理由_打切り && l_集合 is not null && p_区間群 is not null && l_橋群の番号 < p_区間群.Count
+                    && Get_ロングリードで選んだ経路(l_頂点[l_橋.A_u], l_頂点[l_橋.A_x], l_橋.A_間の長さ, l_集合, p_k長, p_区間群[l_橋群の番号]) is { } l_選んだ経路)
                 {
                     l_繋ぎ方 = new ロングリードの繋ぎ方(null, l_選んだ経路, null, true);
                 }
 
-                if (l_繋ぎ方.A_埋める配列 is { } l_直す前 && p_短いリードで確かめる is not null && p_区間群 is not null && b < p_区間群.Count)
+                if (l_繋ぎ方.A_埋める配列 is { } l_直す前 && p_短いリードで確かめる is not null && p_区間群 is not null && l_橋群の番号 < p_区間群.Count)
                 {
-                    l_繋ぎ方 = l_繋ぎ方 with { A_埋める配列 = Get_直した埋める配列(l_頂点[l_橋.A_u], l_直す前, l_頂点[l_橋.A_x], p_区間群[b], p_短いリードで確かめる, out var l_直した数) };
+                    l_繋ぎ方 = l_繋ぎ方 with { A_埋める配列 = Get_直した埋める配列(l_頂点[l_橋.A_u], l_直す前, l_頂点[l_橋.A_x], p_区間群[l_橋群の番号], p_短いリードで確かめる, out var l_直した数) };
                     l_直した塩基数 += l_直した数;
                 }
 
@@ -455,10 +455,10 @@ namespace Tsumiki.Cores.Scaffolding
         {
             using var l_書き込み = new StreamWriter(p_パス);
             l_書き込み.WriteLine(C_TSVの見出し);
-            for (var i = 0; i < p_橋群.Count; i++)
+            for (var l_橋群の番号 = 0; l_橋群の番号 < p_橋群.Count; l_橋群の番号++)
             {
-                var l_橋 = p_橋群[i];
-                var l_繋ぎ = p_繋ぎ方群 is null ? string.Empty : Get_繋ぎ方の印(p_繋ぎ方群[i]);
+                var l_橋 = p_橋群[l_橋群の番号];
+                var l_繋ぎ = p_繋ぎ方群 is null ? string.Empty : Get_繋ぎ方の印(p_繋ぎ方群[l_橋群の番号]);
                 l_書き込み.WriteLine($"{p_配列群[l_橋.A_u / 2].A_ID}\t{Get_向きの印(l_橋.A_u)}\t{p_配列群[l_橋.A_x / 2].A_ID}\t{Get_向きの印(l_橋.A_x)}\t{l_橋.A_票}\t{l_橋.A_次点の票}\t{l_橋.A_間の長さ}\t{l_繋ぎ}");
             }
         }
@@ -484,9 +484,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_値 = ReadEndJoiner.Get_塩基値(p_配列[i]);
+                var l_値 = ReadEndJoiner.Get_塩基値(p_配列[l_配列の位置]);
                 if (l_値 < 0)
                 {
                     l_連続 = 0;
@@ -500,7 +500,7 @@ namespace Tsumiki.Cores.Scaffolding
                     l_連続 = Math.Min(l_連続 + 1, C_種長);
                 }
 
-                var l_始め = i - C_種長 + 1;
+                var l_始め = l_配列の位置 - C_種長 + 1;
                 if (l_始め < 0)
                 {
                     continue;
@@ -518,14 +518,14 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_前 = -1;
-            for (var s = 0; s + C_窓の種数 <= l_k数; s++)
+            for (var l_窓の種 = 0; l_窓の種 + C_窓の種数 <= l_k数; l_窓の種++)
             {
-                var l_最小 = s;
-                for (var j = s + 1; j < s + C_窓の種数; j++)
+                var l_最小 = l_窓の種;
+                for (var l_インデックス = l_窓の種 + 1; l_インデックス < l_窓の種 + C_窓の種数; l_インデックス++)
                 {
-                    if (l_ハッシュ[j] < l_ハッシュ[l_最小])
+                    if (l_ハッシュ[l_インデックス] < l_ハッシュ[l_最小])
                     {
-                        l_最小 = j;
+                        l_最小 = l_インデックス;
                     }
                 }
 
@@ -548,14 +548,14 @@ namespace Tsumiki.Cores.Scaffolding
         public static Dictionary<ulong, List<(int A_錨, int A_位置, bool A_Is順向き)>> Get_索引(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, bool[] p_Is錨)
         {
             var l_索引 = new Dictionary<ulong, List<(int A_錨, int A_位置, bool A_Is順向き)>>();
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                if (!p_Is錨[i])
+                if (!p_Is錨[l_配列群の番号])
                 {
                     continue;
                 }
 
-                foreach (var (l_キー, l_位置, l_Is順向き) in Get_minimizer群(p_配列群[i].A_配列))
+                foreach (var (l_キー, l_位置, l_Is順向き) in Get_minimizer群(p_配列群[l_配列群の番号].A_配列))
                 {
                     if (!l_索引.TryGetValue(l_キー, out var l_一覧))
                     {
@@ -563,7 +563,7 @@ namespace Tsumiki.Cores.Scaffolding
                         l_索引[l_キー] = l_一覧;
                     }
 
-                    l_一覧.Add((i, l_位置, l_Is順向き));
+                    l_一覧.Add((l_配列群の番号, l_位置, l_Is順向き));
                 }
             }
 
@@ -662,19 +662,19 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_結果 = new List<(string A_ID, string A_配列, List<int> A_配列の番号群)>();
             var l_使った = new bool[p_配列群.Count];
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                if (l_使った[i] || p_出る[2 * i] is null)
+                if (l_使った[l_配列群の番号] || p_出る[2 * l_配列群の番号] is null)
                 {
                     continue;
                 }
 
-                var l_輪 = new List<int> { 2 * i };
-                var l_今 = 2 * i;
+                var l_輪 = new List<int> { 2 * l_配列群の番号 };
+                var l_今 = 2 * l_配列群の番号;
                 var l_Is輪 = false;
                 while (p_出る[l_今] is { } l_辺)
                 {
-                    if (l_辺.A_先 == 2 * i)
+                    if (l_辺.A_先 == 2 * l_配列群の番号)
                     {
                         l_Is輪 = true;
                         break;
@@ -695,18 +695,18 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 var l_鎖 = new StringBuilder(p_頂点[l_輪[0]]);
-                for (var k = 0; k < l_輪.Count; k++)
+                for (var l_輪の番号 = 0; l_輪の番号 < l_輪.Count; l_輪の番号++)
                 {
-                    var (A_先, A_左から削る長さ, A_埋める配列, A_右から削る長さ) = p_出る[l_輪[k]]!.Value;
-                    l_鎖.Length -= Math.Min(l_鎖.Length, A_左から削る長さ);
-                    _ = l_鎖.Append(A_埋める配列);
-                    if (k + 1 < l_輪.Count)
+                    var (l_先, l_左から削る長さ, l_埋める配列, l_右から削る長さ) = p_出る[l_輪[l_輪の番号]]!.Value;
+                    l_鎖.Length -= Math.Min(l_鎖.Length, l_左から削る長さ);
+                    _ = l_鎖.Append(l_埋める配列);
+                    if (l_輪の番号 + 1 < l_輪.Count)
                     {
-                        _ = l_鎖.Append(p_頂点[A_先], A_右から削る長さ, p_頂点[A_先].Length - A_右から削る長さ);
+                        _ = l_鎖.Append(p_頂点[l_先], l_右から削る長さ, p_頂点[l_先].Length - l_右から削る長さ);
                     }
                     else
                     {
-                        l_鎖.Length -= Math.Min(l_鎖.Length, A_右から削る長さ);
+                        l_鎖.Length -= Math.Min(l_鎖.Length, l_右から削る長さ);
                     }
                 }
 
@@ -719,7 +719,7 @@ namespace Tsumiki.Cores.Scaffolding
                     p_入る[l_頂点 ^ 1] = -1;
                 }
 
-                var l_ID = p_配列群[i].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase) ? p_配列群[i].A_ID : $"{p_配列群[i].A_ID}_{Consts.環状の目印}";
+                var l_ID = p_配列群[l_配列群の番号].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase) ? p_配列群[l_配列群の番号].A_ID : $"{p_配列群[l_配列群の番号].A_ID}_{Consts.環状の目印}";
                 l_結果.Add((l_ID, l_鎖.ToString(), [.. l_輪.Select(x => x / 2)]));
             }
 
@@ -921,28 +921,28 @@ namespace Tsumiki.Cores.Scaffolding
             foreach (var (l_区間, l_始め) in l_位置群)
             {
                 var l_位置 = l_始め;
-                for (var p = 0; p < l_整列する配列.Length && p < p_埋める配列.Length; p += C_まとめて整列する長さ)
+                for (var l_整列する配列の位置 = 0; l_整列する配列の位置 < l_整列する配列.Length && l_整列する配列の位置 < p_埋める配列.Length; l_整列する配列の位置 += C_まとめて整列する長さ)
                 {
-                    var l_長さ = Math.Min(C_まとめて整列する長さ, l_整列する配列.Length - p);
+                    var l_長さ = Math.Min(C_まとめて整列する長さ, l_整列する配列.Length - l_整列する配列の位置);
                     var l_窓の長さ = Math.Min(l_区間.Length - l_位置, (int)(C_窓の倍率 * l_長さ) + C_窓の余裕);
                     if (l_窓の長さ <= 0)
                     {
                         break;
                     }
 
-                    var (l_距離, l_終わり, l_対応) = Get_塩基の対応(l_整列する配列.AsSpan(p, l_長さ), l_区間.AsSpan(l_位置, l_窓の長さ));
+                    var (l_距離, l_終わり, l_対応) = Get_塩基の対応(l_整列する配列.AsSpan(l_整列する配列の位置, l_長さ), l_区間.AsSpan(l_位置, l_窓の長さ));
                     if (l_距離 > C_歩きの誤りの割合 * l_長さ)
                     {
                         break;
                     }
 
-                    for (var i = 0; i < l_長さ && p + i < p_埋める配列.Length; i++)
+                    for (var l_埋める配列の位置 = 0; l_埋める配列の位置 < l_長さ && l_整列する配列の位置 + l_埋める配列の位置 < p_埋める配列.Length; l_埋める配列の位置++)
                     {
-                        var l_番号 = l_対応[i] == C_欠失の文字 ? Consts.塩基文字.Length : Consts.塩基文字.IndexOf(l_対応[i]);
+                        var l_番号 = l_対応[l_埋める配列の位置] == C_欠失の文字 ? Consts.塩基文字.Length : Consts.塩基文字.IndexOf(l_対応[l_埋める配列の位置]);
                         if (l_番号 >= 0)
                         {
-                            l_数[p + i, l_番号]++;
-                            l_区間の数[p + i]++;
+                            l_数[l_整列する配列の位置 + l_埋める配列の位置, l_番号]++;
+                            l_区間の数[l_整列する配列の位置 + l_埋める配列の位置]++;
                         }
                     }
 
@@ -953,25 +953,25 @@ namespace Tsumiki.Cores.Scaffolding
             var l_片側 = C_確かめるkmerの片側の長さ;
             var l_文脈 = (p_左[^Math.Min(l_片側, p_左.Length)..] + p_埋める配列 + p_右[..Math.Min(l_片側, p_右.Length)]).ToCharArray();
             var l_ずれ = Math.Min(l_片側, p_左.Length);
-            for (var i = 0; i < p_埋める配列.Length; i++)
+            for (var l_埋める配列の位置 = 0; l_埋める配列の位置 < p_埋める配列.Length; l_埋める配列の位置++)
             {
-                var l_n = l_区間の数[i];
-                var l_元 = Consts.塩基文字.IndexOf(p_埋める配列[i]);
-                if (l_n < C_直すのに要る区間の数 || l_元 < 0 || l_数[i, l_元] > C_元の塩基の割合の上限 * l_n)
+                var l_n = l_区間の数[l_埋める配列の位置];
+                var l_元 = Consts.塩基文字.IndexOf(p_埋める配列[l_埋める配列の位置]);
+                if (l_n < C_直すのに要る区間の数 || l_元 < 0 || l_数[l_埋める配列の位置, l_元] > C_元の塩基の割合の上限 * l_n)
                 {
                     continue;
                 }
 
-                for (var c = 0; c < Consts.塩基文字.Length; c++)
+                for (var l_塩基文字の位置 = 0; l_塩基文字の位置 < Consts.塩基文字.Length; l_塩基文字の位置++)
                 {
-                    var l_中心 = l_ずれ + i;
-                    if (c == l_元 || l_数[i, c] < C_直す塩基の割合 * l_n || l_中心 < l_片側 || l_中心 + l_片側 >= l_文脈.Length)
+                    var l_中心 = l_ずれ + l_埋める配列の位置;
+                    if (l_塩基文字の位置 == l_元 || l_数[l_埋める配列の位置, l_塩基文字の位置] < C_直す塩基の割合 * l_n || l_中心 < l_片側 || l_中心 + l_片側 >= l_文脈.Length)
                     {
                         continue;
                     }
 
                     var l_元の文字 = l_文脈[l_中心];
-                    l_文脈[l_中心] = Consts.塩基文字[c];
+                    l_文脈[l_中心] = Consts.塩基文字[l_塩基文字の位置];
                     if (p_短いリードで確かめる(new string(l_文脈, l_中心 - l_片側, (2 * l_片側) + 1)))
                     {
                         p_直した数++;
@@ -999,22 +999,22 @@ namespace Tsumiki.Cores.Scaffolding
             var l_m = p_配列.Length;
             var l_n = p_窓.Length;
             var l_表 = new int[l_m + 1, l_n + 1];
-            for (var i = 1; i <= l_m; i++)
+            for (var l_インデックス = 1; l_インデックス <= l_m; l_インデックス++)
             {
-                l_表[i, 0] = i;
-                for (var j = 1; j <= l_n; j++)
+                l_表[l_インデックス, 0] = l_インデックス;
+                for (var l_内側のインデックス = 1; l_内側のインデックス <= l_n; l_内側のインデックス++)
                 {
-                    var l_一致 = l_表[i - 1, j - 1] + (p_配列[i - 1] == p_窓[j - 1] ? 0 : 1);
-                    l_表[i, j] = Math.Min(l_一致, Math.Min(l_表[i - 1, j], l_表[i, j - 1]) + 1);
+                    var l_一致 = l_表[l_インデックス - 1, l_内側のインデックス - 1] + (p_配列[l_インデックス - 1] == p_窓[l_内側のインデックス - 1] ? 0 : 1);
+                    l_表[l_インデックス, l_内側のインデックス] = Math.Min(l_一致, Math.Min(l_表[l_インデックス - 1, l_内側のインデックス], l_表[l_インデックス, l_内側のインデックス - 1]) + 1);
                 }
             }
 
             var l_終わり = 0;
-            for (var j = 1; j <= l_n; j++)
+            for (var l_インデックス = 1; l_インデックス <= l_n; l_インデックス++)
             {
-                if (l_表[l_m, j] < l_表[l_m, l_終わり])
+                if (l_表[l_m, l_インデックス] < l_表[l_m, l_終わり])
                 {
-                    l_終わり = j;
+                    l_終わり = l_インデックス;
                 }
             }
 
@@ -1096,10 +1096,10 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_最小 = int.MaxValue;
                 var l_最小の候補 = -1;
                 var l_並ぶ = false;
-                for (var c = 0; c < p_候補.Count; c++)
+                for (var l_候補の番号 = 0; l_候補の番号 < p_候補.Count; l_候補の番号++)
                 {
                     var l_距離 = int.MaxValue;
-                    foreach (var l_先 in l_先読み[c])
+                    foreach (var l_先 in l_先読み[l_候補の番号])
                     {
                         l_距離 = Math.Min(l_距離, Get_半大域の編集距離(l_先, l_窓).A_距離);
                     }
@@ -1107,7 +1107,7 @@ namespace Tsumiki.Cores.Scaffolding
                     if (l_距離 < l_最小)
                     {
                         l_最小 = l_距離;
-                        l_最小の候補 = c;
+                        l_最小の候補 = l_候補の番号;
                         l_並ぶ = false;
                     }
                     else if (l_距離 == l_最小)
@@ -1185,13 +1185,13 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_前 = new int[p_窓.Length + 1];
             var l_今 = new int[p_窓.Length + 1];
-            for (var i = 1; i <= p_配列.Length; i++)
+            for (var l_配列の位置 = 1; l_配列の位置 <= p_配列.Length; l_配列の位置++)
             {
-                l_今[0] = i;
-                for (var j = 1; j <= p_窓.Length; j++)
+                l_今[0] = l_配列の位置;
+                for (var l_窓の位置 = 1; l_窓の位置 <= p_窓.Length; l_窓の位置++)
                 {
-                    var l_一致 = l_前[j - 1] + (p_配列[i - 1] == p_窓[j - 1] ? 0 : 1);
-                    l_今[j] = Math.Min(l_一致, Math.Min(l_前[j], l_今[j - 1]) + 1);
+                    var l_一致 = l_前[l_窓の位置 - 1] + (p_配列[l_配列の位置 - 1] == p_窓[l_窓の位置 - 1] ? 0 : 1);
+                    l_今[l_窓の位置] = Math.Min(l_一致, Math.Min(l_前[l_窓の位置], l_今[l_窓の位置 - 1]) + 1);
                 }
 
                 (l_前, l_今) = (l_今, l_前);
@@ -1199,12 +1199,12 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_最小 = p_配列.Length;
             var l_終わり = 0;
-            for (var j = 0; j <= p_窓.Length; j++)
+            for (var l_窓の位置 = 0; l_窓の位置 <= p_窓.Length; l_窓の位置++)
             {
-                if (l_前[j] < l_最小)
+                if (l_前[l_窓の位置] < l_最小)
                 {
-                    l_最小 = l_前[j];
-                    l_終わり = j;
+                    l_最小 = l_前[l_窓の位置];
+                    l_終わり = l_窓の位置;
                 }
             }
 
@@ -1225,11 +1225,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_下限 = Math.Max(C_重なりの最短長, -p_間 - p_幅);
             var l_上限 = Math.Min(Math.Min(p_左.Length, p_右.Length) - 1, -p_間 + p_幅);
             var l_結果 = new List<int>();
-            for (var o = l_下限; o <= l_上限; o++)
+            for (var l_インデックス = l_下限; l_インデックス <= l_上限; l_インデックス++)
             {
-                if (p_左.AsSpan(p_左.Length - o).SequenceEqual(p_右.AsSpan(0, o)))
+                if (p_左.AsSpan(p_左.Length - l_インデックス).SequenceEqual(p_右.AsSpan(0, l_インデックス)))
                 {
-                    l_結果.Add(o);
+                    l_結果.Add(l_インデックス);
                 }
             }
 
@@ -1244,15 +1244,15 @@ namespace Tsumiki.Cores.Scaffolding
         private static int Get_最長の境界(ReadOnlySpan<char> p_配列)
         {
             var l_失敗 = new int[p_配列.Length];
-            for (var i = 1; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 1; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_j = l_失敗[i - 1];
-                while (l_j > 0 && p_配列[i] != p_配列[l_j])
+                var l_j = l_失敗[l_配列の位置 - 1];
+                while (l_j > 0 && p_配列[l_配列の位置] != p_配列[l_j])
                 {
                     l_j = l_失敗[l_j - 1];
                 }
 
-                l_失敗[i] = p_配列[i] == p_配列[l_j] ? l_j + 1 : 0;
+                l_失敗[l_配列の位置] = p_配列[l_配列の位置] == p_配列[l_j] ? l_j + 1 : 0;
             }
 
             return p_配列.Length == 0 ? 0 : l_失敗[^1];
@@ -1301,12 +1301,12 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_塩基 = Util.V_変換_塩基列(p_配列);
             var l_連続 = 0;
-            for (var i = 0; i < l_塩基.Length; i++)
+            for (var l_塩基の位置 = 0; l_塩基の位置 < l_塩基.Length; l_塩基の位置++)
             {
-                l_連続 = l_塩基[i] is >= Consts.塩基ID.A and <= Consts.塩基ID.T ? l_連続 + 1 : 0;
+                l_連続 = l_塩基[l_塩基の位置] is >= Consts.塩基ID.A and <= Consts.塩基ID.T ? l_連続 + 1 : 0;
                 if (l_連続 >= p_k長)
                 {
-                    p_集合.V_登録(l_塩基.AsSpan(i - p_k長 + 1, p_k長));
+                    p_集合.V_登録(l_塩基.AsSpan(l_塩基の位置 - p_k長 + 1, p_k長));
                 }
             }
         }
@@ -1337,14 +1337,14 @@ namespace Tsumiki.Cores.Scaffolding
             var l_数 = new int[p_点群.Count];
             var l_前 = new int[p_点群.Count];
             var l_最良 = 0;
-            for (var i = 0; i < p_点群.Count; i++)
+            for (var l_点群の番号 = 0; l_点群の番号 < p_点群.Count; l_点群の番号++)
             {
-                l_数[i] = 1;
-                l_前[i] = -1;
-                for (var j = i - 1; j >= Math.Max(0, i - C_鎖を遡る数); j--)
+                l_数[l_点群の番号] = 1;
+                l_前[l_点群の番号] = -1;
+                for (var l_鎖を遡る = l_点群の番号 - 1; l_鎖を遡る >= Math.Max(0, l_点群の番号 - C_鎖を遡る数); l_鎖を遡る--)
                 {
-                    var l_dr = p_点群[i].A_r - p_点群[j].A_r;
-                    var l_dy = p_点群[i].A_y - p_点群[j].A_y;
+                    var l_dr = p_点群[l_点群の番号].A_r - p_点群[l_鎖を遡る].A_r;
+                    var l_dy = p_点群[l_点群の番号].A_y - p_点群[l_鎖を遡る].A_y;
                     if (l_dr < 1 || l_dr > C_鎖の差の上限 || l_dy < 1 || l_dy > C_鎖の差の上限)
                     {
                         continue;
@@ -1355,16 +1355,16 @@ namespace Tsumiki.Cores.Scaffolding
                         continue;
                     }
 
-                    if (l_数[j] + 1 > l_数[i])
+                    if (l_数[l_鎖を遡る] + 1 > l_数[l_点群の番号])
                     {
-                        l_数[i] = l_数[j] + 1;
-                        l_前[i] = j;
+                        l_数[l_点群の番号] = l_数[l_鎖を遡る] + 1;
+                        l_前[l_点群の番号] = l_鎖を遡る;
                     }
                 }
 
-                if (l_数[i] > l_数[l_最良])
+                if (l_数[l_点群の番号] > l_数[l_最良])
                 {
-                    l_最良 = i;
+                    l_最良 = l_点群の番号;
                 }
             }
 
@@ -1423,9 +1423,9 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_区画 = l_深さ[l_当たり.A_錨];
                 var l_始め = (l_当たり.A_錨始 + C_区画長 - 1) / C_区画長;
                 var l_終わり = Math.Min(l_区画.Length, l_当たり.A_錨終 / C_区画長);
-                for (var b = l_始め; b < l_終わり; b++)
+                for (var l_インデックス = l_始め; l_インデックス < l_終わり; l_インデックス++)
                 {
-                    l_区画[b]++;
+                    l_区画[l_インデックス]++;
                 }
             }
 
@@ -1466,9 +1466,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_始め = (p_当たり.A_錨始 + C_区画長 - 1) / C_区画長;
             var l_終わり = Math.Min(p_区画.Length, p_当たり.A_錨終 / C_区画長);
             var l_数 = 0;
-            for (var b = l_始め; b < l_終わり; b++)
+            for (var l_インデックス = l_始め; l_インデックス < l_終わり; l_インデックス++)
             {
-                if (p_区画[b] < C_多コピーとみなす深さの比 * p_基準)
+                if (p_区画[l_インデックス] < C_多コピーとみなす深さの比 * p_基準)
                 {
                     l_数++;
                 }
@@ -1508,10 +1508,10 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_結果 = new List<(int A_u, int A_x, int A_間, ロングリードの当たり A_前, ロングリードの当たり A_後)>();
             var l_数えた = new HashSet<(int A_u, int A_x)>();
-            for (var i = 1; i < p_当たり.Count; i++)
+            for (var l_当たりの番号 = 1; l_当たりの番号 < p_当たり.Count; l_当たりの番号++)
             {
-                var l_前 = p_当たり[i - 1];
-                var l_後 = p_当たり[i];
+                var l_前 = p_当たり[l_当たりの番号 - 1];
+                var l_後 = p_当たり[l_当たりの番号];
                 if (l_前.A_錨 == l_後.A_錨 && !Is回り込み(l_前, l_後))
                 {
                     continue;
@@ -1567,9 +1567,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<List<string>> Get_区間群(IEnumerable<string> p_ロングリード群, Dictionary<ulong, List<(int A_錨, int A_位置, bool A_Is順向き)>> p_索引, int[] p_長さ, Func<ロングリードの当たり, bool> p_Is使える, List<ロングリードの橋> p_橋群, int p_並列数)
         {
             var l_番号 = new Dictionary<(int A_u, int A_x), int>();
-            for (var b = 0; b < p_橋群.Count; b++)
+            for (var l_橋群の番号 = 0; l_橋群の番号 < p_橋群.Count; l_橋群の番号++)
             {
-                l_番号[(p_橋群[b].A_u, p_橋群[b].A_x)] = b;
+                l_番号[(p_橋群[l_橋群の番号].A_u, p_橋群[l_橋群の番号].A_x)] = l_橋群の番号;
             }
 
             var l_区間群 = p_橋群.Select(_ => new List<string>()).ToList();

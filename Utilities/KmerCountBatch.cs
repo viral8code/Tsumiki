@@ -46,9 +46,9 @@ namespace Tsumiki.Utilities
             this._索引 = p_索引;
             var l_シャード数 = Math.Max(1, p_索引.A_シャード数);
             this._束 = new (UInt128 A_上位, UInt128 A_下位)[l_シャード数][];
-            for (var i = 0; i < l_シャード数; i++)
+            for (var l_シャード = 0; l_シャード < l_シャード数; l_シャード++)
             {
-                this._束[i] = ArrayPool<(UInt128 A_上位, UInt128 A_下位)>.Shared.Rent(C_束の件数);
+                this._束[l_シャード] = ArrayPool<(UInt128 A_上位, UInt128 A_下位)>.Shared.Rent(C_束の件数);
             }
 
             this._件数 = new int[l_シャード数];
@@ -80,13 +80,13 @@ namespace Tsumiki.Utilities
         /// </summary>
         public void V_吐き出し()
         {
-            for (var i = 0; i < this._束.Length; i++)
+            for (var l_束の番号 = 0; l_束の番号 < this._束.Length; l_束の番号++)
             {
-                if (this._件数[i] > 0)
+                if (this._件数[l_束の番号] > 0)
                 {
-                    this._索引.V_預ける_値群(i, this._束[i], this._件数[i]);
-                    this._束[i] = ArrayPool<(UInt128 A_上位, UInt128 A_下位)>.Shared.Rent(C_束の件数);
-                    this._件数[i] = 0;
+                    this._索引.V_預ける_値群(l_束の番号, this._束[l_束の番号], this._件数[l_束の番号]);
+                    this._束[l_束の番号] = ArrayPool<(UInt128 A_上位, UInt128 A_下位)>.Shared.Rent(C_束の件数);
+                    this._件数[l_束の番号] = 0;
                 }
             }
         }

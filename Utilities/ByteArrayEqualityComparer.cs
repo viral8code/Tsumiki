@@ -35,9 +35,9 @@
                 return false;
             }
 
-            for (var i = 0; i < p_x.Length; i++)
+            for (var l_xの位置 = 0; l_xの位置 < p_x.Length; l_xの位置++)
             {
-                if (p_x[i] != p_y[i])
+                if (p_x[l_xの位置] != p_y[l_xの位置])
                 {
                     return false;
                 }

@@ -61,22 +61,22 @@ namespace Tsumiki.Tests.Utility
             var l_キー群 = Enumerable.Range(0, 100_000).Select(_ => Get_組(Get_乱数128(l_乱数), Get_乱数128(l_乱数))).ToList();
             var l_既定 = new Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>();
             var l_新 = new Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>(UInt128組比較器.C_既定);
-            for (var i = 0; i < 60_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 60_000; l_インデックス++)
             {
-                l_既定[l_キー群[i]] = (ulong)i;
-                l_新[l_キー群[i]] = (ulong)i;
+                l_既定[l_キー群[l_インデックス]] = (ulong)l_インデックス;
+                l_新[l_キー群[l_インデックス]] = (ulong)l_インデックス;
             }
 
-            for (var i = 0; i < 60_000; i += 3)
+            for (var l_インデックス = 0; l_インデックス < 60_000; l_インデックス += 3)
             {
-                _ = l_既定.Remove(l_キー群[i]);
-                _ = l_新.Remove(l_キー群[i]);
+                _ = l_既定.Remove(l_キー群[l_インデックス]);
+                _ = l_新.Remove(l_キー群[l_インデックス]);
             }
 
-            for (var i = 60_000; i < l_キー群.Count; i++)
+            for (var l_キー群の番号 = 60_000; l_キー群の番号 < l_キー群.Count; l_キー群の番号++)
             {
-                l_既定[l_キー群[i]] = (ulong)i;
-                l_新[l_キー群[i]] = (ulong)i;
+                l_既定[l_キー群[l_キー群の番号]] = (ulong)l_キー群の番号;
+                l_新[l_キー群[l_キー群の番号]] = (ulong)l_キー群の番号;
             }
 
             Assert.Equal(l_既定.Keys.ToList(), l_新.Keys.ToList());
@@ -118,22 +118,22 @@ namespace Tsumiki.Tests.Utility
             var l_キー群 = Enumerable.Range(0, 100_000).Select(_ => (l_乱数.Next(0, 200), l_乱数.Next(2) == 0, l_乱数.Next(-500, 500))).ToList();
             var l_既定 = new Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int>();
             var l_新 = new Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int>(配置候補比較器.C_既定);
-            for (var i = 0; i < 60_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 60_000; l_インデックス++)
             {
-                l_既定[l_キー群[i]] = i;
-                l_新[l_キー群[i]] = i;
+                l_既定[l_キー群[l_インデックス]] = l_インデックス;
+                l_新[l_キー群[l_インデックス]] = l_インデックス;
             }
 
-            for (var i = 0; i < 60_000; i += 3)
+            for (var l_インデックス = 0; l_インデックス < 60_000; l_インデックス += 3)
             {
-                _ = l_既定.Remove(l_キー群[i]);
-                _ = l_新.Remove(l_キー群[i]);
+                _ = l_既定.Remove(l_キー群[l_インデックス]);
+                _ = l_新.Remove(l_キー群[l_インデックス]);
             }
 
-            for (var i = 60_000; i < l_キー群.Count; i++)
+            for (var l_キー群の番号 = 60_000; l_キー群の番号 < l_キー群.Count; l_キー群の番号++)
             {
-                l_既定[l_キー群[i]] = i;
-                l_新[l_キー群[i]] = i;
+                l_既定[l_キー群[l_キー群の番号]] = l_キー群の番号;
+                l_新[l_キー群[l_キー群の番号]] = l_キー群の番号;
             }
 
             Assert.Equal(l_既定.Keys.ToList(), l_新.Keys.ToList());

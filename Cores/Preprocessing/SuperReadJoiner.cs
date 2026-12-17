@@ -129,23 +129,23 @@ namespace Tsumiki.Cores.Preprocessing
 
                         : l_引き継ぎ;
                     });
-                    for (var i = 0; i < l_件数; i++)
+                    for (var l_件数の番号 = 0; l_件数の番号 < l_件数; l_件数の番号++)
                     {
-                        l_曖昧で捨てた数 += l_統合結果群[i].A_曖昧で捨てた数;
-                        if (l_統合結果群[i].A_配列 is not { } l_配列)
+                        l_曖昧で捨てた数 += l_統合結果群[l_件数の番号].A_曖昧で捨てた数;
+                        if (l_統合結果群[l_件数の番号].A_配列 is not { } l_配列)
                         {
                             continue;
                         }
 
                         l_統合数++;
-                        if (l_統合結果群[i].A_Is重なり結合)
+                        if (l_統合結果群[l_件数の番号].A_Is重なり結合)
                         {
                             l_重なり結合数++;
                             l_書き出し?.V_書き込み(FormattableString.Invariant($"@F{l_重なり結合数}"), l_配列, new string(C_合成リードのクオリティ, l_配列.Length));
                             continue;
                         }
 
-                        yield return l_引き継ぎ群[i]!;
+                        yield return l_引き継ぎ群[l_件数の番号]!;
                     }
 
                     var l_区切り = (ulong)l_総ペア数 / Consts.進捗ログ間隔;
@@ -393,9 +393,9 @@ namespace Tsumiki.Cores.Preprocessing
         {
             var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
             var l_カバレッジ = new int[p_配列.Length - p_k長 + 1];
-            for (var i = 0; i < l_カバレッジ.Length; i++)
+            for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
             {
-                l_カバレッジ[i] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長)));
+                l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
             }
 
             return new 引き継ぎ配列(p_配列, l_カバレッジ, p_k長);

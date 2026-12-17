@@ -232,16 +232,16 @@ namespace Tsumiki.Cores.Mapping
         public Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int> Get_候補数(string p_リード)
         {
             Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int> l_候補数 = new(配置候補比較器.C_既定);
-            for (var i = 0; i + C_種長 <= p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 + C_種長 <= p_リード.Length; l_リードの位置++)
             {
-                if (!KmerPacking.Is成功_パック(p_リード, i, C_種長, out var l_種) || !this._種索引.TryGetValue(l_種, out var l_ヒット群))
+                if (!KmerPacking.Is成功_パック(p_リード, l_リードの位置, C_種長, out var l_種) || !this._種索引.TryGetValue(l_種, out var l_ヒット群))
                 {
                     continue;
                 }
 
                 foreach (var l_ヒット in l_ヒット群)
                 {
-                    var l_リード位置 = l_ヒット.A_Is逆鎖 ? p_リード.Length - i - C_種長 : i;
+                    var l_リード位置 = l_ヒット.A_Is逆鎖 ? p_リード.Length - l_リードの位置 - C_種長 : l_リードの位置;
                     var l_候補 = (l_ヒット.A_配列番号, l_ヒット.A_Is逆鎖, l_ヒット.A_参照位置 - l_リード位置);
                     l_候補数[l_候補] = l_候補数.GetValueOrDefault(l_候補) + 1;
                 }
@@ -294,18 +294,18 @@ namespace Tsumiki.Cores.Mapping
                 l_前の削除得点.Clear();
                 l_前の挿入得点.Fill(l_最小値);
                 l_経路[..l_列数].Clear();
-                for (var i = 1; i <= l_行数; i++)
+                for (var l_行 = 1; l_行 <= l_行数; l_行++)
                 {
-                    var l_中心 = i + C_帯域幅;
-                    var l_初期化左 = i == l_行数 ? 0 : Math.Max(0, l_中心 - (C_帯域幅 * 2) - 1);
-                    var l_初期化右 = i == l_行数 ? l_幅 : Math.Min(l_幅, l_中心 + (C_帯域幅 * 2) + 1);
-                    var l_行頭 = i * l_列数;
+                    var l_中心 = l_行 + C_帯域幅;
+                    var l_初期化左 = l_行 == l_行数 ? 0 : Math.Max(0, l_中心 - (C_帯域幅 * 2) - 1);
+                    var l_初期化右 = l_行 == l_行数 ? l_幅 : Math.Min(l_幅, l_中心 + (C_帯域幅 * 2) + 1);
+                    var l_行頭 = l_行 * l_列数;
                     var l_初期化幅 = Math.Max(0, l_初期化右 - l_初期化左 + 1);
                     l_経路.Slice(l_行頭 + Math.Min(l_初期化左, l_幅), l_初期化幅).Clear();
                     l_経路[l_行頭] = 1;
                     var l_左 = Math.Max(1, l_中心 - C_帯域幅 * 2);
                     var l_右 = Math.Min(l_幅, l_中心 + C_帯域幅 * 2);
-                    if (i == l_行数)
+                    if (l_行 == l_行数)
                     {
                         l_今の得点.Fill(l_最小値);
                         l_今の挿入得点.Fill(l_最小値);
@@ -318,10 +318,10 @@ namespace Tsumiki.Cores.Mapping
                         V_埋める_帯の外(l_今の削除得点, l_左, l_右, l_幅, l_最小値);
                     }
 
-                    l_今の得点[0] = C_ギャップ開始罰点 + (i - 1) * C_ギャップ延長罰点;
+                    l_今の得点[0] = C_ギャップ開始罰点 + (l_行 - 1) * C_ギャップ延長罰点;
                     l_今の挿入得点[0] = l_今の得点[0];
-                    Debug.Assert(i - 1 < l_照合リード.Length);
-                    var l_リード塩基 = Unsafe.Add(ref Unsafe.AsRef(in l_r_照合リード), i - 1);
+                    Debug.Assert(l_行 - 1 < l_照合リード.Length);
+                    var l_リード塩基 = Unsafe.Add(ref Unsafe.AsRef(in l_r_照合リード), l_行 - 1);
                     var l_参照帯 = l_参照.AsSpan(l_開始, l_幅);
                     var l_経路行 = l_経路.Slice(l_行頭, l_列数);
                     var l_斜めの得点 = l_左 - 1 < l_列数 ? l_前の得点[l_左 - 1] : 0;
@@ -337,17 +337,17 @@ namespace Tsumiki.Cores.Mapping
                     ref var l_r_今の削除得点 = ref MemoryMarshal.GetReference(l_今の削除得点);
                     ref readonly var l_r_参照帯 = ref MemoryMarshal.GetReference(l_参照帯);
                     ref var l_r_経路行 = ref MemoryMarshal.GetReference(l_経路行);
-                    for (var j = l_左; j <= l_右; j++)
+                    for (var l_インデックス = l_左; l_インデックス <= l_右; l_インデックス++)
                     {
-                        var l_上の得点 = Unsafe.Add(ref l_r_前の得点, j);
-                        var l_対角 = l_斜めの得点 + (l_リード塩基 == Unsafe.Add(ref Unsafe.AsRef(in l_r_参照帯), j - 1) ? C_一致得点 : C_不一致罰点);
-                        var l_挿入 = Math.Max(l_上の得点 + C_ギャップ開始罰点, Unsafe.Add(ref l_r_前の挿入得点, j) + C_ギャップ延長罰点);
+                        var l_上の得点 = Unsafe.Add(ref l_r_前の得点, l_インデックス);
+                        var l_対角 = l_斜めの得点 + (l_リード塩基 == Unsafe.Add(ref Unsafe.AsRef(in l_r_参照帯), l_インデックス - 1) ? C_一致得点 : C_不一致罰点);
+                        var l_挿入 = Math.Max(l_上の得点 + C_ギャップ開始罰点, Unsafe.Add(ref l_r_前の挿入得点, l_インデックス) + C_ギャップ延長罰点);
                         var l_削除 = Math.Max(l_左の得点 + C_ギャップ開始罰点, l_左の削除得点 + C_ギャップ延長罰点);
                         var l_得点 = Math.Max(l_対角, Math.Max(l_挿入, l_削除));
-                        Unsafe.Add(ref l_r_今の挿入得点, j) = l_挿入;
-                        Unsafe.Add(ref l_r_今の削除得点, j) = l_削除;
-                        Unsafe.Add(ref l_r_今の得点, j) = l_得点;
-                        Unsafe.Add(ref l_r_経路行, j) = l_得点 == l_対角 ? (byte)0 : l_得点 == l_挿入 ? (byte)1 : (byte)2;
+                        Unsafe.Add(ref l_r_今の挿入得点, l_インデックス) = l_挿入;
+                        Unsafe.Add(ref l_r_今の削除得点, l_インデックス) = l_削除;
+                        Unsafe.Add(ref l_r_今の得点, l_インデックス) = l_得点;
+                        Unsafe.Add(ref l_r_経路行, l_インデックス) = l_得点 == l_対角 ? (byte)0 : l_得点 == l_挿入 ? (byte)1 : (byte)2;
                         l_斜めの得点 = l_上の得点;
                         l_左の得点 = l_得点;
                         l_左の削除得点 = l_削除;
@@ -365,29 +365,29 @@ namespace Tsumiki.Cores.Mapping
                 }
 
                 var l_末尾 = 0;
-                for (var j = 1; j <= l_幅; j++)
+                for (var l_インデックス = 1; l_インデックス <= l_幅; l_インデックス++)
                 {
-                    if (l_前の得点[j] > l_前の得点[l_末尾])
+                    if (l_前の得点[l_インデックス] > l_前の得点[l_末尾])
                     {
-                        l_末尾 = j;
+                        l_末尾 = l_インデックス;
                     }
                 }
 
                 var l_最終スコア = l_前の得点[l_末尾];
                 List<整列位置> l_位置群 = [];
-                for (var i = l_照合リード.Length; i > 0;)
+                for (var l_照合リードの位置 = l_照合リード.Length; l_照合リードの位置 > 0;)
                 {
-                    var l_経路種別 = l_経路[i * (l_幅 + 1) + l_末尾];
+                    var l_経路種別 = l_経路[l_照合リードの位置 * (l_幅 + 1) + l_末尾];
                     if (l_経路種別 == 0)
                     {
-                        var l_リード位置 = p_候補.A_Is逆鎖 ? p_リード.Length - i : i - 1;
+                        var l_リード位置 = p_候補.A_Is逆鎖 ? p_リード.Length - l_照合リードの位置 : l_照合リードの位置 - 1;
                         l_位置群.Add(new 整列位置(l_リード位置, l_開始 + l_末尾 - 1));
-                        i--;
+                        l_照合リードの位置--;
                         l_末尾--;
                     }
                     else if (l_経路種別 == 1)
                     {
-                        i--;
+                        l_照合リードの位置--;
                     }
                     else
                     {
@@ -445,18 +445,18 @@ namespace Tsumiki.Cores.Mapping
         /// </summary>
         private void V_構築_種索引()
         {
-            for (var i = 0; i < this._参照配列群.Count; i++)
+            for (var l_参照配列群の番号 = 0; l_参照配列群の番号 < this._参照配列群.Count; l_参照配列群の番号++)
             {
-                var l_配列 = this._参照配列群[i];
-                for (var j = 0; j + C_種長 <= l_配列.Length; j += C_種間隔)
+                var l_配列 = this._参照配列群[l_参照配列群の番号];
+                for (var l_配列の位置 = 0; l_配列の位置 + C_種長 <= l_配列.Length; l_配列の位置 += C_種間隔)
                 {
-                    if (!KmerPacking.Is成功_パック(l_配列, j, C_種長, out var l_順鎖))
+                    if (!KmerPacking.Is成功_パック(l_配列, l_配列の位置, C_種長, out var l_順鎖))
                     {
                         continue;
                     }
 
-                    this.V_登録_種(l_順鎖, new 種ヒット(i, j, false));
-                    this.V_登録_種(KmerPacking.Get_逆相補(l_順鎖, C_種長), new 種ヒット(i, j, true));
+                    this.V_登録_種(l_順鎖, new 種ヒット(l_参照配列群の番号, l_配列の位置, false));
+                    this.V_登録_種(KmerPacking.Get_逆相補(l_順鎖, C_種長), new 種ヒット(l_参照配列群の番号, l_配列の位置, true));
                 }
             }
         }
@@ -531,9 +531,9 @@ namespace Tsumiki.Cores.Mapping
             }
 
             var l_位置群 = new List<整列位置>(l_長さ);
-            for (var i = 1; i <= l_長さ; i++)
+            for (var l_位置 = 1; l_位置 <= l_長さ; l_位置++)
             {
-                l_位置群.Add(new 整列位置(p_候補.A_Is逆鎖 ? p_リード.Length - i : i - 1, p_候補.A_対角線 + i - 1));
+                l_位置群.Add(new 整列位置(p_候補.A_Is逆鎖 ? p_リード.Length - l_位置 : l_位置 - 1, p_候補.A_対角線 + l_位置 - 1));
             }
 
             return new リード配置(p_候補.A_配列番号, p_候補.A_Is逆鎖, l_長さ * C_一致得点, 0, l_位置群);

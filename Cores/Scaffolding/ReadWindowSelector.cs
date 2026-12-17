@@ -67,31 +67,31 @@ namespace Tsumiki.Cores.Scaffolding
         {
             Dictionary<string, int> l_数の表 = [];
             List<(int A_番号, int A_最少)> l_満たす形群 = [];
-            for (var i = 0; i < p_形群.Count; i++)
+            for (var l_形群の番号 = 0; l_形群の番号 < p_形群.Count; l_形群の番号++)
             {
-                if (Get_窓群(p_形群[i], p_窓長).Any(x => Get_窓の出現数(x, l_数の表, p_索引) < C_支持数の下限))
+                if (Get_窓群(p_形群[l_形群の番号], p_窓長).Any(x => Get_窓の出現数(x, l_数の表, p_索引) < C_支持数の下限))
                 {
                     continue;
                 }
 
                 var l_Is満たす = true;
                 var l_最少 = int.MaxValue;
-                for (var j = 0; j < p_形群.Count && l_Is満たす; j++)
+                for (var l_インデックス = 0; l_インデックス < p_形群.Count && l_Is満たす; l_インデックス++)
                 {
-                    if (j == i)
+                    if (l_インデックス == l_形群の番号)
                     {
                         continue;
                     }
 
-                    string[] l_相手だけの窓群 = [.. Get_窓群(p_形群[j], p_窓長).Where(x => !p_広い形群[i].Contains(x, StringComparison.Ordinal))];
+                    string[] l_相手だけの窓群 = [.. Get_窓群(p_形群[l_インデックス], p_窓長).Where(x => !p_広い形群[l_形群の番号].Contains(x, StringComparison.Ordinal))];
                     l_Is満たす = !l_相手だけの窓群.Any(x => Get_窓の出現数(x, l_数の表, p_索引) > 0)
-                        && (l_相手だけの窓群.Length >= C_窓の下限数 || Get_窓群(p_形群[i], p_窓長).Any(x => !p_広い形群[j].Contains(x, StringComparison.Ordinal)));
+                        && (l_相手だけの窓群.Length >= C_窓の下限数 || Get_窓群(p_形群[l_形群の番号], p_窓長).Any(x => !p_広い形群[l_インデックス].Contains(x, StringComparison.Ordinal)));
                     l_最少 = Math.Min(l_最少, l_相手だけの窓群.Length);
                 }
 
                 if (l_Is満たす)
                 {
-                    l_満たす形群.Add((i, l_最少));
+                    l_満たす形群.Add((l_形群の番号, l_最少));
                 }
             }
 

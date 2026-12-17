@@ -111,13 +111,13 @@ namespace Tsumiki.Core
             var l_逆相補群 = new string[l_配列群.Length];
             _ = Parallel.For(0, l_配列群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, n => l_逆相補群[n] = Util.V_逆相補(l_配列群[n]));
             var l_短すぎるunitig数 = 0;
-            for (var n = 0; n < l_配列群.Length; n++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < l_配列群.Length; l_配列群の番号++)
             {
-                var l_ID = n + 1;
-                this._unitig長[l_ID] = l_配列群[n].Length;
-                this._unitig配列.Add(l_配列群[n]);
-                this._unitig配列.Add(l_逆相補群[n]);
-                if (l_配列群[n].Length < l_k長)
+                var l_ID = l_配列群の番号 + 1;
+                this._unitig長[l_ID] = l_配列群[l_配列群の番号].Length;
+                this._unitig配列.Add(l_配列群[l_配列群の番号]);
+                this._unitig配列.Add(l_逆相補群[l_配列群の番号]);
+                if (l_配列群[l_配列群の番号].Length < l_k長)
                 {
                     l_短すぎるunitig数++;
                 }
@@ -178,11 +178,11 @@ namespace Tsumiki.Core
             var l_ローカル隣接 = new Dictionary<(int, int), ulong>[l_スレッド数];
             var l_ローカル経路 = new Dictionary<経路キー, ulong>[l_スレッド数];
             var l_作業域 = new リード走査作業域[l_スレッド数];
-            for (var i = 0; i < l_スレッド数; i++)
+            for (var l_スレッド = 0; l_スレッド < l_スレッド数; l_スレッド++)
             {
-                l_ローカル隣接[i] = [];
-                l_ローカル経路[i] = [];
-                l_作業域[i] = new リード走査作業域();
+                l_ローカル隣接[l_スレッド] = [];
+                l_ローカル経路[l_スレッド] = [];
+                l_作業域[l_スレッド] = new リード走査作業域();
             }
 
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, 塩基列控え.Get_塩基列(p_リードパス), (l_リード, l_ワーカー番号) => this.V_処理_1リード(l_リード, l_ローカル隣接[l_ワーカー番号], l_ローカル経路[l_ワーカー番号], l_作業域[l_ワーカー番号]));
@@ -206,15 +206,15 @@ namespace Tsumiki.Core
             var l_ローカルペア経路 = new Dictionary<(int, int), List<int>>[l_スレッド数];
             var l_ローカル同一向き標本 = new List<int>[l_スレッド数];
             var l_ローカル逆向き標本 = new List<int>[l_スレッド数];
-            for (var i = 0; i < l_スレッド数; i++)
+            for (var l_スレッド = 0; l_スレッド < l_スレッド数; l_スレッド++)
             {
-                l_ローカル隣接[i] = [];
-                l_ローカル経路[i] = [];
-                l_作業域1[i] = new リード走査作業域();
-                l_作業域2[i] = new リード走査作業域();
-                l_ローカルペア経路[i] = [];
-                l_ローカル同一向き標本[i] = [];
-                l_ローカル逆向き標本[i] = [];
+                l_ローカル隣接[l_スレッド] = [];
+                l_ローカル経路[l_スレッド] = [];
+                l_作業域1[l_スレッド] = new リード走査作業域();
+                l_作業域2[l_スレッド] = new リード走査作業域();
+                l_ローカルペア経路[l_スレッド] = [];
+                l_ローカル同一向き標本[l_スレッド] = [];
+                l_ローカル逆向き標本[l_スレッド] = [];
             }
 
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, Get_ペアリード列(p_順リードのパス, p_逆リードのパス), (l_ペア, l_ワーカー番号) => this.V_処理_1ペア(l_ペア.A_順リード, l_ペア.A_逆リード, l_ローカル隣接[l_ワーカー番号], l_ローカル経路[l_ワーカー番号], l_作業域1[l_ワーカー番号], l_作業域2[l_ワーカー番号], l_ローカルペア経路[l_ワーカー番号], l_ローカル同一向き標本[l_ワーカー番号], l_ローカル逆向き標本[l_ワーカー番号]));
@@ -469,9 +469,9 @@ namespace Tsumiki.Core
 
             var l_並び1 = CollectionsMarshal.AsSpan(p_経路1);
             var l_並び2 = l_比較長 <= 64 ? stackalloc int[l_比較長] : new int[l_比較長];
-            for (var i = 0; i < l_比較長; i++)
+            for (var l_位置 = 0; l_位置 < l_比較長; l_位置++)
             {
-                l_並び2[i] = -p_経路2[l_比較長 - 1 - i];
+                l_並び2[l_位置] = -p_経路2[l_比較長 - 1 - l_位置];
             }
 
             var l_重なり = Get_並びの重なり(l_並び1, l_並び2);
@@ -529,12 +529,12 @@ namespace Tsumiki.Core
         /// <returns></returns>
         private static bool Has重複unitig(ReadOnlySpan<int> p_並び)
         {
-            for (var i = 0; i < p_並び.Length; i++)
+            for (var l_並びの番号 = 0; l_並びの番号 < p_並び.Length; l_並びの番号++)
             {
-                var l_並び1 = Math.Abs(p_並び[i]);
-                for (var j = i + 1; j < p_並び.Length; j++)
+                var l_並び1 = Math.Abs(p_並び[l_並びの番号]);
+                for (var l_インデックス = l_並びの番号 + 1; l_インデックス < p_並び.Length; l_インデックス++)
                 {
-                    var l_並び2 = Math.Abs(p_並び[j]);
+                    var l_並び2 = Math.Abs(p_並び[l_インデックス]);
                     if (l_並び1 == l_並び2)
                     {
                         return true;
@@ -605,22 +605,22 @@ namespace Tsumiki.Core
             var l_最良 = 0;
             var l_最多得票 = 0;
             var l_最良の終端 = 0;
-            for (var s = 0; s < l_経路.Count; s++)
+            for (var l_経路の番号 = 0; l_経路の番号 < l_経路.Count; l_経路の番号++)
             {
                 var l_合計 = 0;
                 var l_最後の終端 = 0;
-                for (var t = 0; t < l_経路.Count; t++)
+                for (var l_インデックス = 0; l_インデックス < l_経路.Count; l_インデックス++)
                 {
-                    if (l_経路[t] == l_経路[s])
+                    if (l_経路[l_インデックス] == l_経路[l_経路の番号])
                     {
-                        l_合計 += l_票数[t];
-                        l_最後の終端 = l_終端位置[t];
+                        l_合計 += l_票数[l_インデックス];
+                        l_最後の終端 = l_終端位置[l_インデックス];
                     }
                 }
 
                 if (l_合計 > l_最多得票)
                 {
-                    l_最良 = l_経路[s];
+                    l_最良 = l_経路[l_経路の番号];
                     l_最多得票 = l_合計;
                     l_最良の終端 = l_最後の終端;
                 }

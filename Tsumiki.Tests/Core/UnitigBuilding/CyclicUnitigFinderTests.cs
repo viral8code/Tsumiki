@@ -155,9 +155,9 @@ namespace Tsumiki.Tests.Core
             )
             {
                 var l_二周 = (l_環状 + l_環状).Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i < l_環状.Length; i++)
+                for (var l_環状の位置 = 0; l_環状の位置 < l_環状.Length; l_環状の位置++)
                 {
-                    V_登録(l_インデックス, l_二周.AsSpan(i, C_k長));
+                    V_登録(l_インデックス, l_二周.AsSpan(l_環状の位置, C_k長));
                 }
             }
 
@@ -202,18 +202,18 @@ namespace Tsumiki.Tests.Core
             if (p_環状配列 is { } l_環状)
             {
                 var l_二周 = (l_環状 + l_環状).Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i < l_環状.Length; i++)
+                for (var l_環状の位置 = 0; l_環状の位置 < l_環状.Length; l_環状の位置++)
                 {
-                    V_登録(l_インデックス, l_二周.AsSpan(i, C_k長));
+                    V_登録(l_インデックス, l_二周.AsSpan(l_環状の位置, C_k長));
                 }
             }
 
             if (p_線状配列 is { } l_線状)
             {
                 var l_塩基列 = l_線状.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + C_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    V_登録(l_インデックス, l_塩基列.AsSpan(i, C_k長));
+                    V_登録(l_インデックス, l_塩基列.AsSpan(l_塩基列の位置, C_k長));
                 }
             }
 

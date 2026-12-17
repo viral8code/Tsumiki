@@ -78,9 +78,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 l_配列.Add(0);
                 byte l_次の塩基 = 0;
                 var l_候補数 = 0;
-                for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+                for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
                 {
-                    l_配列[^1] = i;
+                    l_配列[^1] = l_塩基;
                     if (this._kmerインデックス.Haskmer(CollectionsMarshal.AsSpan(l_配列)[(l_配列.Count - l_k長)..]))
                     {
                         l_候補数++;
@@ -89,7 +89,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                             break;
                         }
 
-                        l_次の塩基 = i;
+                        l_次の塩基 = l_塩基;
                     }
                 }
 

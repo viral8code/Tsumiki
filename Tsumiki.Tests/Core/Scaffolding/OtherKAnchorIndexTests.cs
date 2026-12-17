@@ -186,9 +186,9 @@ namespace Tsumiki.Tests.Core
             var l_連結 = string.Join(C_区切り, l_ほかのk群);
             var l_表 = new OtherKAnchorIndex(l_ほかのk群, l_ほかのk群);
 
-            for (var i = 0; i + C_錨長 <= l_連結.Length; i++)
+            for (var l_連結の位置 = 0; l_連結の位置 + C_錨長 <= l_連結.Length; l_連結の位置++)
             {
-                var l_文字列 = l_連結.Substring(i, C_錨長);
+                var l_文字列 = l_連結.Substring(l_連結の位置, C_錨長);
                 Assert.Equal(Get_探した位置群(l_連結, l_文字列), l_表.Get_位置群(l_文字列));
                 if (l_文字列.AsSpan().IndexOfAnyExcept(Consts.塩基文字) < 0)
                 {

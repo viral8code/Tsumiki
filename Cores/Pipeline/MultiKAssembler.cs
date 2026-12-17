@@ -271,9 +271,9 @@ namespace Tsumiki.Cores.Pipeline
 
             var l_比 = Math.Pow((double)l_上限 / l_下限, 1D / (Consts.マルチkで試す個数 - 1));
             var l_候補 = new SortedSet<int>();
-            for (var i = 0; i < Consts.マルチkで試す個数; i++)
+            for (var l_マルチkで試す個数の番号 = 0; l_マルチkで試す個数の番号 < Consts.マルチkで試す個数; l_マルチkで試す個数の番号++)
             {
-                _ = l_候補.Add(Get_奇数((int)Math.Round(l_下限 * Math.Pow(l_比, i))));
+                _ = l_候補.Add(Get_奇数((int)Math.Round(l_下限 * Math.Pow(l_比, l_マルチkで試す個数の番号))));
             }
 
             return [.. l_候補];
@@ -447,9 +447,9 @@ namespace Tsumiki.Cores.Pipeline
             return (p_配列, p_位置) =>
             {
                 Span<byte> l_kmer = stackalloc byte[p_アンカーk長];
-                for (var i = 0; i < p_アンカーk長; i++)
+                for (var l_位置 = 0; l_位置 < p_アンカーk長; l_位置++)
                 {
-                    l_kmer[i] = Util.Get_塩基ID(p_配列[p_位置 + i]);
+                    l_kmer[l_位置] = Util.Get_塩基ID(p_配列[p_位置 + l_位置]);
                 }
 
                 return KmerHistogram.Get_期待コピー数(p_アンカー.Get_カバレッジ(l_kmer), p_解析.A_単一コピー基準値, p_解析.A_単一コピー上限);

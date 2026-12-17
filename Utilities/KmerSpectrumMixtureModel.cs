@@ -101,10 +101,10 @@ namespace Tsumiki.Utilities
 
             var l_出現回数 = new double[l_走査上限];
             var l_頻度 = new double[l_走査上限];
-            for (var i = 0; i < l_走査上限; i++)
+            for (var l_インデックス = 0; l_インデックス < l_走査上限; l_インデックス++)
             {
-                l_出現回数[i] = i + 1;
-                l_頻度[i] = p_ヒストグラム.GetValueOrDefault((ulong)(i + 1), 0L);
+                l_出現回数[l_インデックス] = l_インデックス + 1;
+                l_頻度[l_インデックス] = p_ヒストグラム.GetValueOrDefault((ulong)(l_インデックス + 1), 0L);
             }
 
             var l_総数 = l_頻度.Sum();
@@ -127,11 +127,11 @@ namespace Tsumiki.Utilities
 
             var l_事後誤り確率 = Get_事後誤り確率(l_出現回数, l_log階乗, l_採用.A_誤り平均, l_採用.A_誤り混合比, l_採用.A_λ, Get_コピー数別混合比(l_採用.A_コピー数減衰率), l_採用.A_過分散);
             ulong? l_カットオフ = null;
-            for (var i = 0; i < l_走査上限; i++)
+            for (var l_インデックス = 0; l_インデックス < l_走査上限; l_インデックス++)
             {
-                if (l_事後誤り確率[i] < C_有意水準)
+                if (l_事後誤り確率[l_インデックス] < C_有意水準)
                 {
-                    l_カットオフ = (ulong)l_出現回数[i];
+                    l_カットオフ = (ulong)l_出現回数[l_インデックス];
                     break;
                 }
             }
@@ -155,9 +155,9 @@ namespace Tsumiki.Utilities
         public static ulong Get_単調な信頼下限(IReadOnlyList<double> p_事後誤り確率, IReadOnlyList<double> p_頻度, ulong p_カットオフ)
         {
             var l_開始 = checked((int)Math.Max(0UL, p_カットオフ - 1UL));
-            for (var i = l_開始; i < p_事後誤り確率.Count && i < p_頻度.Count; i++)
+            for (var l_事後誤り確率の番号 = l_開始; l_事後誤り確率の番号 < p_事後誤り確率.Count && l_事後誤り確率の番号 < p_頻度.Count; l_事後誤り確率の番号++)
             {
-                if (p_頻度[i] > 0D && p_事後誤り確率[i] >= C_有意水準)
+                if (p_頻度[l_事後誤り確率の番号] > 0D && p_事後誤り確率[l_事後誤り確率の番号] >= C_有意水準)
                 {
                     return ulong.MaxValue;
                 }
@@ -218,15 +218,15 @@ namespace Tsumiki.Utilities
         {
             var l_重み = new double[C_コピー数の上限];
             var l_合計 = 0D;
-            for (var k = 0; k < C_コピー数の上限; k++)
+            for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
             {
-                l_重み[k] = Math.Pow(p_コピー数減衰率, k);
-                l_合計 += l_重み[k];
+                l_重み[l_インデックス] = Math.Pow(p_コピー数減衰率, l_インデックス);
+                l_合計 += l_重み[l_インデックス];
             }
 
-            for (var k = 0; k < C_コピー数の上限; k++)
+            for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
             {
-                l_重み[k] /= l_合計;
+                l_重み[l_インデックス] /= l_合計;
             }
 
             return l_重み;
@@ -252,9 +252,9 @@ namespace Tsumiki.Utilities
             (p_出現回数, p_頻度) = Get_頻度のある区画(p_出現回数, p_頻度);
             var l_r誤り = new double[p_出現回数.Length];
             var l_rコピー = new double[C_コピー数の上限][];
-            for (var k = 0; k < C_コピー数の上限; k++)
+            for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
             {
-                l_rコピー[k] = new double[p_出現回数.Length];
+                l_rコピー[l_インデックス] = new double[p_出現回数.Length];
             }
 
             var l_前回対数尤度 = double.NegativeInfinity;
@@ -332,12 +332,12 @@ namespace Tsumiki.Utilities
         {
             List<double> l_出現回数 = [];
             List<double> l_頻度 = [];
-            for (var i = 0; i < p_出現回数.Length; i++)
+            for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
             {
-                if (p_頻度[i] > 0D)
+                if (p_頻度[l_出現回数の番号] > 0D)
                 {
-                    l_出現回数.Add(p_出現回数[i]);
-                    l_頻度.Add(p_頻度[i]);
+                    l_出現回数.Add(p_出現回数[l_出現回数の番号]);
+                    l_頻度.Add(p_頻度[l_出現回数の番号]);
                 }
             }
 
@@ -362,30 +362,30 @@ namespace Tsumiki.Utilities
                 var l_トリガンマ過分散 = SpecialFunctions.Get_トリガンマ(l_過分散);
                 var l_ディガンマ = new double[p_出現回数.Length];
                 var l_トリガンマ = new double[p_出現回数.Length];
-                for (var i = 0; i < p_出現回数.Length; i++)
+                for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
                 {
-                    l_ディガンマ[i] = SpecialFunctions.Get_ディガンマ(p_出現回数[i] + l_過分散) - l_ディガンマ過分散;
-                    l_トリガンマ[i] = SpecialFunctions.Get_トリガンマ(p_出現回数[i] + l_過分散) - l_トリガンマ過分散;
+                    l_ディガンマ[l_出現回数の番号] = SpecialFunctions.Get_ディガンマ(p_出現回数[l_出現回数の番号] + l_過分散) - l_ディガンマ過分散;
+                    l_トリガンマ[l_出現回数の番号] = SpecialFunctions.Get_トリガンマ(p_出現回数[l_出現回数の番号] + l_過分散) - l_トリガンマ過分散;
                 }
 
                 var l_勾配 = 0D;
                 var l_曲率 = 0D;
-                for (var k = 0; k < C_コピー数の上限; k++)
+                for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
                 {
-                    var l_μ = (k + 1) * p_λ;
+                    var l_μ = (l_インデックス + 1) * p_λ;
                     var l_和 = l_過分散 + l_μ;
                     var l_log比 = Math.Log(l_過分散 / l_和);
-                    for (var i = 0; i < p_出現回数.Length; i++)
+                    for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
                     {
-                        var l_重み = p_頻度[i] * p_rコピー[k][i];
+                        var l_重み = p_頻度[l_出現回数の番号] * p_rコピー[l_インデックス][l_出現回数の番号];
                         if (l_重み <= 0D)
                         {
                             continue;
                         }
 
-                        var l_c = p_出現回数[i];
-                        l_勾配 += l_重み * (l_ディガンマ[i] + l_log比 + ((l_μ - l_c) / l_和));
-                        l_曲率 += l_重み * (l_トリガンマ[i] + (1D / l_過分散) - (2D / l_和) + ((l_c - l_μ) / (l_和 * l_和)));
+                        var l_c = p_出現回数[l_出現回数の番号];
+                        l_勾配 += l_重み * (l_ディガンマ[l_出現回数の番号] + l_log比 + ((l_μ - l_c) / l_和));
+                        l_曲率 += l_重み * (l_トリガンマ[l_出現回数の番号] + (1D / l_過分散) - (2D / l_和) + ((l_c - l_μ) / (l_和 * l_和)));
                     }
                 }
 
@@ -422,10 +422,10 @@ namespace Tsumiki.Utilities
             var l_上限 = Math.Min(20, p_出現回数.Length);
             var l_重み合計 = 0D;
             var l_加重和 = 0D;
-            for (var i = 0; i < l_上限; i++)
+            for (var l_インデックス = 0; l_インデックス < l_上限; l_インデックス++)
             {
-                l_重み合計 += p_頻度[i];
-                l_加重和 += p_頻度[i] * p_出現回数[i];
+                l_重み合計 += p_頻度[l_インデックス];
+                l_加重和 += p_頻度[l_インデックス] * p_出現回数[l_インデックス];
             }
 
             return l_重み合計 > 0D ? Math.Max(1.5D, l_加重和 / l_重み合計) : 2.0D;
@@ -441,11 +441,11 @@ namespace Tsumiki.Utilities
         private static List<double> Get_初期λ候補(double[] p_出現回数, double[] p_頻度, int p_走査上限)
         {
             var l_極大インデックス = new List<int>();
-            for (var i = 1; i < p_走査上限 - 1; i++)
+            for (var l_インデックス = 1; l_インデックス < p_走査上限 - 1; l_インデックス++)
             {
-                if (p_頻度[i] > p_頻度[i - 1] && p_頻度[i] > p_頻度[i + 1] && p_頻度[i] > 0D)
+                if (p_頻度[l_インデックス] > p_頻度[l_インデックス - 1] && p_頻度[l_インデックス] > p_頻度[l_インデックス + 1] && p_頻度[l_インデックス] > 0D)
                 {
-                    l_極大インデックス.Add(i);
+                    l_極大インデックス.Add(l_インデックス);
                 }
             }
 
@@ -484,25 +484,25 @@ namespace Tsumiki.Utilities
             var l_項 = new double[1 + C_コピー数の上限];
             var (l_μ群, l_log混合比群) = Get_コピー数別の定数(p_λ, p_コピー数別混合比);
             var l_logガンマ過分散 = SpecialFunctions.Get_対数ガンマ(p_過分散);
-            for (var i = 0; i < p_出現回数.Length; i++)
+            for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
             {
-                var l_末尾配列 = p_出現回数[i];
+                var l_末尾配列 = p_出現回数[l_出現回数の番号];
                 l_項[0] = l_logw誤り + (l_末尾配列 - 1D) * l_log1マイナスp + l_logP;
-                for (var k = 1; k <= C_コピー数の上限; k++)
+                for (var l_インデックス = 1; l_インデックス <= C_コピー数の上限; l_インデックス++)
                 {
-                    l_項[k] = l_logw真 + l_log混合比群[k - 1] + Get_負の二項対数確率(l_末尾配列, l_μ群[k - 1], p_過分散, p_log階乗, p_logガンマ, l_logガンマ過分散);
+                    l_項[l_インデックス] = l_logw真 + l_log混合比群[l_インデックス - 1] + Get_負の二項対数確率(l_末尾配列, l_μ群[l_インデックス - 1], p_過分散, p_log階乗, p_logガンマ, l_logガンマ過分散);
                 }
 
                 var l_logP_c = Get_LogSumExp(l_項);
-                if (p_頻度[i] > 0D)
+                if (p_頻度[l_出現回数の番号] > 0D)
                 {
-                    l_対数尤度 += p_頻度[i] * l_logP_c;
+                    l_対数尤度 += p_頻度[l_出現回数の番号] * l_logP_c;
                 }
 
-                p_r誤り[i] = Math.Exp(l_項[0] - l_logP_c);
-                for (var k = 1; k <= C_コピー数の上限; k++)
+                p_r誤り[l_出現回数の番号] = Math.Exp(l_項[0] - l_logP_c);
+                for (var l_インデックス = 1; l_インデックス <= C_コピー数の上限; l_インデックス++)
                 {
-                    p_rコピー[k - 1][i] = Math.Exp(l_項[k] - l_logP_c);
+                    p_rコピー[l_インデックス - 1][l_出現回数の番号] = Math.Exp(l_項[l_インデックス] - l_logP_c);
                 }
             }
 
@@ -526,26 +526,26 @@ namespace Tsumiki.Utilities
         {
             var l_誤りの重み合計 = 0D;
             var l_誤りの加重カウント合計 = 0D;
-            for (var i = 0; i < p_出現回数.Length; i++)
+            for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
             {
-                var l_終点 = p_頻度[i] * p_r誤り[i];
+                var l_終点 = p_頻度[l_出現回数の番号] * p_r誤り[l_出現回数の番号];
                 l_誤りの重み合計 += l_終点;
-                l_誤りの加重カウント合計 += l_終点 * p_出現回数[i];
+                l_誤りの加重カウント合計 += l_終点 * p_出現回数[l_出現回数の番号];
             }
 
             var l_コピー別重み合計 = new double[C_コピー数の上限];
             var l_コピー別加重カウント合計 = new double[C_コピー数の上限];
             var l_ゲノム成分の重み合計 = 0D;
-            for (var k = 0; k < C_コピー数の上限; k++)
+            for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
             {
-                for (var i = 0; i < p_出現回数.Length; i++)
+                for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
                 {
-                    var l_終点 = p_頻度[i] * p_rコピー[k][i];
-                    l_コピー別重み合計[k] += l_終点;
-                    l_コピー別加重カウント合計[k] += l_終点 * p_出現回数[i];
+                    var l_終点 = p_頻度[l_出現回数の番号] * p_rコピー[l_インデックス][l_出現回数の番号];
+                    l_コピー別重み合計[l_インデックス] += l_終点;
+                    l_コピー別加重カウント合計[l_インデックス] += l_終点 * p_出現回数[l_出現回数の番号];
                 }
 
-                l_ゲノム成分の重み合計 += l_コピー別重み合計[k];
+                l_ゲノム成分の重み合計 += l_コピー別重み合計[l_インデックス];
             }
 
             if (l_誤りの重み合計 <= 0D || l_ゲノム成分の重み合計 <= 0D)
@@ -557,10 +557,10 @@ namespace Tsumiki.Utilities
             p_誤り平均 = Math.Max(1D, l_誤りの加重カウント合計 / l_誤りの重み合計);
             var l_分子 = 0D;
             var l_コピー数の加重合計 = 0D;
-            for (var k = 0; k < C_コピー数の上限; k++)
+            for (var l_インデックス = 0; l_インデックス < C_コピー数の上限; l_インデックス++)
             {
-                l_分子 += l_コピー別加重カウント合計[k];
-                l_コピー数の加重合計 += (k + 1) * l_コピー別重み合計[k];
+                l_分子 += l_コピー別加重カウント合計[l_インデックス];
+                l_コピー数の加重合計 += (l_インデックス + 1) * l_コピー別重み合計[l_インデックス];
             }
 
             if (l_コピー数の加重合計 <= 0D)
@@ -597,17 +597,17 @@ namespace Tsumiki.Utilities
             var (l_μ群, l_log混合比群) = Get_コピー数別の定数(p_λ, p_コピー数別混合比);
             var l_logガンマ = Get_logガンマテーブル(p_出現回数.Length, p_出現回数, p_過分散);
             var l_logガンマ過分散 = SpecialFunctions.Get_対数ガンマ(p_過分散);
-            for (var i = 0; i < p_出現回数.Length; i++)
+            for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Length; l_出現回数の番号++)
             {
-                var l_末尾配列 = p_出現回数[i];
+                var l_末尾配列 = p_出現回数[l_出現回数の番号];
                 l_項[0] = l_logw誤り + (l_末尾配列 - 1D) * l_log1マイナスp + l_logP;
-                for (var k = 1; k <= C_コピー数の上限; k++)
+                for (var l_インデックス = 1; l_インデックス <= C_コピー数の上限; l_インデックス++)
                 {
-                    l_項[k] = l_logw真 + l_log混合比群[k - 1] + Get_負の二項対数確率(l_末尾配列, l_μ群[k - 1], p_過分散, p_log階乗, l_logガンマ, l_logガンマ過分散);
+                    l_項[l_インデックス] = l_logw真 + l_log混合比群[l_インデックス - 1] + Get_負の二項対数確率(l_末尾配列, l_μ群[l_インデックス - 1], p_過分散, p_log階乗, l_logガンマ, l_logガンマ過分散);
                 }
 
                 var l_logP_c = Get_LogSumExp(l_項);
-                l_結果[i] = Math.Exp(l_項[0] - l_logP_c);
+                l_結果[l_出現回数の番号] = Math.Exp(l_項[0] - l_logP_c);
             }
 
             return l_結果;
@@ -623,10 +623,10 @@ namespace Tsumiki.Utilities
         {
             var l_μ群 = new double[C_コピー数の上限];
             var l_log混合比群 = new double[C_コピー数の上限];
-            for (var k = 1; k <= C_コピー数の上限; k++)
+            for (var l_インデックス = 1; l_インデックス <= C_コピー数の上限; l_インデックス++)
             {
-                l_μ群[k - 1] = k * p_λ;
-                l_log混合比群[k - 1] = Math.Log(Math.Max(1e-300D, p_コピー数別混合比[k - 1]));
+                l_μ群[l_インデックス - 1] = l_インデックス * p_λ;
+                l_log混合比群[l_インデックス - 1] = Math.Log(Math.Max(1e-300D, p_コピー数別混合比[l_インデックス - 1]));
             }
 
             return (l_μ群, l_log混合比群);
@@ -663,9 +663,9 @@ namespace Tsumiki.Utilities
         {
             var l_表 = new double[p_上限 + 1];
             l_表[0] = 0D;
-            for (var i = 1; i <= p_上限; i++)
+            for (var l_インデックス = 1; l_インデックス <= p_上限; l_インデックス++)
             {
-                l_表[i] = l_表[i - 1] + Math.Log(i);
+                l_表[l_インデックス] = l_表[l_インデックス - 1] + Math.Log(l_インデックス);
             }
 
             return l_表;

@@ -117,9 +117,9 @@ namespace Tsumiki.Cores.Polishing
             var l_訂正数 = p_Is訂正 ? V_書き換え([.. l_エントリ群.Select(static x => x.A_ID)], l_配列群, l_候補群, l_マッパー, l_リードのパス群, l_最大リード長.Max(), l_スレッド数) : 0L;
             using (var l_書き込み = new FastaWriter(p_出力パス))
             {
-                for (var i = 0; i < l_エントリ群.Count; i++)
+                for (var l_エントリ群の番号 = 0; l_エントリ群の番号 < l_エントリ群.Count; l_エントリ群の番号++)
                 {
-                    l_書き込み.V_書き込み(l_エントリ群[i].A_ID, new string(l_配列群[i]));
+                    l_書き込み.V_書き込み(l_エントリ群[l_エントリ群の番号].A_ID, new string(l_配列群[l_エントリ群の番号]));
                 }
             }
 
@@ -244,16 +244,16 @@ namespace Tsumiki.Cores.Polishing
         {
             var l_ヒストグラム = new long[C_深度ヒストグラムの上限 + 1];
             var l_総数 = 0L;
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                for (var l_位置 = 0; l_位置 < p_配列群[i].Length; l_位置++)
+                for (var l_位置 = 0; l_位置 < p_配列群[l_配列群の番号].Length; l_位置++)
                 {
-                    if (p_配列群[i][l_位置] == 'N')
+                    if (p_配列群[l_配列群の番号][l_位置] == 'N')
                     {
                         continue;
                     }
 
-                    var l_深度 = Get_深度(p_得票[i], l_位置);
+                    var l_深度 = Get_深度(p_得票[l_配列群の番号], l_位置);
                     if (l_深度 == 0)
                     {
                         continue;
@@ -310,10 +310,10 @@ namespace Tsumiki.Cores.Polishing
             List<ポリッシュの書き換え候補> l_候補群 = [];
             p_深度不足数 = 0L;
             p_評価位置数 = 0L;
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var l_配列 = p_配列群[i];
-                var l_票 = p_得票[i];
+                var l_配列 = p_配列群[l_配列群の番号];
+                var l_票 = p_得票[l_配列群の番号];
                 for (var l_位置 = 0; l_位置 < l_配列.Length; l_位置++)
                 {
                     if (l_配列[l_位置] == 'N')
@@ -352,7 +352,7 @@ namespace Tsumiki.Cores.Polishing
                         continue;
                     }
 
-                    l_候補群.Add(new ポリッシュの書き換え候補(i, l_位置, l_配列[l_位置], Util.Get_塩基文字(l_別の塩基ID), l_深度, l_別の塩基の得票, l_Is票が割れた));
+                    l_候補群.Add(new ポリッシュの書き換え候補(l_配列群の番号, l_位置, l_配列[l_位置], Util.Get_塩基文字(l_別の塩基ID), l_深度, l_別の塩基の得票, l_Is票が割れた));
                 }
             }
 
@@ -378,16 +378,16 @@ namespace Tsumiki.Cores.Polishing
             var l_止めた数 = 0;
             var l_票が割れた数 = 0;
             var l_票が割れて書き換えた数 = 0;
-            for (var i = 0; i < l_集計群.Count; i++)
+            for (var l_集計群の番号 = 0; l_集計群の番号 < l_集計群.Count; l_集計群の番号++)
             {
-                var l_集計 = l_集計群[i];
+                var l_集計 = l_集計群[l_集計群の番号];
                 var l_候補 = l_集計.A_候補;
                 var l_ID = p_ID群[l_候補.A_配列番号];
                 Logger.V_出力(メッセージID.ポリッシュの写しの見分け, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_集計.A_書き換える塩基の本数, l_集計.Get_連れた違いの数(true), l_集計.A_今の塩基の本数, l_集計.Get_連れた違いの数(false), l_集計.Get_連れた違いの表記(true), l_集計.Get_連れた違いの表記(false));
                 if (l_候補.A_Is票が割れた)
                 {
                     l_票が割れた数++;
-                    if (l_結果群[i].A_Is止める)
+                    if (l_結果群[l_集計群の番号].A_Is止める)
                     {
                         continue;
                     }
@@ -395,16 +395,16 @@ namespace Tsumiki.Cores.Polishing
                     Logger.V_出力(メッセージID.ポリッシュで票の割れた所を書き換えた, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_集計.Get_連れた違いの数(false, C_訂正に必要な深度, C_訂正に必要な占有率));
                     l_票が割れて書き換えた数++;
                 }
-                else if (l_結果群[i].A_Is止める)
+                else if (l_結果群[l_集計群の番号].A_Is止める)
                 {
                     Logger.V_出力(メッセージID.ポリッシュで別の写しとみて書き換えなかった所, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_候補.A_深度);
                     l_止めた数++;
                     continue;
                 }
 
-                if (l_結果群[i].A_揃わない候補の位置 >= 0)
+                if (l_結果群[l_集計群の番号].A_揃わない候補の位置 >= 0)
                 {
-                    Logger.V_出力(メッセージID.ポリッシュで写しが揃わず止めなかった所, l_ID, l_候補.A_位置, l_結果群[i].A_揃わない候補の位置);
+                    Logger.V_出力(メッセージID.ポリッシュで写しが揃わず止めなかった所, l_ID, l_候補.A_位置, l_結果群[l_集計群の番号].A_揃わない候補の位置);
                 }
 
                 Logger.V_出力(メッセージID.ポリッシュで書き換えた所, l_ID, l_候補.A_位置, l_候補.A_今の塩基, l_候補.A_書き換える塩基, l_候補.A_深度, l_候補.A_得票);

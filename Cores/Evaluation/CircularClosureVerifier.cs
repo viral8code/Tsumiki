@@ -70,9 +70,9 @@ namespace Tsumiki.Cores.Evaluation
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, _) => V_集計_接合支持(l_リード, l_接合窓, l_支持数));
             List<環状閉鎖検証結果> l_結果 = [];
-            for (var i = 0; i < l_対象.Count; i++)
+            for (var l_対象の番号 = 0; l_対象の番号 < l_対象.Count; l_対象の番号++)
             {
-                l_結果.Add(new 環状閉鎖検証結果(l_対象[i].A_ID, l_対象[i].A_長さ, l_支持数[i], C_閉じ目に必要なリード数));
+                l_結果.Add(new 環状閉鎖検証結果(l_対象[l_対象の番号].A_ID, l_対象[l_対象の番号].A_長さ, l_支持数[l_対象の番号], C_閉じ目に必要なリード数));
             }
 
             return l_結果;
@@ -119,19 +119,19 @@ namespace Tsumiki.Cores.Evaluation
             UInt128 l_逆鎖 = 0;
             var l_直近の曖昧位置 = -1;
             HashSet<int>? l_数えた配列 = null;
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_リード[i]);
+                var l_塩基ID = Util.Get_塩基ID(p_リード[l_リードの位置]);
                 var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
                 var l_コドン = (UInt128)(l_Is有効 ? l_塩基ID - 1 : 0);
                 l_順鎖 = ((l_順鎖 << 2) | l_コドン) & l_マスク;
                 l_逆鎖 = (l_逆鎖 >> 2) | ((l_コドン ^ 3) << l_最上位へ);
                 if (!l_Is有効)
                 {
-                    l_直近の曖昧位置 = i;
+                    l_直近の曖昧位置 = l_リードの位置;
                 }
 
-                var l_開始 = i - C_接合窓長 + 1;
+                var l_開始 = l_リードの位置 - C_接合窓長 + 1;
                 if (l_開始 < 0 || l_直近の曖昧位置 >= l_開始)
                 {
                     continue;

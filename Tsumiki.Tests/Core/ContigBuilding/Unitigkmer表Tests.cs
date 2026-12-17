@@ -54,7 +54,7 @@ namespace Tsumiki.Tests.Core
             }
 
             var l_乱数 = new Random(p_k長 + 1);
-            for (var i = 0; i < 2_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 2_000; l_インデックス++)
             {
                 var l_キー = new KmerKey(Get_乱数配列(p_k長, l_乱数).AsSpan());
                 Assert.Equal(l_辞書.TryGetValue(l_キー, out var l_値), l_表.TryGetValue(l_キー, out var l_表の値));
@@ -145,14 +145,14 @@ namespace Tsumiki.Tests.Core
         {
             var l_乱数 = new Random(p_種);
             List<string> l_順鎖群 = [];
-            for (var i = 0; i < 24; i++)
+            for (var l_インデックス = 0; l_インデックス < 24; l_インデックス++)
             {
                 l_順鎖群.Add(Get_乱数配列(l_乱数.Next(p_k長 - 5, (3 * p_k長) + 40), l_乱数));
             }
 
             var l_繰り返し = Get_乱数配列(p_k長 + 7, l_乱数);
             l_順鎖群.Add(Get_乱数配列(20, l_乱数) + l_繰り返し + Get_乱数配列(15, l_乱数) + l_繰り返し + Get_乱数配列(20, l_乱数));
-            for (var i = 0; i < 6; i++)
+            for (var l_インデックス = 0; l_インデックス < 6; l_インデックス++)
             {
                 var l_元 = l_順鎖群[l_乱数.Next(l_順鎖群.Count)];
                 if (l_元.Length < p_k長 + 5)
@@ -161,7 +161,7 @@ namespace Tsumiki.Tests.Core
                 }
 
                 var l_写し = l_元.Substring(l_乱数.Next(l_元.Length - p_k長 - 4), p_k長 + 4);
-                l_順鎖群.Add(Get_乱数配列(30, l_乱数) + (i % 2 == 0 ? l_写し : Util.V_逆相補(l_写し)) + Get_乱数配列(30, l_乱数));
+                l_順鎖群.Add(Get_乱数配列(30, l_乱数) + (l_インデックス % 2 == 0 ? l_写し : Util.V_逆相補(l_写し)) + Get_乱数配列(30, l_乱数));
             }
 
             List<string> l_配列群 = [string.Empty, string.Empty];

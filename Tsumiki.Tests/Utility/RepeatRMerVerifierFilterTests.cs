@@ -121,10 +121,10 @@ namespace Tsumiki.Tests.Utility
             File.WriteAllText(l_リードパス, $"@r1\n{l_正しい配列}\n+\n{new string('I', l_正しい配列.Length)}\n@r2\n{l_誤りの配列}\n+\n{new string('I', l_誤りの配列.Length)}\n");
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = l_正しい配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + C_アセンブリk長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_アセンブリk長 <= l_塩基列.Length; l_塩基列の位置++)
             {
-                l_索引.V_登録(l_塩基列.AsSpan(i, C_アセンブリk長));
-                l_索引.V_登録(l_塩基列.AsSpan(i, C_アセンブリk長));
+                l_索引.V_登録(l_塩基列.AsSpan(l_塩基列の位置, C_アセンブリk長));
+                l_索引.V_登録(l_塩基列.AsSpan(l_塩基列の位置, C_アセンブリk長));
             }
 
             l_索引.V_適用_カットオフ(2UL);
@@ -168,7 +168,7 @@ namespace Tsumiki.Tests.Utility
         /// <param name="p_回数"></param>
         private static void V_登録(TrustedKmerIndex p_索引, string p_kmer, int p_回数)
         {
-            for (var i = 0; i < p_回数; i++)
+            for (var l_回数の番号 = 0; l_回数の番号 < p_回数; l_回数の番号++)
             {
                 p_索引.V_登録(Get_塩基列(p_kmer));
             }

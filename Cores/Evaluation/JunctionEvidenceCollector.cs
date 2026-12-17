@@ -197,10 +197,10 @@ namespace Tsumiki.Cores.Evaluation
         {
             var l_数 = new int[p_差分.Length - 1];
             var l_累積 = 0;
-            for (var i = 0; i < l_数.Length; i++)
+            for (var l_数の番号 = 0; l_数の番号 < l_数.Length; l_数の番号++)
             {
-                l_累積 += p_差分[i];
-                l_数[i] = l_累積;
+                l_累積 += p_差分[l_数の番号];
+                l_数[l_数の番号] = l_累積;
             }
 
             return l_数;

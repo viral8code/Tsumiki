@@ -116,7 +116,7 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_2つのスレッドから1回ずつ印を付けても通る()
         {
-            for (var i = 0; i < C_並列の繰り返し数; i++)
+            for (var l_並列の繰り返し = 0; l_並列の繰り返し < C_並列の繰り返し数; l_並列の繰り返し++)
             {
                 var l_門 = new SingletonKmerGate(C_位置数);
                 using var l_そろえ = new Barrier(2);

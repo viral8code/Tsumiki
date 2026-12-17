@@ -86,12 +86,12 @@ namespace Tsumiki.Utilities
         /// </summary>
         public void V_吐き出し()
         {
-            for (var i = 0; i < this._束.Length; i++)
+            for (var l_束の番号 = 0; l_束の番号 < this._束.Length; l_束の番号++)
             {
-                if (this._件数[i] > 0)
+                if (this._件数[l_束の番号] > 0)
                 {
-                    this._索引.V_登録_パック済み群(i, this._束[i], this._件数[i], this._パック長);
-                    this._件数[i] = 0;
+                    this._索引.V_登録_パック済み群(l_束の番号, this._束[l_束の番号], this._件数[l_束の番号], this._パック長);
+                    this._件数[l_束の番号] = 0;
                 }
             }
         }

@@ -97,18 +97,18 @@ namespace Tsumiki.Cores.Evaluation
             }
 
             List<アセンブリ実行結果> l_結果 = [];
-            for (var i = 0; i < p_実行結果一覧.Count; i++)
+            for (var l_実行結果一覧の番号 = 0; l_実行結果一覧の番号 < p_実行結果一覧.Count; l_実行結果一覧の番号++)
             {
-                var l_この環 = l_写す環.Where(x => x.A_k長 == l_k別[i].A_k長).ToList();
+                var l_この環 = l_写す環.Where(x => x.A_k長 == l_k別[l_実行結果一覧の番号].A_k長).ToList();
                 var l_外すID群 = l_この環.SelectMany(x => x.A_断片ID群).ToHashSet();
-                List<(string A_ID, string A_配列)> l_配列群 = [.. l_k別[i].A_配列群.Where(x => !l_外すID群.Contains(x.A_ID)), .. l_この環.Select(x => x.A_環)];
-                if (l_配列群.SequenceEqual(l_元[i].A_配列群))
+                List<(string A_ID, string A_配列)> l_配列群 = [.. l_k別[l_実行結果一覧の番号].A_配列群.Where(x => !l_外すID群.Contains(x.A_ID)), .. l_この環.Select(x => x.A_環)];
+                if (l_配列群.SequenceEqual(l_元[l_実行結果一覧の番号].A_配列群))
                 {
-                    l_結果.Add(p_実行結果一覧[i]);
+                    l_結果.Add(p_実行結果一覧[l_実行結果一覧の番号]);
                     continue;
                 }
 
-                var l_ディレクトリ = Directory.CreateDirectory(Path.Combine(p_一時ディレクトリ, $"k{l_k別[i].A_k長}")).FullName;
+                var l_ディレクトリ = Directory.CreateDirectory(Path.Combine(p_一時ディレクトリ, $"k{l_k別[l_実行結果一覧の番号].A_k長}")).FullName;
                 var l_scaffoldパス = Path.Combine(l_ディレクトリ, C_接頭辞 + Consts.Scaffoldファイル名);
                 using (var l_書き込み = new FastaWriter(l_scaffoldパス))
                 {
@@ -120,7 +120,7 @@ namespace Tsumiki.Cores.Evaluation
 
                 var l_contigパス = Path.Combine(l_ディレクトリ, C_接頭辞 + AssemblyPipeline.C_Contigファイル名);
                 MultiKAssembler.V_書き出し_N分割(l_scaffoldパス, l_contigパス);
-                l_結果.Add(p_実行結果一覧[i] with
+                l_結果.Add(p_実行結果一覧[l_実行結果一覧の番号] with
                 {
                     A_contigパス = l_contigパス,
                     A_scaffoldパス = l_scaffoldパス,
@@ -154,12 +154,12 @@ namespace Tsumiki.Cores.Evaluation
 
             HashSet<(int, string)> l_結果 = [];
             var l_偽 = 0UL;
-            foreach (var c in Enumerable.Range(0, l_環群.Count).Where(x => (l_線状に含む >> x & 1UL) != 0UL).OrderByDescending(x => l_環群[x].A_k長))
+            foreach (var l_要素 in Enumerable.Range(0, l_環群.Count).Where(x => (l_線状に含む >> x & 1UL) != 0UL).OrderByDescending(x => l_環群[x].A_k長))
             {
-                if (!Has同じ環(l_目印.Values, l_種類数, c, Get_印(l_環群, x => x.A_k長 > l_環群[c].A_k長) & ~l_偽))
+                if (!Has同じ環(l_目印.Values, l_種類数, l_要素, Get_印(l_環群, x => x.A_k長 > l_環群[l_要素].A_k長) & ~l_偽))
                 {
-                    l_偽 |= 1UL << c;
-                    _ = l_結果.Add((l_環群[c].A_k長, l_環群[c].A_ID));
+                    l_偽 |= 1UL << l_要素;
+                    _ = l_結果.Add((l_環群[l_要素].A_k長, l_環群[l_要素].A_ID));
                 }
             }
 
@@ -181,9 +181,9 @@ namespace Tsumiki.Cores.Evaluation
 
             var (l_目印, l_種類数) = Get_目印(l_環群);
             var l_代表 = 0UL;
-            for (var c = 0; c < l_環群.Count; c++)
+            for (var l_環群の番号 = 0; l_環群の番号 < l_環群.Count; l_環群の番号++)
             {
-                l_代表 |= Has同じ環(l_目印.Values, l_種類数, c, l_代表) ? 0UL : 1UL << c;
+                l_代表 |= Has同じ環(l_目印.Values, l_種類数, l_環群の番号, l_代表) ? 0UL : 1UL << l_環群の番号;
             }
 
             List<(int, (string, string), List<string>)> l_結果 = [];
@@ -193,19 +193,19 @@ namespace Tsumiki.Cores.Evaluation
                 var l_対象 = l_配列群.Where(x => x.A_配列.Length <= l_環群.Max(y => y.A_配列.Length) + l_余り + l_k長).ToArray();
                 var l_当たり群 = new (int A_窓数, Dictionary<int, (int A_件数, HashSet<UInt128> A_kmer)> A_環別)[l_対象.Length];
                 _ = Parallel.For(0, l_対象.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, i => l_当たり群[i] = Get_当たり(l_対象[i].A_配列, l_目印, l_代表));
-                for (var c = 0; c < l_環群.Count; c++)
+                for (var l_環群の番号 = 0; l_環群の番号 < l_環群.Count; l_環群の番号++)
                 {
-                    var l_当たる番号群 = Enumerable.Range(0, l_対象.Length).Where(x => l_当たり群[x].A_環別.ContainsKey(c)).ToList();
-                    if (l_当たる番号群.Any(x => Is環状(l_対象[x].A_ID) && l_当たり群[x].A_環別[c].A_kmer.Count * 2 >= l_種類数[c]))
+                    var l_当たる番号群 = Enumerable.Range(0, l_対象.Length).Where(x => l_当たり群[x].A_環別.ContainsKey(l_環群の番号)).ToList();
+                    if (l_当たる番号群.Any(x => Is環状(l_対象[x].A_ID) && l_当たり群[x].A_環別[l_環群の番号].A_kmer.Count * 2 >= l_種類数[l_環群の番号]))
                     {
                         continue;
                     }
 
                     HashSet<UInt128> l_覆ったkmer = [];
-                    var l_断片群 = l_当たる番号群.Where(x => !Is環状(l_対象[x].A_ID) && l_当たり群[x].A_環別[c].A_件数 >= C_含むとみなす割合 * l_当たり群[x].A_窓数).OrderByDescending(x => l_対象[x].A_配列.Length).Where(x => Is追加(l_覆ったkmer, l_当たり群[x].A_環別[c].A_kmer)).ToList();
-                    if (l_覆ったkmer.Count >= C_含むとみなす割合 * l_種類数[c] && l_断片群.Sum(x => Math.Max(0, l_対象[x].A_配列.Length - l_k長 + 1)) <= l_環群[c].A_配列.Length + l_余り)
+                    var l_断片群 = l_当たる番号群.Where(x => !Is環状(l_対象[x].A_ID) && l_当たり群[x].A_環別[l_環群の番号].A_件数 >= C_含むとみなす割合 * l_当たり群[x].A_窓数).OrderByDescending(x => l_対象[x].A_配列.Length).Where(x => Is追加(l_覆ったkmer, l_当たり群[x].A_環別[l_環群の番号].A_kmer)).ToList();
+                    if (l_覆ったkmer.Count >= C_含むとみなす割合 * l_種類数[l_環群の番号] && l_断片群.Sum(x => Math.Max(0, l_対象[x].A_配列.Length - l_k長 + 1)) <= l_環群[l_環群の番号].A_配列.Length + l_余り)
                     {
-                        l_結果.Add((l_k長, ($"{Consts.補完配列の接頭辞}{l_環群[c].A_k長}_{l_環群[c].A_ID}", l_環群[c].A_配列), [.. l_断片群.Select(x => l_対象[x].A_ID)]));
+                        l_結果.Add((l_k長, ($"{Consts.補完配列の接頭辞}{l_環群[l_環群の番号].A_k長}_{l_環群[l_環群の番号].A_ID}", l_環群[l_環群の番号].A_配列), [.. l_断片群.Select(x => l_対象[x].A_ID)]));
                     }
                 }
             }
@@ -264,9 +264,9 @@ namespace Tsumiki.Cores.Evaluation
         private static (Dictionary<UInt128, ulong> A_目印, int[] A_種類数) Get_目印(List<(int A_k長, string A_ID, string A_配列)> p_環群)
         {
             Dictionary<UInt128, ulong> l_目印 = [];
-            for (var c = 0; c < p_環群.Count; c++)
+            for (var l_環群の番号 = 0; l_環群の番号 < p_環群.Count; l_環群の番号++)
             {
-                V_登録_環(l_目印, p_環群[c].A_配列, 1UL << c);
+                V_登録_環(l_目印, p_環群[l_環群の番号].A_配列, 1UL << l_環群の番号);
             }
 
             return (l_目印, [.. Enumerable.Range(0, p_環群.Count).Select(x => l_目印.Values.Count(y => (y >> x & 1UL) != 0UL))]);
@@ -283,9 +283,9 @@ namespace Tsumiki.Cores.Evaluation
         {
             var l_窓数 = 0;
             Dictionary<int, (int A_件数, HashSet<UInt128> A_kmer)> l_環別 = [];
-            for (var i = 0; i + C_照合するk長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_照合するk長 <= p_配列.Length; l_配列の位置++)
             {
-                if (!KmerPacking.Is成功_正規化パック(p_配列, i, C_照合するk長, out var l_鍵))
+                if (!KmerPacking.Is成功_正規化パック(p_配列, l_配列の位置, C_照合するk長, out var l_鍵))
                 {
                     continue;
                 }
@@ -293,10 +293,10 @@ namespace Tsumiki.Cores.Evaluation
                 l_窓数++;
                 for (var l_印 = p_目印.GetValueOrDefault(l_鍵) & p_代表; l_印 != 0UL; l_印 &= l_印 - 1UL)
                 {
-                    var c = BitOperations.TrailingZeroCount(l_印);
-                    var (l_件数, l_kmer) = l_環別.GetValueOrDefault(c, (0, []));
+                    var l_環 = BitOperations.TrailingZeroCount(l_印);
+                    var (l_件数, l_kmer) = l_環別.GetValueOrDefault(l_環, (0, []));
                     _ = l_kmer.Add(l_鍵);
-                    l_環別[c] = (l_件数 + 1, l_kmer);
+                    l_環別[l_環] = (l_件数 + 1, l_kmer);
                 }
             }
 
@@ -335,9 +335,9 @@ namespace Tsumiki.Cores.Evaluation
         private static ulong Get_印(List<(int A_k長, string A_ID, string A_配列)> p_環群, Func<(int A_k長, string A_ID, string A_配列), bool> p_条件)
         {
             var l_印 = 0UL;
-            for (var c = 0; c < p_環群.Count; c++)
+            for (var l_環群の番号 = 0; l_環群の番号 < p_環群.Count; l_環群の番号++)
             {
-                l_印 |= p_条件(p_環群[c]) ? 1UL << c : 0UL;
+                l_印 |= p_条件(p_環群[l_環群の番号]) ? 1UL << l_環群の番号 : 0UL;
             }
 
             return l_印;
@@ -352,9 +352,9 @@ namespace Tsumiki.Cores.Evaluation
         private static void V_登録_環(Dictionary<UInt128, ulong> p_目印, string p_環, ulong p_印)
         {
             var l_一周 = p_環 + p_環[..(C_照合するk長 - 1)];
-            for (var i = 0; i < p_環.Length; i++)
+            for (var l_環の位置 = 0; l_環の位置 < p_環.Length; l_環の位置++)
             {
-                if (KmerPacking.Is成功_正規化パック(l_一周, i, C_照合するk長, out var l_鍵))
+                if (KmerPacking.Is成功_正規化パック(l_一周, l_環の位置, C_照合するk長, out var l_鍵))
                 {
                     p_目印[l_鍵] = p_目印.GetValueOrDefault(l_鍵) | p_印;
                 }
@@ -372,31 +372,31 @@ namespace Tsumiki.Cores.Evaluation
         {
             var l_結果 = 0UL;
             Dictionary<int, (int A_最初, int A_最後, HashSet<UInt128> A_見たkmer)> l_途中 = [];
-            for (var i = 0; i + C_照合するk長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_照合するk長 <= p_配列.Length; l_配列の位置++)
             {
-                if (!KmerPacking.Is成功_正規化パック(p_配列, i, C_照合するk長, out var l_鍵) || !p_目印.TryGetValue(l_鍵, out var l_印))
+                if (!KmerPacking.Is成功_正規化パック(p_配列, l_配列の位置, C_照合するk長, out var l_鍵) || !p_目印.TryGetValue(l_鍵, out var l_印))
                 {
                     continue;
                 }
 
                 for (; l_印 != 0UL; l_印 &= l_印 - 1UL)
                 {
-                    var c = BitOperations.TrailingZeroCount(l_印);
-                    if (l_途中.TryGetValue(c, out var l_塊) && i - l_塊.A_最後 < C_片側に要る長さ)
+                    var l_環 = BitOperations.TrailingZeroCount(l_印);
+                    if (l_途中.TryGetValue(l_環, out var l_塊) && l_配列の位置 - l_塊.A_最後 < C_片側に要る長さ)
                     {
                         _ = l_塊.A_見たkmer.Add(l_鍵);
-                        l_途中[c] = (l_塊.A_最初, i, l_塊.A_見たkmer);
+                        l_途中[l_環] = (l_塊.A_最初, l_配列の位置, l_塊.A_見たkmer);
                         continue;
                     }
 
-                    l_結果 |= l_塊.A_見たkmer is not null && Has両側の続き(p_配列, l_塊, p_種類数[c]) ? 1UL << c : 0UL;
-                    l_途中[c] = (i, i, [l_鍵]);
+                    l_結果 |= l_塊.A_見たkmer is not null && Has両側の続き(p_配列, l_塊, p_種類数[l_環]) ? 1UL << l_環 : 0UL;
+                    l_途中[l_環] = (l_配列の位置, l_配列の位置, [l_鍵]);
                 }
             }
 
-            foreach (var (c, l_塊) in l_途中)
+            foreach (var (l_環, l_塊) in l_途中)
             {
-                l_結果 |= Has両側の続き(p_配列, l_塊, p_種類数[c]) ? 1UL << c : 0UL;
+                l_結果 |= Has両側の続き(p_配列, l_塊, p_種類数[l_環]) ? 1UL << l_環 : 0UL;
             }
 
             return l_結果;

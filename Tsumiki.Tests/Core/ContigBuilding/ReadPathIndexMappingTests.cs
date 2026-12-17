@@ -222,11 +222,11 @@ namespace Tsumiki.Tests.Core
             const int l_先頭の末尾kmer開始 = 19 - C_k長;
             const int l_末尾の先頭kmer終了 = 19 + 16 - (2 * (C_k長 - 1)) + C_k長;
             List<string> l_窓群 = [];
-            for (var s = 0; s + C_リード長 <= p_連結.Length; s++)
+            for (var l_連結の位置 = 0; l_連結の位置 + C_リード長 <= p_連結.Length; l_連結の位置++)
             {
-                if (s <= l_先頭の末尾kmer開始 && s + C_リード長 >= l_末尾の先頭kmer終了)
+                if (l_連結の位置 <= l_先頭の末尾kmer開始 && l_連結の位置 + C_リード長 >= l_末尾の先頭kmer終了)
                 {
-                    l_窓群.Add(p_連結.Substring(s, C_リード長));
+                    l_窓群.Add(p_連結.Substring(l_連結の位置, C_リード長));
                 }
             }
 
@@ -241,9 +241,9 @@ namespace Tsumiki.Tests.Core
         private static void V_書き込み_FASTQ(string p_パス, IReadOnlyList<string> p_配列群)
         {
             using var l_書き込み = new StreamWriter(p_パス);
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                l_書き込み.WriteLine($"@r{i}\n{p_配列群[i]}\n+\n{new string('I', p_配列群[i].Length)}");
+                l_書き込み.WriteLine($"@r{l_配列群の番号}\n{p_配列群[l_配列群の番号]}\n+\n{new string('I', p_配列群[l_配列群の番号].Length)}");
             }
         }
 
@@ -255,9 +255,9 @@ namespace Tsumiki.Tests.Core
         {
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_unitigs_fasta);
             using var l_書き込み = new FastaWriter(l_パス);
-            for (var i = 0; i < this._unitig群.Length; i++)
+            for (var l_unitig群の番号 = 0; l_unitig群の番号 < this._unitig群.Length; l_unitig群の番号++)
             {
-                l_書き込み.V_書き込み(i + 1, this._unitig群[i]);
+                l_書き込み.V_書き込み(l_unitig群の番号 + 1, this._unitig群[l_unitig群の番号]);
             }
 
             return l_パス;

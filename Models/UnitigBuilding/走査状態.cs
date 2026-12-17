@@ -56,9 +56,9 @@ namespace Tsumiki.Models.UnitigBuilding
             var l_塩基列 = this._k長 <= 64 ? l_高速walk.Get_塩基列(p_開始kmer, this._訪問済み) : l_高速walk.Get_塩基列_長(p_開始kmer, this._訪問済み_長);
             return string.Create(l_塩基列.Count, l_塩基列, static (l_文字, l_元) =>
             {
-                for (var i = 0; i < l_元.Count; i++)
+                for (var l_元の番号 = 0; l_元の番号 < l_元.Count; l_元の番号++)
                 {
-                    l_文字[i] = Util.Get_塩基文字(l_元[i]);
+                    l_文字[l_元の番号] = Util.Get_塩基文字(l_元[l_元の番号]);
                 }
             });
         }

@@ -281,7 +281,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns></returns>
         private static IEnumerable<引き継ぎ配列> Get_順に読んだ引き継ぎ(BinaryReader p_読み込み, int p_本数)
         {
-            for (var i = 0; i < p_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < p_本数; l_本数の番号++)
             {
                 yield return 合成リード庫.Get_読み込み_1本(p_読み込み);
             }

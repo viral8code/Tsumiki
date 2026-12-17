@@ -66,9 +66,9 @@ namespace Tsumiki.Models.Correction
         {
             var l_度数 = p_Is訂正後 ? this._訂正後 : this._訂正前;
             var l_連続 = 0;
-            for (var w = 0; w <= p_信頼状況.Length; w++)
+            for (var l_窓 = 0; l_窓 <= p_信頼状況.Length; l_窓++)
             {
-                if (w < p_信頼状況.Length && p_信頼状況[w])
+                if (l_窓 < p_信頼状況.Length && p_信頼状況[l_窓])
                 {
                     l_連続++;
                     continue;

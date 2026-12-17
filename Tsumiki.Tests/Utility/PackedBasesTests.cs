@@ -74,9 +74,9 @@ namespace Tsumiki.Tests.Utility
         private static byte[] V_生成_乱数塩基列(int p_長さ, Random p_乱数)
         {
             var l_列 = new byte[p_長さ];
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_列[i] = (byte)(p_乱数.Next(4) + 1);
+                l_列[l_位置] = (byte)(p_乱数.Next(4) + 1);
             }
 
             return l_列;
@@ -94,9 +94,9 @@ namespace Tsumiki.Tests.Utility
         private static int Get_不一致数_素朴(byte[] p_列1, byte[] p_列2, int p_開始1, int p_開始2, int p_長さ)
         {
             var l_数 = 0;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                if (p_列1[p_開始1 + i] != p_列2[p_開始2 + i])
+                if (p_列1[p_開始1 + l_位置] != p_列2[p_開始2 + l_位置])
                 {
                     l_数++;
                 }
@@ -117,10 +117,10 @@ namespace Tsumiki.Tests.Utility
         private static int Get_不一致数_語単位(PackedBases p_詰め1, PackedBases p_詰め2, int p_開始1, int p_開始2, int p_長さ)
         {
             var l_数 = 0;
-            for (var i = 0; i < p_長さ; i += Consts.ワードあたりの塩基数)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置 += Consts.ワードあたりの塩基数)
             {
-                var l_今回 = Math.Min(Consts.ワードあたりの塩基数, p_長さ - i);
-                l_数 += PackedBases.Get_不一致数(p_詰め1.Get_窓(p_開始1 + i), p_詰め2.Get_窓(p_開始2 + i), l_今回);
+                var l_今回 = Math.Min(Consts.ワードあたりの塩基数, p_長さ - l_位置);
+                l_数 += PackedBases.Get_不一致数(p_詰め1.Get_窓(p_開始1 + l_位置), p_詰め2.Get_窓(p_開始2 + l_位置), l_今回);
             }
 
             return l_数;

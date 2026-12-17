@@ -207,11 +207,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static IEnumerable<(int A_開始, (UInt128, UInt128) A_キー)> Get_窓群(string p_配列, int p_窓長)
         {
             var l_窓 = new RollingKmer(p_窓長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                if (l_窓.Is成功_追加(p_配列[i], out var l_キー))
+                if (l_窓.Is成功_追加(p_配列[l_配列の位置], out var l_キー))
                 {
-                    yield return (i - p_窓長 + 1, l_キー);
+                    yield return (l_配列の位置 - p_窓長 + 1, l_キー);
                 }
             }
         }

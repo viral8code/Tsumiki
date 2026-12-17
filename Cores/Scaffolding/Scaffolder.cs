@@ -256,9 +256,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_contig数 = this._contig配列.Keys.Count == 0 ? 0 : this._contig配列.Keys.Max();
             var l_頂点数 = (l_contig数 + 1) << 1;
             var l_隣接 = new List<Scaffold候補>[l_頂点数];
-            for (var i = 0; i < l_頂点数; i++)
+            for (var l_頂点 = 0; l_頂点 < l_頂点数; l_頂点++)
             {
-                l_隣接[i] = [];
+                l_隣接[l_頂点] = [];
             }
 
             var l_対称化群 = new Dictionary<(int, int), (ulong A_支持数, List<int> A_既知長標本)>[l_ライブラリ数];
@@ -341,14 +341,14 @@ namespace Tsumiki.Cores.Scaffolding
             var l_確定辺 = new (int A_行き先, int A_ギャップ長)?[l_頂点数];
             var l_生の支持数で判定数 = 0;
             var l_生の支持数で採用数 = 0;
-            for (var v = 2; v < l_頂点数; v++)
+            for (var l_頂点 = 2; l_頂点 < l_頂点数; l_頂点++)
             {
-                var l_生の支持数で判定 = Is生の支持数で判定(l_隣接[v], l_最小証拠数);
-                V_確定_Scaffold辺(l_隣接, v, l_優勢閾値, l_最小証拠数, l_確定辺);
+                var l_生の支持数で判定 = Is生の支持数で判定(l_隣接[l_頂点], l_最小証拠数);
+                V_確定_Scaffold辺(l_隣接, l_頂点, l_優勢閾値, l_最小証拠数, l_確定辺);
                 if (l_生の支持数で判定)
                 {
                     l_生の支持数で判定数++;
-                    if (l_確定辺[v] != null)
+                    if (l_確定辺[l_頂点] != null)
                     {
                         l_生の支持数で採用数++;
                     }
@@ -362,9 +362,9 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_確定数 = 0;
-            for (var v = 2; v < l_頂点数; v++)
+            for (var l_頂点 = 2; l_頂点 < l_頂点数; l_頂点++)
             {
-                if (l_確定辺[v] != null)
+                if (l_確定辺[l_頂点] != null)
                 {
                     l_確定数++;
                 }
@@ -372,19 +372,19 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_候補辺 = ((int A_行き先, int A_ギャップ長)?[])l_確定辺.Clone();
             var l_相互一意で棄却した数 = 0;
-            for (var v = 2; v < l_頂点数; v++)
+            for (var l_頂点 = 2; l_頂点 < l_頂点数; l_頂点++)
             {
-                if (l_候補辺[v] is not { } l_辺)
+                if (l_候補辺[l_頂点] is not { } l_辺)
                 {
                     continue;
                 }
 
                 var l_双子 = l_辺.A_行き先 ^ 1;
-                if (l_双子 >= l_頂点数 || l_候補辺[l_双子] is not { } l_戻りの辺 || l_戻りの辺.A_行き先 != (v ^ 1))
+                if (l_双子 >= l_頂点数 || l_候補辺[l_双子] is not { } l_戻りの辺 || l_戻りの辺.A_行き先 != (l_頂点 ^ 1))
                 {
-                    l_確定辺[v] = null;
+                    l_確定辺[l_頂点] = null;
                     l_相互一意で棄却した数++;
-                    AmbiguityRecorder.V_記録(曖昧箇所の種別.経路が一意でない, AmbiguityRecorder.Get_場所名(v, C_項目_contig));
+                    AmbiguityRecorder.V_記録(曖昧箇所の種別.経路が一意でない, AmbiguityRecorder.Get_場所名(l_頂点, C_項目_contig));
                 }
             }
 
@@ -408,11 +408,11 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_始点群 = new List<int>();
-            for (var v = 2; v < l_頂点数; v++)
+            for (var l_頂点 = 2; l_頂点 < l_頂点数; l_頂点++)
             {
-                if (this._contig配列.ContainsKey(v >> 1) && (v ^ 1) < l_頂点数 && l_確定辺[v ^ 1] == null)
+                if (this._contig配列.ContainsKey(l_頂点 >> 1) && (l_頂点 ^ 1) < l_頂点数 && l_確定辺[l_頂点 ^ 1] == null)
                 {
-                    l_始点群.Add(v);
+                    l_始点群.Add(l_頂点);
                 }
             }
 
@@ -502,11 +502,11 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_最良の番号 = 0;
-            for (var i = 1; i < l_候補.Count; i++)
+            for (var l_候補の番号 = 1; l_候補の番号 < l_候補.Count; l_候補の番号++)
             {
-                if (l_候補[i].A_期待に対する比 > l_候補[l_最良の番号].A_期待に対する比)
+                if (l_候補[l_候補の番号].A_期待に対する比 > l_候補[l_最良の番号].A_期待に対する比)
                 {
-                    l_最良の番号 = i;
+                    l_最良の番号 = l_候補の番号;
                 }
             }
 
@@ -868,9 +868,9 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_長さ = Math.Min(p_比べる長さ, Math.Min(p_左の手前.Length, p_リードの手前.Length));
             var l_不一致 = 0;
-            for (var i = 1; i <= l_長さ && l_不一致 <= C_似たとみなす不一致数; i++)
+            for (var l_似たとみなす不一致 = 1; l_似たとみなす不一致 <= l_長さ && l_不一致 <= C_似たとみなす不一致数; l_似たとみなす不一致++)
             {
-                if (p_左の手前[^i] != p_リードの手前[^i])
+                if (p_左の手前[^l_似たとみなす不一致] != p_リードの手前[^l_似たとみなす不一致])
                 {
                     l_不一致++;
                 }
@@ -888,17 +888,17 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns></returns>
         private static bool Has似た配列(string p_配列, ReadOnlySpan<char> p_錨, int p_除く位置)
         {
-            for (var i = 0; i + p_錨.Length <= p_配列.Length; i++)
+            for (var l_錨の位置 = 0; l_錨の位置 + p_錨.Length <= p_配列.Length; l_錨の位置++)
             {
-                if (i == p_除く位置)
+                if (l_錨の位置 == p_除く位置)
                 {
                     continue;
                 }
 
                 var l_不一致 = 0;
-                for (var j = 0; j < p_錨.Length && l_不一致 <= C_似たとみなす不一致数; j++)
+                for (var l_似たとみなす不一致 = 0; l_似たとみなす不一致 < p_錨.Length && l_不一致 <= C_似たとみなす不一致数; l_似たとみなす不一致++)
                 {
-                    if (p_配列[i + j] != p_錨[j])
+                    if (p_配列[l_錨の位置 + l_似たとみなす不一致] != p_錨[l_似たとみなす不一致])
                     {
                         l_不一致++;
                     }
@@ -1049,16 +1049,16 @@ namespace Tsumiki.Cores.Scaffolding
         {
             using var l_書き込み = new StreamWriter(p_パス);
             l_書き込み.WriteLine(C_足場候補の列見出し);
-            for (var v = 2; v < p_確定辺.Length; v++)
+            for (var l_頂点 = 2; l_頂点 < p_確定辺.Length; l_頂点++)
             {
-                if (p_確定辺[v] is not { } l_辺 || !p_ライブラリ別本数.TryGetValue((v, l_辺.A_行き先), out var l_支持))
+                if (p_確定辺[l_頂点] is not { } l_辺 || !p_ライブラリ別本数.TryGetValue((l_頂点, l_辺.A_行き先), out var l_支持))
                 {
                     continue;
                 }
 
-                var l_始点名 = this._contig名.GetValueOrDefault(v >> 1, string.Empty);
+                var l_始点名 = this._contig名.GetValueOrDefault(l_頂点 >> 1, string.Empty);
                 var l_終点名 = this._contig名.GetValueOrDefault(l_辺.A_行き先 >> 1, string.Empty);
-                l_書き込み.WriteLine(FormattableString.Invariant($"{l_始点名}\t{v & 1}\t{l_終点名}\t{l_辺.A_行き先 & 1}\t{l_辺.A_ギャップ長}\t{string.Join(C_区切り, l_支持.A_本数)}\t{string.Join(C_区切り, l_支持.A_期待.Select(x => x.ToString(C_項目_F1, System.Globalization.CultureInfo.InvariantCulture)))}"));
+                l_書き込み.WriteLine(FormattableString.Invariant($"{l_始点名}\t{l_頂点 & 1}\t{l_終点名}\t{l_辺.A_行き先 & 1}\t{l_辺.A_ギャップ長}\t{string.Join(C_区切り, l_支持.A_本数)}\t{string.Join(C_区切り, l_支持.A_期待.Select(x => x.ToString(C_項目_F1, System.Globalization.CultureInfo.InvariantCulture)))}"));
             }
         }
 
@@ -1074,21 +1074,21 @@ namespace Tsumiki.Cores.Scaffolding
         {
             using var l_書き込み = new StreamWriter(p_パス);
             l_書き込み.WriteLine(C_足場選択の列見出し);
-            for (var v = 2; v < p_隣接.Length; v++)
+            for (var l_頂点 = 2; l_頂点 < p_隣接.Length; l_頂点++)
             {
-                var l_候補群 = p_隣接[v].Where(x => x.A_支持数 >= p_最小証拠数).ToList();
+                var l_候補群 = p_隣接[l_頂点].Where(x => x.A_支持数 >= p_最小証拠数).ToList();
                 if (l_候補群.Count < 2)
                 {
                     continue;
                 }
 
-                var l_始点名 = this._contig名.GetValueOrDefault(v >> 1, string.Empty);
+                var l_始点名 = this._contig名.GetValueOrDefault(l_頂点 >> 1, string.Empty);
                 foreach (var l_候補 in l_候補群)
                 {
                     var l_終点名 = this._contig名.GetValueOrDefault(l_候補.A_行き先 >> 1, string.Empty);
-                    var (l_本数, l_期待) = p_ライブラリ別本数.TryGetValue((v, l_候補.A_行き先), out var l_支持) ? l_支持 : ([], []);
-                    var l_Is採用 = p_確定辺[v] is { } l_辺 && l_辺.A_行き先 == l_候補.A_行き先;
-                    l_書き込み.WriteLine(FormattableString.Invariant($"{l_始点名}\t{v & 1}\t{l_終点名}\t{l_候補.A_行き先 & 1}\t{l_候補.A_支持数}\t{l_候補.A_期待に対する比:F2}\t{string.Join(C_区切り, l_本数)}\t{string.Join(C_区切り, l_期待.Select(x => x.ToString(C_項目_F1, System.Globalization.CultureInfo.InvariantCulture)))}\t{(l_Is採用 ? 1 : 0)}"));
+                    var (l_本数, l_期待) = p_ライブラリ別本数.TryGetValue((l_頂点, l_候補.A_行き先), out var l_支持) ? l_支持 : ([], []);
+                    var l_Is採用 = p_確定辺[l_頂点] is { } l_辺 && l_辺.A_行き先 == l_候補.A_行き先;
+                    l_書き込み.WriteLine(FormattableString.Invariant($"{l_始点名}\t{l_頂点 & 1}\t{l_終点名}\t{l_候補.A_行き先 & 1}\t{l_候補.A_支持数}\t{l_候補.A_期待に対する比:F2}\t{string.Join(C_区切り, l_本数)}\t{string.Join(C_区切り, l_期待.Select(x => x.ToString(C_項目_F1, System.Globalization.CultureInfo.InvariantCulture)))}\t{(l_Is採用 ? 1 : 0)}"));
                 }
             }
         }
@@ -1258,11 +1258,11 @@ namespace Tsumiki.Cores.Scaffolding
         internal static int V_外す_環状に触れる辺((int A_行き先, int A_ギャップ長)?[] p_確定辺, Func<int, bool> p_Is環状)
         {
             var l_外した数 = 0;
-            for (var v = 2; v < p_確定辺.Length; v++)
+            for (var l_頂点 = 2; l_頂点 < p_確定辺.Length; l_頂点++)
             {
-                if (p_確定辺[v] is { } l_辺 && (p_Is環状(v >> 1) || p_Is環状(l_辺.A_行き先 >> 1)))
+                if (p_確定辺[l_頂点] is { } l_辺 && (p_Is環状(l_頂点 >> 1) || p_Is環状(l_辺.A_行き先 >> 1)))
                 {
-                    p_確定辺[v] = null;
+                    p_確定辺[l_頂点] = null;
                     l_外した数++;
                 }
             }
@@ -1315,20 +1315,20 @@ namespace Tsumiki.Cores.Scaffolding
         {
             List<int> l_外す頂点 = [];
             List<(int A_確定辺のある端, int A_空いた端, int A_行き先, int A_ギャップ長)> l_繋ぐ辺 = [];
-            for (var v = 2; v + 1 < p_確定辺.Length; v += 2)
+            for (var l_頂点 = 2; l_頂点 + 1 < p_確定辺.Length; l_頂点 += 2)
             {
-                if (p_確定辺[v] is { } l_先 && p_確定辺[v + 1] is { } l_手前 && p_Is多コピー(v >> 1) && !p_Has直接の支持(l_手前.A_行き先 ^ 1, l_先.A_行き先))
+                if (p_確定辺[l_頂点] is { } l_先 && p_確定辺[l_頂点 + 1] is { } l_手前 && p_Is多コピー(l_頂点 >> 1) && !p_Has直接の支持(l_手前.A_行き先 ^ 1, l_先.A_行き先))
                 {
-                    l_外す頂点.Add(v);
-                    l_外す頂点.Add(v + 1);
+                    l_外す頂点.Add(l_頂点);
+                    l_外す頂点.Add(l_頂点 + 1);
                 }
-                else if ((p_確定辺[v] is null) != (p_確定辺[v + 1] is null) && p_Is多コピー(v >> 1) && p_Is行き先が分かれる(p_確定辺[v] is null ? v : v + 1))
+                else if ((p_確定辺[l_頂点] is null) != (p_確定辺[l_頂点 + 1] is null) && p_Is多コピー(l_頂点 >> 1) && p_Is行き先が分かれる(p_確定辺[l_頂点] is null ? l_頂点 : l_頂点 + 1))
                 {
-                    var l_確定辺のある端 = p_確定辺[v] is null ? v + 1 : v;
+                    var l_確定辺のある端 = p_確定辺[l_頂点] is null ? l_頂点 + 1 : l_頂点;
                     var l_空いた端 = l_確定辺のある端 ^ 1;
                     var l_行き先 = p_確定辺[l_確定辺のある端]!.Value.A_行き先;
                     var l_直の候補群 = p_候補群(l_空いた端).Where(x => p_Has直接の支持(x.A_行き先 ^ 1, l_行き先)).ToList();
-                    if (l_直の候補群.Count == 1 && (l_直の候補群[0].A_行き先 >> 1) != (v >> 1) && (l_直の候補群[0].A_行き先 ^ 1) < p_確定辺.Length && p_確定辺[l_直の候補群[0].A_行き先 ^ 1] is null)
+                    if (l_直の候補群.Count == 1 && (l_直の候補群[0].A_行き先 >> 1) != (l_頂点 >> 1) && (l_直の候補群[0].A_行き先 ^ 1) < p_確定辺.Length && p_確定辺[l_直の候補群[0].A_行き先 ^ 1] is null)
                     {
                         l_繋ぐ辺.Add((l_確定辺のある端, l_空いた端, l_直の候補群[0].A_行き先, l_直の候補群[0].A_ギャップ長));
                     }
@@ -1355,14 +1355,14 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_外した数 = 0;
-            foreach (var v in l_外す頂点)
+            foreach (var l_頂点 in l_外す頂点)
             {
-                if (p_確定辺[v] is not { } l_辺)
+                if (p_確定辺[l_頂点] is not { } l_辺)
                 {
                     continue;
                 }
 
-                p_確定辺[v] = null;
+                p_確定辺[l_頂点] = null;
                 var l_逆向き = l_辺.A_行き先 ^ 1;
                 if (l_逆向き < p_確定辺.Length)
                 {

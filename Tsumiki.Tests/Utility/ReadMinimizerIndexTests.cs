@@ -34,16 +34,16 @@ namespace Tsumiki.Tests.Utility
             var l_反復 = new string([..Enumerable.Range(0, 60).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
             var l_ゲノム = string.Concat(Enumerable.Range(0, 20).Select(i => i % 7 == 3 ? l_反復 : new string([..Enumerable.Range(0, 100).Select(_ => Consts.塩基文字[l_乱数.Next(4)])])));
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 400; i++)
+            for (var l_インデックス = 0; l_インデックス < 400; l_インデックス++)
             {
                 var l_長さ = l_乱数.Next(20, 151);
                 var l_開始 = l_乱数.Next(0, l_ゲノム.Length - l_長さ);
                 var l_文字 = l_ゲノム.Substring(l_開始, l_長さ).ToCharArray();
-                for (var j = 0; j < l_文字.Length; j++)
+                for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
                 {
                     if (l_乱数.NextDouble() < p_誤り率)
                     {
-                        l_文字[j] = l_乱数.Next(10) == 0 ? 'N' : Consts.塩基文字[l_乱数.Next(4)];
+                        l_文字[l_文字の位置] = l_乱数.Next(10) == 0 ? 'N' : Consts.塩基文字[l_乱数.Next(4)];
                     }
                 }
 
@@ -54,10 +54,10 @@ namespace Tsumiki.Tests.Utility
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群);
             var l_全文 = string.Join(C_表区切り, l_リード群.SelectMany(static x => new[] { x, Get_逆相補(x) }));
             var l_調べる = new List<string>();
-            for (var i = 0; i < 3_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 3_000; l_インデックス++)
             {
                 var l_長さ = l_乱数.Next(ReadMinimizerIndex.C_最短の問い合わせ長, 90);
-                var l_元 = i % 3 == 0 ? l_ゲノム : l_リード群[l_乱数.Next(l_リード群.Count)];
+                var l_元 = l_インデックス % 3 == 0 ? l_ゲノム : l_リード群[l_乱数.Next(l_リード群.Count)];
                 if (l_元.Length < l_長さ)
                 {
                     continue;
@@ -66,7 +66,7 @@ namespace Tsumiki.Tests.Utility
                 var l_配列 = l_元.Substring(l_乱数.Next(0, l_元.Length - l_長さ + 1), l_長さ);
                 if (!l_配列.Contains('N'))
                 {
-                    l_調べる.Add(i % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
+                    l_調べる.Add(l_インデックス % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
                 }
             }
 
@@ -184,16 +184,16 @@ namespace Tsumiki.Tests.Utility
             var (l_リード群, l_調べる, _) = Get_照合データ(7, 0.02D, ReadMinimizerIndex.C_短い問い合わせの最短長);
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群, p_窓の種数);
             var l_乱数 = new Random(11);
-            for (var k = 0; k < 60; k++)
+            for (var l_インデックス = 0; l_インデックス < 60; l_インデックス++)
             {
                 var l_長さ = l_乱数.Next(50, 401);
                 var l_連結 = string.Concat(Enumerable.Range(0, 20).Select(_ => l_調べる[l_乱数.Next(l_調べる.Count)]));
                 var l_文字 = l_連結.Substring(0, l_長さ).ToCharArray();
-                for (var j = 0; j < l_文字.Length; j++)
+                for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
                 {
                     if (l_乱数.Next(40) == 0)
                     {
-                        l_文字[j] = 'N';
+                        l_文字[l_文字の位置] = 'N';
                     }
                 }
 
@@ -202,11 +202,11 @@ namespace Tsumiki.Tests.Utility
                 {
                     var l_結果 = new bool[l_配列.Length - l_窓 + 1];
                     l_索引.V_判定_出現_全窓(l_配列.AsSpan(), l_窓, l_結果.AsSpan());
-                    for (var i = 0; i < l_結果.Length; i++)
+                    for (var l_結果の番号 = 0; l_結果の番号 < l_結果.Length; l_結果の番号++)
                     {
-                        var l_窓の配列 = l_配列.AsSpan(i, l_窓);
+                        var l_窓の配列 = l_配列.AsSpan(l_結果の番号, l_窓);
                         var l_期待 = !l_窓の配列.Contains('N') && l_索引.Has出現(l_窓の配列);
-                        Assert.True(l_期待 == l_結果[i], $"窓 {l_窓} の開始 {i}");
+                        Assert.True(l_期待 == l_結果[l_結果の番号], $"窓 {l_窓} の開始 {l_結果の番号}");
                     }
                 }
             }
@@ -246,9 +246,9 @@ namespace Tsumiki.Tests.Utility
             {
                 var l_結果 = new bool[l_配列.Length - l_窓 + 1];
                 l_索引.V_判定_出現_全窓(l_配列.AsSpan(), l_窓, l_結果.AsSpan());
-                for (var i = 0; i < l_結果.Length; i++)
+                for (var l_結果の番号 = 0; l_結果の番号 < l_結果.Length; l_結果の番号++)
                 {
-                    Assert.True((Get_総当たりの数(l_リード群, l_配列.Substring(i, l_窓)) > 0) == l_結果[i], $"窓 {l_窓} の開始 {i}");
+                    Assert.True((Get_総当たりの数(l_リード群, l_配列.Substring(l_結果の番号, l_窓)) > 0) == l_結果[l_結果の番号], $"窓 {l_窓} の開始 {l_結果の番号}");
                 }
             }
         }
@@ -299,23 +299,23 @@ namespace Tsumiki.Tests.Utility
             var l_乱数 = new Random(p_種);
             string Get_乱数の配列(int p_長さ) => new([.. Enumerable.Range(0, p_長さ).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 300; i++)
+            for (var l_インデックス = 0; l_インデックス < 300; l_インデックス++)
             {
                 var l_リード = Get_乱数の配列(l_乱数.Next(30, 61)) + new string(Consts.塩基コード.G, l_乱数.Next(60, 111));
-                l_リード群.Add(i % 2 == 0 ? l_リード : Get_逆相補(l_リード));
+                l_リード群.Add(l_インデックス % 2 == 0 ? l_リード : Get_逆相補(l_リード));
             }
 
             var l_問い合わせ群 = new List<string>();
-            for (var i = 0; i < 32; i++)
+            for (var l_インデックス = 0; l_インデックス < 32; l_インデックス++)
             {
                 var l_配列 = new string(Consts.塩基コード.G, 45) + Get_乱数の配列(20);
-                for (var n = 0; n < i % 6; n++)
+                for (var l_内側のインデックス = 0; l_内側のインデックス < l_インデックス % 6; l_内側のインデックス++)
                 {
                     var l_リード = Get_乱数の配列(20) + l_配列 + Get_乱数の配列(30);
-                    l_リード群.Add(n % 2 == 0 ? l_リード : Get_逆相補(l_リード));
+                    l_リード群.Add(l_内側のインデックス % 2 == 0 ? l_リード : Get_逆相補(l_リード));
                 }
 
-                l_問い合わせ群.Add(i % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
+                l_問い合わせ群.Add(l_インデックス % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
             }
 
             return (l_リード群, l_問い合わせ群);
@@ -333,9 +333,9 @@ namespace Tsumiki.Tests.Utility
             var l_数 = 0;
             foreach (var l_リード in p_リード群)
             {
-                for (var i = 0; i + p_配列.Length <= l_リード.Length; i++)
+                for (var l_配列の位置 = 0; l_配列の位置 + p_配列.Length <= l_リード.Length; l_配列の位置++)
                 {
-                    l_数 += (l_リード.AsSpan(i, p_配列.Length).SequenceEqual(p_配列) ? 1 : 0) + (l_リード.AsSpan(i, p_配列.Length).SequenceEqual(l_逆) ? 1 : 0);
+                    l_数 += (l_リード.AsSpan(l_配列の位置, p_配列.Length).SequenceEqual(p_配列) ? 1 : 0) + (l_リード.AsSpan(l_配列の位置, p_配列.Length).SequenceEqual(l_逆) ? 1 : 0);
                 }
             }
 
@@ -355,16 +355,16 @@ namespace Tsumiki.Tests.Utility
             var l_反復 = new string([..Enumerable.Range(0, 60).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
             var l_ゲノム = string.Concat(Enumerable.Range(0, 20).Select(i => i % 7 == 3 ? l_反復 : new string([..Enumerable.Range(0, 100).Select(_ => Consts.塩基文字[l_乱数.Next(4)])])));
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 400; i++)
+            for (var l_インデックス = 0; l_インデックス < 400; l_インデックス++)
             {
                 var l_長さ = l_乱数.Next(20, 151);
                 var l_開始 = l_乱数.Next(0, l_ゲノム.Length - l_長さ);
                 var l_文字 = l_ゲノム.Substring(l_開始, l_長さ).ToCharArray();
-                for (var j = 0; j < l_文字.Length; j++)
+                for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
                 {
                     if (l_乱数.NextDouble() < p_誤り率)
                     {
-                        l_文字[j] = l_乱数.Next(10) == 0 ? 'N' : Consts.塩基文字[l_乱数.Next(4)];
+                        l_文字[l_文字の位置] = l_乱数.Next(10) == 0 ? 'N' : Consts.塩基文字[l_乱数.Next(4)];
                     }
                 }
 
@@ -374,10 +374,10 @@ namespace Tsumiki.Tests.Utility
 
             var l_全文 = string.Join(C_表区切り, l_リード群.SelectMany(static x => new[] { x, Get_逆相補(x) }));
             var l_調べる = new List<string>();
-            for (var i = 0; i < 3_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 3_000; l_インデックス++)
             {
                 var l_長さ = l_乱数.Next(p_最短, 90);
-                var l_元 = i % 3 == 0 ? l_ゲノム : l_リード群[l_乱数.Next(l_リード群.Count)];
+                var l_元 = l_インデックス % 3 == 0 ? l_ゲノム : l_リード群[l_乱数.Next(l_リード群.Count)];
                 if (l_元.Length < l_長さ)
                 {
                     continue;
@@ -386,7 +386,7 @@ namespace Tsumiki.Tests.Utility
                 var l_配列 = l_元.Substring(l_乱数.Next(0, l_元.Length - l_長さ + 1), l_長さ);
                 if (!l_配列.Contains('N'))
                 {
-                    l_調べる.Add(i % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
+                    l_調べる.Add(l_インデックス % 2 == 0 ? l_配列 : Get_逆相補(l_配列));
                 }
             }
 

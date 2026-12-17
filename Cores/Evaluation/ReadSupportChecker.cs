@@ -86,11 +86,11 @@ namespace Tsumiki.Cores.Evaluation
                 }
 
                 var l_番号列 = new int[l_数];
-                for (var i = 0; i < l_数; i++)
+                for (var l_インデックス = 0; l_インデックス < l_数; l_インデックス++)
                 {
-                    if (!KmerPacking.Is成功_正規化キー(l_配列, i, p_r長, out var l_正規形))
+                    if (!KmerPacking.Is成功_正規化キー(l_配列, l_インデックス, p_r長, out var l_正規形))
                     {
-                        l_番号列[i] = -1;
+                        l_番号列[l_インデックス] = -1;
                         continue;
                     }
 
@@ -100,7 +100,7 @@ namespace Tsumiki.Cores.Evaluation
                         l_表[l_正規形] = l_番号;
                     }
 
-                    l_番号列[i] = l_番号;
+                    l_番号列[l_インデックス] = l_番号;
                 }
 
                 l_位置ごと[l_ID] = l_番号列;
@@ -179,26 +179,26 @@ namespace Tsumiki.Cores.Evaluation
             {
                 var l_番号列 = p_位置ごとの番号[l_ID];
                 var l_開始 = -1;
-                for (var i = 0; i < l_番号列.Length; i++)
+                for (var l_番号列の番号 = 0; l_番号列の番号 < l_番号列.Length; l_番号列の番号++)
                 {
-                    var l_番号 = l_番号列[i];
+                    var l_番号 = l_番号列[l_番号列の番号];
                     if (l_番号 < 0)
                     {
-                        V_閉じる(l_区間, l_ID, ref l_開始, i - 1, p_r長);
+                        V_閉じる(l_区間, l_ID, ref l_開始, l_番号列の番号 - 1, p_r長);
                         continue;
                     }
 
                     l_調べた++;
                     if (p_観測状態[l_番号] != 0)
                     {
-                        V_閉じる(l_区間, l_ID, ref l_開始, i - 1, p_r長);
+                        V_閉じる(l_区間, l_ID, ref l_開始, l_番号列の番号 - 1, p_r長);
                         continue;
                     }
 
                     l_支持なし++;
                     if (l_開始 < 0)
                     {
-                        l_開始 = i;
+                        l_開始 = l_番号列の番号;
                     }
                 }
 

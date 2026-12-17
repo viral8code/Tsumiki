@@ -83,9 +83,9 @@ namespace Tsumiki.Tests.Model
             V_設定_k長(p_k長);
             var l_塩基列 = C_塩基配列_ACGTACGTACGTACGTACGTACGT_ACGTACGTACGTACGT[..p_k長];
             var l_バイトkmer = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                l_バイトkmer[i] = l_塩基列[i] switch
+                l_バイトkmer[l_位置] = l_塩基列[l_位置] switch
                 {
                     'A' => Consts.塩基ID.A,
                     'C' => Consts.塩基ID.C,
@@ -177,16 +177,16 @@ namespace Tsumiki.Tests.Model
             for (var l_回 = 0; l_回 < 200; l_回++)
             {
                 var l_kmer = new byte[p_長さ];
-                for (var i = 0; i < p_長さ; i++)
+                for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
                 {
-                    l_kmer[i] = (byte)l_乱数.Next(1, 5);
+                    l_kmer[l_位置] = (byte)l_乱数.Next(1, 5);
                 }
 
                 if (l_回 % 4 == 0)
                 {
-                    for (var i = 0; i < p_長さ / 2; i++)
+                    for (var l_位置 = 0; l_位置 < p_長さ / 2; l_位置++)
                     {
-                        l_kmer[p_長さ - 1 - i] = (byte)(5 - l_kmer[i]);
+                        l_kmer[p_長さ - 1 - l_位置] = (byte)(5 - l_kmer[l_位置]);
                     }
                 }
 

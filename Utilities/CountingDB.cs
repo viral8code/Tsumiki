@@ -172,12 +172,12 @@ namespace Tsumiki.Utilities
         {
             var l_パック済み = new byte[(p_kmer.Length + 3) / 4];
             var l_書き込み位置 = 0;
-            for (var i = 0; i < p_kmer.Length; i += 4)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置 += 4)
             {
                 var l_バイト = 0;
-                for (var j = 0; j < 4; j++)
+                for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
                 {
-                    var l_塩基ID = i + j < p_kmer.Length ? p_kmer[i + j] : Consts.塩基ID.A;
+                    var l_塩基ID = l_kmerの位置 + l_インデックス < p_kmer.Length ? p_kmer[l_kmerの位置 + l_インデックス] : Consts.塩基ID.A;
                     l_バイト <<= 2;
                     l_バイト |= l_塩基ID - 1;
                 }
@@ -300,9 +300,9 @@ namespace Tsumiki.Utilities
                 l_下位 <<= l_余りビット;
             }
 
-            for (var i = p_出力.Length - 1; i >= 0; i--)
+            for (var l_出力の位置 = p_出力.Length - 1; l_出力の位置 >= 0; l_出力の位置--)
             {
-                p_出力[i] = (byte)l_下位;
+                p_出力[l_出力の位置] = (byte)l_下位;
                 l_下位 = (l_下位 >> 8) | (l_上位 << 120);
                 l_上位 >>= 8;
             }
@@ -458,10 +458,10 @@ namespace Tsumiki.Utilities
             var l_バイト列 = new byte[this._パック長];
             this.V_書く(p_メモリの置き場, l_キー.Length, x =>
             {
-                for (var i = 0; i < l_キー.Length; i++)
+                for (var l_キーの番号 = 0; l_キーの番号 < l_キー.Length; l_キーの番号++)
                 {
-                    V_変換_パック済みバイト列(p_変換(l_キー[i]), this._k長, l_バイト列);
-                    エントリ書式.V_書込(x, l_バイト列, l_回数[i]);
+                    V_変換_パック済みバイト列(p_変換(l_キー[l_キーの番号]), this._k長, l_バイト列);
+                    エントリ書式.V_書込(x, l_バイト列, l_回数[l_キーの番号]);
                 }
             });
         }
@@ -584,24 +584,24 @@ namespace Tsumiki.Utilities
             var l_読み込み群 = new エントリ読み込み[p_源群.Count];
             try
             {
-                for (var i = 0; i < p_源群.Count; i++)
+                for (var l_源群の番号 = 0; l_源群の番号 < p_源群.Count; l_源群の番号++)
                 {
-                    l_読み込み群[i] = new エントリ読み込み(p_源群[i].Get_読込ストリーム(), p_パック長);
+                    l_読み込み群[l_源群の番号] = new エントリ読み込み(p_源群[l_源群の番号].Get_読込ストリーム(), p_パック長);
                 }
 
                 var l_ヒープ = new int[l_読み込み群.Length];
                 var l_件数 = 0;
-                for (var i = 0; i < l_読み込み群.Length; i++)
+                for (var l_読み込み群の番号 = 0; l_読み込み群の番号 < l_読み込み群.Length; l_読み込み群の番号++)
                 {
-                    if (l_読み込み群[i].A_Has項目)
+                    if (l_読み込み群[l_読み込み群の番号].A_Has項目)
                     {
-                        l_ヒープ[l_件数++] = i;
+                        l_ヒープ[l_件数++] = l_読み込み群の番号;
                     }
                 }
 
-                for (var i = (l_件数 / 2) - 1; i >= 0; i--)
+                for (var l_件数の番号 = (l_件数 / 2) - 1; l_件数の番号 >= 0; l_件数の番号--)
                 {
-                    V_沈める(l_ヒープ, l_件数, i, l_読み込み群);
+                    V_沈める(l_ヒープ, l_件数, l_件数の番号, l_読み込み群);
                 }
 
                 var l_キー = new byte[p_パック長];

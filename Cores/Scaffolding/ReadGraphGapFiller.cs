@@ -572,9 +572,9 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_始め = p_道.Length - p_終わり.Length;
-            for (var i = 0; i < p_終わり.Length; i++)
+            for (var l_終わりの位置 = 0; l_終わりの位置 < p_終わり.Length; l_終わりの位置++)
             {
-                if (p_道[l_始め + i] != p_終わり[i])
+                if (p_道[l_始め + l_終わりの位置] != p_終わり[l_終わりの位置])
                 {
                     return false;
                 }

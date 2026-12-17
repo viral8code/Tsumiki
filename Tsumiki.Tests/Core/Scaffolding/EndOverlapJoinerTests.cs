@@ -183,11 +183,11 @@ namespace Tsumiki.Tests.Core
         private static List<string> V_越えないリード群(string p_ゲノム, int p_x開始, int p_u終わり)
         {
             var l_リード群 = new List<string>();
-            for (var s = 0; s + C_リード長 <= p_ゲノム.Length; s += C_刻み)
+            for (var l_ゲノムの位置 = 0; l_ゲノムの位置 + C_リード長 <= p_ゲノム.Length; l_ゲノムの位置 += C_刻み)
             {
-                if (s + C_リード長 <= p_u終わり || s >= p_x開始)
+                if (l_ゲノムの位置 + C_リード長 <= p_u終わり || l_ゲノムの位置 >= p_x開始)
                 {
-                    var l_リード = p_ゲノム.Substring(s, C_リード長);
+                    var l_リード = p_ゲノム.Substring(l_ゲノムの位置, C_リード長);
                     l_リード群.Add(l_リード群.Count % 2 == 0 ? l_リード : Util.V_逆相補_曖昧塩基あり(l_リード));
                 }
             }

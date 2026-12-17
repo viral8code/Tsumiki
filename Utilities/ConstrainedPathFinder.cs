@@ -166,7 +166,7 @@ namespace Tsumiki.Utilities
             var l_上位マスク = p_k長 <= 64 ? 0 : p_k長 >= 128 ? UInt128.MaxValue : ((UInt128)1 << ((2 * p_k長) - 128)) - 1;
             var l_先頭シフト = 2 * (p_k長 - 1);
             var (l_上位, l_下位) = TrustedKmerIndex.Get_パック_長(p_目標kmer);
-            var (A_上位, A_下位) = TrustedKmerIndex.Get_パック_長(p_左のkmer);
+            var (l_A_上位, l_A_下位) = TrustedKmerIndex.Get_パック_長(p_左のkmer);
             var l_左逆 = Get_逆相補パック(p_左のkmer);
             var l_作業域 = Get_作業域();
             var l_節点 = l_作業域.A_節点;
@@ -176,7 +176,7 @@ namespace Tsumiki.Utilities
             var l_多重到達 = l_作業域.A_多重到達;
             var l_キュー = l_作業域.A_キュー;
             l_節点.Add((-1, 0));
-            l_状態群.Add((A_上位, A_下位, l_左逆.A_上位, l_左逆.A_下位));
+            l_状態群.Add((l_A_上位, l_A_下位, l_左逆.A_上位, l_左逆.A_下位));
             l_深さ群.Add(0);
             l_多重到達.Add(false);
             l_キュー.Enqueue(0);
@@ -288,10 +288,10 @@ namespace Tsumiki.Utilities
         {
             UInt128 l_上位 = 0;
             UInt128 l_下位 = 0;
-            for (var i = p_kmer.Length - 1; i >= 0; i--)
+            for (var l_kmerの位置 = p_kmer.Length - 1; l_kmerの位置 >= 0; l_kmerの位置--)
             {
                 l_上位 = (l_上位 << 2) | (l_下位 >> 126);
-                l_下位 = (l_下位 << 2) | (UInt128)(4 - p_kmer[i]);
+                l_下位 = (l_下位 << 2) | (UInt128)(4 - p_kmer[l_kmerの位置]);
             }
 
             return (l_上位, l_下位);
@@ -305,9 +305,9 @@ namespace Tsumiki.Utilities
         private static string Get_状態の鍵(ReadOnlySpan<byte> p_kmer)
         {
             var l_文字 = new char[p_kmer.Length];
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                l_文字[i] = (char)p_kmer[i];
+                l_文字[l_kmerの位置] = (char)p_kmer[l_kmerの位置];
             }
 
             return new string(l_文字);

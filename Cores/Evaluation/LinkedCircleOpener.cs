@@ -85,19 +85,19 @@ namespace Tsumiki.Cores.Evaluation
                 }
 
                 var l_鍵群 = l_鍵列.ToList();
-                for (var g = 0; g < l_目印群.Length; g++)
+                for (var l_ギャップ = 0; l_ギャップ < l_目印群.Length; l_ギャップ++)
                 {
-                    var l_当たり = l_鍵群.Select(x => l_目印群[g].A_環.GetValueOrDefault(x, (-1, 0))).FirstOrDefault(x => x.Item1 >= 0, (-1, 0));
+                    var l_当たり = l_鍵群.Select(x => l_目印群[l_ギャップ].A_環.GetValueOrDefault(x, (-1, 0))).FirstOrDefault(x => x.Item1 >= 0, (-1, 0));
                     if (l_当たり.Item1 < 0)
                     {
                         continue;
                     }
 
-                    _ = Interlocked.Increment(ref l_環のペア数[g][l_当たり.Item1]);
-                    var l_端 = l_鍵群.Select(x => l_目印群[g].A_端.GetValueOrDefault(x, -1)).FirstOrDefault(x => x >= 0, -1);
+                    _ = Interlocked.Increment(ref l_環のペア数[l_ギャップ][l_当たり.Item1]);
+                    var l_端 = l_鍵群.Select(x => l_目印群[l_ギャップ].A_端.GetValueOrDefault(x, -1)).FirstOrDefault(x => x >= 0, -1);
                     if (l_端 >= 0)
                     {
-                        l_続き群.Add((g, l_当たり.Item1, l_端, l_当たり.Item2));
+                        l_続き群.Add((l_ギャップ, l_当たり.Item1, l_端, l_当たり.Item2));
                     }
                 }
             });
@@ -122,9 +122,9 @@ namespace Tsumiki.Cores.Evaluation
         {
             Dictionary<UInt128, (int A_環, int A_位置)> l_環 = [];
             Dictionary<UInt128, int> l_端 = [];
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var (l_ID, l_配列) = p_配列群[i];
+                var (l_ID, l_配列) = p_配列群[l_配列群の番号];
                 if (!Is環状(l_ID) || l_配列.Length < C_照合するk長)
                 {
                     continue;
@@ -132,7 +132,7 @@ namespace Tsumiki.Cores.Evaluation
 
                 foreach (var (l_位置, l_鍵) in Get_鍵群(l_配列 + l_配列[..(C_照合するk長 - 1)]))
                 {
-                    l_環[l_鍵] = l_環.TryGetValue(l_鍵, out var l_先) && l_先.A_環 != i ? (-1, 0) : (i, l_位置);
+                    l_環[l_鍵] = l_環.TryGetValue(l_鍵, out var l_先) && l_先.A_環 != l_配列群の番号 ? (-1, 0) : (l_配列群の番号, l_位置);
                 }
             }
 
@@ -141,9 +141,9 @@ namespace Tsumiki.Cores.Evaluation
                 return (l_環, l_端);
             }
 
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var (l_ID, l_配列) = p_配列群[i];
+                var (l_ID, l_配列) = p_配列群[l_配列群の番号];
                 if (Is環状(l_ID))
                 {
                     continue;
@@ -155,7 +155,7 @@ namespace Tsumiki.Cores.Evaluation
                     var l_後ろまで = l_配列.Length - C_照合するk長 - l_位置;
                     if (l_配列.Length > p_線状の最短長 && Math.Min(l_位置, l_後ろまで) < C_端とみなす長さ)
                     {
-                        var l_番号 = (2 * i) + (l_位置 <= l_後ろまで ? 0 : 1);
+                        var l_番号 = (2 * l_配列群の番号) + (l_位置 <= l_後ろまで ? 0 : 1);
                         l_端[l_鍵] = l_端.GetValueOrDefault(l_鍵, l_番号) == l_番号 ? l_番号 : -1;
                     }
                 }
@@ -225,11 +225,11 @@ namespace Tsumiki.Cores.Evaluation
         private static IEnumerable<(int A_位置, UInt128 A_鍵)> Get_鍵群(string p_配列)
         {
             var l_窓 = new RollingKmer(C_照合するk長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                if (l_窓.Is成功_追加(p_配列[i], out var l_鍵))
+                if (l_窓.Is成功_追加(p_配列[l_配列の位置], out var l_鍵))
                 {
-                    yield return (i - C_照合するk長 + 1, l_鍵.A_下位);
+                    yield return (l_配列の位置 - C_照合するk長 + 1, l_鍵.A_下位);
                 }
             }
         }

@@ -200,9 +200,9 @@ namespace Tsumiki.Tests.Core
         private void V_書き込み_FASTQ(string p_パス, string p_配列, int p_本数)
         {
             using var l_書き込み = new StreamWriter(p_パス);
-            for (var i = 0; i < p_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < p_本数; l_本数の番号++)
             {
-                l_書き込み.WriteLine($"@r{i}\n{p_配列}\n+\n{new string('I', p_配列.Length)}");
+                l_書き込み.WriteLine($"@r{l_本数の番号}\n{p_配列}\n+\n{new string('I', p_配列.Length)}");
             }
         }
 

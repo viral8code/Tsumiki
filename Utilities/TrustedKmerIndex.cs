@@ -196,11 +196,11 @@ namespace Tsumiki.Utilities
             this._カウンタ群 = new CountingDB[l_シャード数];
             this._シャードロック = new Lock[l_シャード数];
             this._預かり = new ConcurrentQueue<((UInt128 A_上位, UInt128 A_下位)[] A_束, int A_件数)>[l_シャード数];
-            for (var i = 0; i < l_シャード数; i++)
+            for (var l_シャード = 0; l_シャード < l_シャード数; l_シャード++)
             {
-                this._カウンタ群[i] = new CountingDB(p_一時ディレクトリ, p_k長, l_シャード数);
-                this._シャードロック[i] = new Lock();
-                this._預かり[i] = new ConcurrentQueue<((UInt128 A_上位, UInt128 A_下位)[] A_束, int A_件数)>();
+                this._カウンタ群[l_シャード] = new CountingDB(p_一時ディレクトリ, p_k長, l_シャード数);
+                this._シャードロック[l_シャード] = new Lock();
+                this._預かり[l_シャード] = new ConcurrentQueue<((UInt128 A_上位, UInt128 A_下位)[] A_束, int A_件数)>();
             }
         }
 
@@ -290,9 +290,9 @@ namespace Tsumiki.Utilities
         /// </summary>
         public void V_数える_預かり_全部()
         {
-            for (var s = 0; s < (this._預かり?.Length ?? 0); s++)
+            for (var l_インデックス = 0; l_インデックス < (this._預かり?.Length ?? 0); l_インデックス++)
             {
-                this.V_数える_預かり(s, true);
+                this.V_数える_預かり(l_インデックス, true);
             }
         }
 
@@ -325,9 +325,9 @@ namespace Tsumiki.Utilities
         /// <param name="p_書く先">パック長 ((k + 3) / 4) ぶんの書く先</param>
         public static void V_書く_パック済み(KmerKey p_正準キー, Span<byte> p_書く先)
         {
-            for (var i = 0; i < p_書く先.Length; i++)
+            for (var l_書く先の位置 = 0; l_書く先の位置 < p_書く先.Length; l_書く先の位置++)
             {
-                p_書く先[i] = (byte)(p_正準キー.Get_語(i >> 3) >> (56 - ((i & 7) << 3)));
+                p_書く先[l_書く先の位置] = (byte)(p_正準キー.Get_語(l_書く先の位置 >> 3) >> (56 - ((l_書く先の位置 & 7) << 3)));
             }
         }
 
@@ -358,9 +358,9 @@ namespace Tsumiki.Utilities
 
             lock (this._シャードロック![p_シャード])
             {
-                for (var i = 0; i < p_件数; i++)
+                for (var l_件数の番号 = 0; l_件数の番号 < p_件数; l_件数の番号++)
                 {
-                    l_カウンタ群[p_シャード].V_登録_パック済み(new ReadOnlySpan<byte>(p_束, i * p_パック長, p_パック長));
+                    l_カウンタ群[p_シャード].V_登録_パック済み(new ReadOnlySpan<byte>(p_束, l_件数の番号 * p_パック長, p_パック長));
                 }
             }
         }
@@ -811,24 +811,24 @@ namespace Tsumiki.Utilities
             this._控えkmer_中 = l_Is控え使用 && this._Is中経路使用 ? new Dictionary<UInt128, ulong>(l_控え容量) : null;
             this._控えkmer_長 = l_Is控え使用 && this._Is長経路使用 ? new Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>(l_控え容量, UInt128組比較器.C_既定) : null;
             this._控えkmer_大 = l_Is控え使用 && !l_Isパック値 ? new Dictionary<KmerKey, ulong>(l_控え容量) : null;
-            for (var s = 0; s < l_ファイル群.Count; s++)
+            for (var l_ファイル群の番号 = 0; l_ファイル群の番号 < l_ファイル群.Count; l_ファイル群の番号++)
             {
-                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別採用[s])
+                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別採用[l_ファイル群の番号])
                 {
                     this.V_加算_正規形(l_上位, l_下位, l_出現回数, p_Is控え: false);
                 }
 
-                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別控え[s])
+                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別控え[l_ファイル群の番号])
                 {
                     this.V_加算_正規形(l_上位, l_下位, l_出現回数, p_Is控え: true);
                 }
 
-                foreach (var (l_キー, l_出現回数) in l_シャード別採用_大[s])
+                foreach (var (l_キー, l_出現回数) in l_シャード別採用_大[l_ファイル群の番号])
                 {
                     this._信頼kmer_大![l_キー] = this._信頼kmer_大.GetValueOrDefault(l_キー, 0UL) + l_出現回数;
                 }
 
-                foreach (var (l_キー, l_出現回数) in l_シャード別控え_大[s])
+                foreach (var (l_キー, l_出現回数) in l_シャード別控え_大[l_ファイル群の番号])
                 {
                     this._控えkmer_大![l_キー] = this._控えkmer_大.GetValueOrDefault(l_キー, 0UL) + l_出現回数;
                 }
@@ -878,9 +878,9 @@ namespace Tsumiki.Utilities
             var l_候補 = p_kmer.Length <= 256 ? stackalloc byte[p_kmer.Length] : new byte[p_kmer.Length];
             p_kmer[1..].CopyTo(l_候補);
             var l_件数 = 0;
-            for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+            for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
             {
-                l_候補[^1] = i;
+                l_候補[^1] = l_塩基;
                 if (this.Haskmer(l_候補))
                 {
                     l_件数++;
@@ -957,10 +957,10 @@ namespace Tsumiki.Utilities
             }
 
             var l_Is逆 = false;
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                var l_順 = p_kmer[i];
-                var l_逆 = (byte)(5 - p_kmer[l_長さ - 1 - i]);
+                var l_順 = p_kmer[l_位置];
+                var l_逆 = (byte)(5 - p_kmer[l_長さ - 1 - l_位置]);
                 if (l_順 != l_逆)
                 {
                     l_Is逆 = l_順 > l_逆;
@@ -968,10 +968,10 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                var l_塩基 = l_Is逆 ? (byte)(5 - p_kmer[l_長さ - 1 - i]) : p_kmer[i];
-                l_語[i >> 5] |= (l_塩基 - 1UL) << ((31 ^ (i & 31)) << 1);
+                var l_塩基 = l_Is逆 ? (byte)(5 - p_kmer[l_長さ - 1 - l_位置]) : p_kmer[l_位置];
+                l_語[l_位置 >> 5] |= (l_塩基 - 1UL) << ((31 ^ (l_位置 & 31)) << 1);
             }
 
             return new KmerKey(l_長さ, l_語);
@@ -989,12 +989,12 @@ namespace Tsumiki.Utilities
             UInt128 l_逆上 = 0;
             UInt128 l_逆下 = 0;
             var l_末尾 = p_kmer.Length - 1;
-            for (var i = 0; i <= l_末尾; i++)
+            for (var l_インデックス = 0; l_インデックス <= l_末尾; l_インデックス++)
             {
                 l_順上 = (l_順上 << 2) | (l_順下 >> 126);
-                l_順下 = (l_順下 << 2) | (UInt128)(p_kmer[i] - 1);
+                l_順下 = (l_順下 << 2) | (UInt128)(p_kmer[l_インデックス] - 1);
                 l_逆上 = (l_逆上 << 2) | (l_逆下 >> 126);
-                l_逆下 = (l_逆下 << 2) | (UInt128)(4 - p_kmer[l_末尾 - i]);
+                l_逆下 = (l_逆下 << 2) | (UInt128)(4 - p_kmer[l_末尾 - l_インデックス]);
             }
 
             return l_順上 < l_逆上 || (l_順上 == l_逆上 && l_順下 <= l_逆下) ? (l_順上, l_順下) : (l_逆上, l_逆下);
@@ -1020,7 +1020,7 @@ namespace Tsumiki.Utilities
         {
             var l_残り = p_パック済み;
             var l_結果 = 0UL;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_コドン = l_残り & 0x3UL;
                 l_結果 = (l_結果 << 2) | (l_コドン ^ 0x3UL);
@@ -1040,7 +1040,7 @@ namespace Tsumiki.Utilities
         {
             var l_残り = p_パック済み;
             UInt128 l_結果 = 0;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_コドン = l_残り & 3;
                 l_結果 = (l_結果 << 2) | (l_コドン ^ 3);
@@ -1356,11 +1356,11 @@ namespace Tsumiki.Utilities
             Dictionary<ulong, long> l_結果 = [];
             foreach (var (l_配列, l_大きい回数) in p_シャード別)
             {
-                for (var i = 0; i < l_配列.Length; i++)
+                for (var l_配列の番号 = 0; l_配列の番号 < l_配列.Length; l_配列の番号++)
                 {
-                    if (l_配列[i] > 0L)
+                    if (l_配列[l_配列の番号] > 0L)
                     {
-                        l_結果[(ulong)i] = l_結果.GetValueOrDefault((ulong)i, 0L) + l_配列[i];
+                        l_結果[(ulong)l_配列の番号] = l_結果.GetValueOrDefault((ulong)l_配列の番号, 0L) + l_配列[l_配列の番号];
                     }
                 }
 
@@ -1382,10 +1382,10 @@ namespace Tsumiki.Utilities
         {
             var l_Is順鎖使用 = Is順鎖正規形(p_kmer);
             var l_パック済み = new byte[(p_kmer.Length + 3) / 4];
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                var l_塩基ID = l_Is順鎖使用 ? p_kmer[i] : (byte)(5 - p_kmer[p_kmer.Length - 1 - i]);
-                l_パック済み[i >> 2] |= (byte)((l_塩基ID - 1) << ((3 - (i & 3)) << 1));
+                var l_塩基ID = l_Is順鎖使用 ? p_kmer[l_kmerの位置] : (byte)(5 - p_kmer[p_kmer.Length - 1 - l_kmerの位置]);
+                l_パック済み[l_kmerの位置 >> 2] |= (byte)((l_塩基ID - 1) << ((3 - (l_kmerの位置 & 3)) << 1));
             }
 
             return l_パック済み;
@@ -1441,11 +1441,11 @@ namespace Tsumiki.Utilities
         private static byte[] Get_復元_塩基列(ReadOnlySpan<byte> p_パック済み, int p_k長)
         {
             var l_塩基列 = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_バイト = p_パック済み[i / 4];
-                var l_ずらし = 6 - (2 * (i % 4));
-                l_塩基列[i] = (byte)(((l_バイト >> l_ずらし) & 3) + 1);
+                var l_バイト = p_パック済み[l_位置 / 4];
+                var l_ずらし = 6 - (2 * (l_位置 % 4));
+                l_塩基列[l_位置] = (byte)(((l_バイト >> l_ずらし) & 3) + 1);
             }
 
             return l_塩基列;
@@ -1460,9 +1460,9 @@ namespace Tsumiki.Utilities
         private static byte[] Get_復元_小(ulong p_パック済み, int p_長さ)
         {
             var l_塩基列 = new byte[p_長さ];
-            for (var i = p_長さ - 1; i >= 0; i--)
+            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
             {
-                l_塩基列[i] = (byte)((p_パック済み & 0x3UL) + 1UL);
+                l_塩基列[l_位置] = (byte)((p_パック済み & 0x3UL) + 1UL);
                 p_パック済み >>= 2;
             }
 
@@ -1478,9 +1478,9 @@ namespace Tsumiki.Utilities
         private static byte[] Get_復元_中(UInt128 p_パック済み, int p_長さ)
         {
             var l_塩基列 = new byte[p_長さ];
-            for (var i = p_長さ - 1; i >= 0; i--)
+            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
             {
-                l_塩基列[i] = (byte)((ulong)(p_パック済み & 3) + 1UL);
+                l_塩基列[l_位置] = (byte)((ulong)(p_パック済み & 3) + 1UL);
                 p_パック済み >>= 2;
             }
 
@@ -1497,9 +1497,9 @@ namespace Tsumiki.Utilities
         {
             var (l_上位, l_下位) = p_パック済み;
             var l_塩基列 = new byte[p_長さ];
-            for (var i = p_長さ - 1; i >= 0; i--)
+            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
             {
-                l_塩基列[i] = (byte)((ulong)(l_下位 & 3) + 1UL);
+                l_塩基列[l_位置] = (byte)((ulong)(l_下位 & 3) + 1UL);
                 l_下位 = (l_下位 >> 2) | (l_上位 << 126);
                 l_上位 >>= 2;
             }
@@ -1523,16 +1523,16 @@ namespace Tsumiki.Utilities
                 l_判定[i] = (this.Is開始kmer_小(l_順, l_逆), this.Is開始kmer_小(l_逆, l_順));
             });
             List<byte[]> l_結果 = [];
-            for (var i = 0; i < l_キー群.Length; i++)
+            for (var l_キー群の番号 = 0; l_キー群の番号 < l_キー群.Length; l_キー群の番号++)
             {
-                if (l_判定[i].A_順)
+                if (l_判定[l_キー群の番号].A_順)
                 {
-                    l_結果.Add(Get_復元_小(l_キー群[i], l_k長));
+                    l_結果.Add(Get_復元_小(l_キー群[l_キー群の番号], l_k長));
                 }
 
-                if (l_判定[i].A_逆)
+                if (l_判定[l_キー群の番号].A_逆)
                 {
-                    l_結果.Add(Get_復元_小(Get_逆相補_小(l_キー群[i], l_k長), l_k長));
+                    l_結果.Add(Get_復元_小(Get_逆相補_小(l_キー群[l_キー群の番号], l_k長), l_k長));
                 }
             }
 
@@ -1555,16 +1555,16 @@ namespace Tsumiki.Utilities
                 l_判定[i] = (this.Is開始kmer_中(l_順, l_逆), this.Is開始kmer_中(l_逆, l_順));
             });
             List<byte[]> l_結果 = [];
-            for (var i = 0; i < l_キー群.Length; i++)
+            for (var l_キー群の番号 = 0; l_キー群の番号 < l_キー群.Length; l_キー群の番号++)
             {
-                if (l_判定[i].A_順)
+                if (l_判定[l_キー群の番号].A_順)
                 {
-                    l_結果.Add(Get_復元_中(l_キー群[i], l_k長));
+                    l_結果.Add(Get_復元_中(l_キー群[l_キー群の番号], l_k長));
                 }
 
-                if (l_判定[i].A_逆)
+                if (l_判定[l_キー群の番号].A_逆)
                 {
-                    l_結果.Add(Get_復元_中(Get_逆相補_中(l_キー群[i], l_k長), l_k長));
+                    l_結果.Add(Get_復元_中(Get_逆相補_中(l_キー群[l_キー群の番号], l_k長), l_k長));
                 }
             }
 
@@ -1584,10 +1584,10 @@ namespace Tsumiki.Utilities
             var l_件数 = 0;
             var l_予測元 = 0UL;
             var l_予測元の逆 = 0UL;
-            for (var b = 0UL; b < 4UL; b++)
+            for (var l_インデックス = 0UL; l_インデックス < 4UL; l_インデックス++)
             {
-                var l_前 = (b << l_桁) | (p_順 >> 2);
-                var l_前の逆 = ((p_逆 << 2) | (3UL - b)) & l_マスク;
+                var l_前 = (l_インデックス << l_桁) | (p_順 >> 2);
+                var l_前の逆 = ((p_逆 << 2) | (3UL - l_インデックス)) & l_マスク;
                 if (this.Has信頼_小(Math.Min(l_前, l_前の逆)))
                 {
                     l_件数++;
@@ -1602,10 +1602,10 @@ namespace Tsumiki.Utilities
             }
 
             var l_出次数 = 0;
-            for (var c = 0UL; c < 4UL; c++)
+            for (var l_インデックス = 0UL; l_インデックス < 4UL; l_インデックス++)
             {
-                var l_後 = ((l_予測元 << 2) | c) & l_マスク;
-                var l_後の逆 = (l_予測元の逆 >> 2) | ((3UL - c) << l_桁);
+                var l_後 = ((l_予測元 << 2) | l_インデックス) & l_マスク;
+                var l_後の逆 = (l_予測元の逆 >> 2) | ((3UL - l_インデックス) << l_桁);
                 if (this.Has信頼_小(Math.Min(l_後, l_後の逆)))
                 {
                     l_出次数++;
@@ -1628,10 +1628,10 @@ namespace Tsumiki.Utilities
             var l_件数 = 0;
             var l_予測元 = UInt128.Zero;
             var l_予測元の逆 = UInt128.Zero;
-            for (var b = 0; b < 4; b++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                var l_前 = ((UInt128)b << l_桁) | (p_順 >> 2);
-                var l_前の逆 = ((p_逆 << 2) | (UInt128)(3 - b)) & l_マスク;
+                var l_前 = ((UInt128)l_インデックス << l_桁) | (p_順 >> 2);
+                var l_前の逆 = ((p_逆 << 2) | (UInt128)(3 - l_インデックス)) & l_マスク;
                 if (this.Has信頼_中(l_前 < l_前の逆 ? l_前 : l_前の逆))
                 {
                     l_件数++;
@@ -1646,10 +1646,10 @@ namespace Tsumiki.Utilities
             }
 
             var l_出次数 = 0;
-            for (var c = 0; c < 4; c++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                var l_後 = ((l_予測元 << 2) | (UInt128)c) & l_マスク;
-                var l_後の逆 = (l_予測元の逆 >> 2) | ((UInt128)(3 - c) << l_桁);
+                var l_後 = ((l_予測元 << 2) | (UInt128)l_インデックス) & l_マスク;
+                var l_後の逆 = (l_予測元の逆 >> 2) | ((UInt128)(3 - l_インデックス) << l_桁);
                 if (this.Has信頼_中(l_後 < l_後の逆 ? l_後 : l_後の逆))
                 {
                     l_出次数++;
@@ -1675,20 +1675,20 @@ namespace Tsumiki.Utilities
                 l_判定[i] = (this.Is開始kmer_長(l_順, l_逆), this.Is開始kmer_長(l_逆, l_順));
             });
             List<byte[]> l_結果 = [];
-            for (var i = 0; i < l_キー群.Length; i++)
+            for (var l_キー群の番号 = 0; l_キー群の番号 < l_キー群.Length; l_キー群の番号++)
             {
-                if (!l_判定[i].A_順 && !l_判定[i].A_逆)
+                if (!l_判定[l_キー群の番号].A_順 && !l_判定[l_キー群の番号].A_逆)
                 {
                     continue;
                 }
 
-                var l_塩基列 = Get_復元_長(l_キー群[i], l_k長);
-                if (l_判定[i].A_順)
+                var l_塩基列 = Get_復元_長(l_キー群[l_キー群の番号], l_k長);
+                if (l_判定[l_キー群の番号].A_順)
                 {
                     l_結果.Add(l_塩基列);
                 }
 
-                if (l_判定[i].A_逆)
+                if (l_判定[l_キー群の番号].A_逆)
                 {
                     l_結果.Add(Util.V_逆相補(l_塩基列).ToArray());
                 }
@@ -1710,10 +1710,10 @@ namespace Tsumiki.Utilities
             var l_件数 = 0;
             (UInt128 A_上位, UInt128 A_下位) l_予測元 = default;
             (UInt128 A_上位, UInt128 A_下位) l_予測元の逆 = default;
-            for (var b = 0; b < 4; b++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                var l_前 = Get_前へ足した_長(p_順, b, l_上位の桁);
-                var l_前の逆 = Get_後ろへ足した_長(p_逆, 3 - b, l_上位マスク);
+                var l_前 = Get_前へ足した_長(p_順, l_インデックス, l_上位の桁);
+                var l_前の逆 = Get_後ろへ足した_長(p_逆, 3 - l_インデックス, l_上位マスク);
                 if (this.Has信頼_長(Get_小さい方_長(l_前, l_前の逆)))
                 {
                     l_件数++;
@@ -1728,10 +1728,10 @@ namespace Tsumiki.Utilities
             }
 
             var l_出次数 = 0;
-            for (var c = 0; c < 4; c++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                var l_後 = Get_後ろへ足した_長(l_予測元, c, l_上位マスク);
-                var l_後の逆 = Get_前へ足した_長(l_予測元の逆, 3 - c, l_上位の桁);
+                var l_後 = Get_後ろへ足した_長(l_予測元, l_インデックス, l_上位マスク);
+                var l_後の逆 = Get_前へ足した_長(l_予測元の逆, 3 - l_インデックス, l_上位の桁);
                 if (this.Has信頼_長(Get_小さい方_長(l_後, l_後の逆)))
                 {
                     l_出次数++;
@@ -1787,7 +1787,7 @@ namespace Tsumiki.Utilities
             var (l_上位, l_下位) = p_値;
             var l_結果上位 = UInt128.Zero;
             var l_結果下位 = UInt128.Zero;
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_塩基 = (int)(ulong)(l_下位 & 3);
                 l_下位 = (l_下位 >> 2) | (l_上位 << 126);
@@ -1815,20 +1815,20 @@ namespace Tsumiki.Utilities
                 return l_作業域;
             }, static _ => { });
             List<byte[]> l_結果 = [];
-            for (var i = 0; i < l_キー群.Length; i++)
+            for (var l_キー群の番号 = 0; l_キー群の番号 < l_キー群.Length; l_キー群の番号++)
             {
-                if (!l_判定[i].A_順 && !l_判定[i].A_逆)
+                if (!l_判定[l_キー群の番号].A_順 && !l_判定[l_キー群の番号].A_逆)
                 {
                     continue;
                 }
 
-                var l_塩基列 = l_キー群[i].Get_塩基列(l_k長);
-                if (l_判定[i].A_順)
+                var l_塩基列 = l_キー群[l_キー群の番号].Get_塩基列(l_k長);
+                if (l_判定[l_キー群の番号].A_順)
                 {
                     l_結果.Add(l_塩基列);
                 }
 
-                if (l_判定[i].A_逆)
+                if (l_判定[l_キー群の番号].A_逆)
                 {
                     l_結果.Add(Util.V_逆相補(l_塩基列).ToArray());
                 }
@@ -1848,14 +1848,14 @@ namespace Tsumiki.Utilities
             var (l_順, l_逆) = p_Is逆 ? (p_作業域.A_逆, p_作業域.A_順) : (p_作業域.A_順, p_作業域.A_逆);
             var l_件数 = 0;
             var l_一致した塩基 = 0;
-            for (var b = 0; b < 4; b++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                p_作業域.V_前へ足す(l_順, b, p_作業域.A_候補);
-                p_作業域.V_後ろへ足す(l_逆, 3 - b, p_作業域.A_候補の逆);
+                p_作業域.V_前へ足す(l_順, l_インデックス, p_作業域.A_候補);
+                p_作業域.V_後ろへ足す(l_逆, 3 - l_インデックス, p_作業域.A_候補の逆);
                 if (this._信頼kmer_大!.ContainsKey(p_作業域.Get_小さい方の鍵(p_作業域.A_候補, p_作業域.A_候補の逆)))
                 {
                     l_件数++;
-                    l_一致した塩基 = b;
+                    l_一致した塩基 = l_インデックス;
                 }
             }
 
@@ -1867,10 +1867,10 @@ namespace Tsumiki.Utilities
             p_作業域.V_前へ足す(l_順, l_一致した塩基, p_作業域.A_予測元);
             p_作業域.V_後ろへ足す(l_逆, 3 - l_一致した塩基, p_作業域.A_予測元の逆);
             var l_出次数 = 0;
-            for (var c = 0; c < 4; c++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
-                p_作業域.V_後ろへ足す(p_作業域.A_予測元, c, p_作業域.A_候補);
-                p_作業域.V_前へ足す(p_作業域.A_予測元の逆, 3 - c, p_作業域.A_候補の逆);
+                p_作業域.V_後ろへ足す(p_作業域.A_予測元, l_インデックス, p_作業域.A_候補);
+                p_作業域.V_前へ足す(p_作業域.A_予測元の逆, 3 - l_インデックス, p_作業域.A_候補の逆);
                 if (this._信頼kmer_大!.ContainsKey(p_作業域.Get_小さい方の鍵(p_作業域.A_候補, p_作業域.A_候補の逆)))
                 {
                     l_出次数++;
@@ -1957,13 +1957,13 @@ namespace Tsumiki.Utilities
             p_kmer[..^1].CopyTo(l_候補[1..]);
             var l_件数 = 0;
             var l_一致した塩基 = (byte)0;
-            for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+            for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
             {
-                l_候補[0] = i;
+                l_候補[0] = l_塩基;
                 if (this.Haskmer(l_候補))
                 {
                     l_件数++;
-                    l_一致した塩基 = i;
+                    l_一致した塩基 = l_塩基;
                 }
             }
 

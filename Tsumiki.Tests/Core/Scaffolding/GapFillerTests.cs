@@ -165,12 +165,12 @@ namespace Tsumiki.Tests.Core
             };
             using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_バイト列 = l_正解配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + l_k長 <= l_バイト列.Length; i++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + l_k長 <= l_バイト列.Length; l_バイト列の位置++)
             {
-                var l_登録回数 = i is >= 80 - l_k長 + 1 and < 120 ? 1 : 3;
+                var l_登録回数 = l_バイト列の位置 is >= 80 - l_k長 + 1 and < 120 ? 1 : 3;
                 for (var l_繰り返し = 0; l_繰り返し < l_登録回数; l_繰り返し++)
                 {
-                    l_索引.V_登録(l_バイト列.AsSpan(i, l_k長));
+                    l_索引.V_登録(l_バイト列.AsSpan(l_バイト列の位置, l_k長));
                 }
             }
 
@@ -252,11 +252,11 @@ namespace Tsumiki.Tests.Core
             foreach (var l_配列 in p_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_kmer長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_kmer長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
                     for (var l_繰り返し = 0; l_繰り返し < 3; l_繰り返し++)
                     {
-                        l_索引.V_登録(l_バイト列.AsSpan(i, p_kmer長));
+                        l_索引.V_登録(l_バイト列.AsSpan(l_バイト列の位置, p_kmer長));
                     }
                 }
             }

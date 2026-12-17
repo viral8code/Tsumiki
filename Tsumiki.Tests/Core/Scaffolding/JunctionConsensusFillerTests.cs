@@ -113,9 +113,9 @@ namespace Tsumiki.Tests.Core
             var l_ゲノム = Get_ゲノム();
             var l_配列 = string.Concat(l_ゲノム[..C_左の終わり], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[C_右の始まり..]);
             var l_リード群 = Get_跨ぐリード群(l_ゲノム, 3, 0);
-            for (var i = 0; i < 6; i++)
+            for (var l_インデックス = 0; l_インデックス < 6; l_インデックス++)
             {
-                var l_始め = 410 + (5 * i);
+                var l_始め = 410 + (5 * l_インデックス);
                 var l_塩基 = l_ゲノム.Substring(l_始め, C_リード長).ToCharArray();
                 var l_品質 = new string(C_高い品質, C_リード長).ToCharArray();
                 foreach (var l_位置 in new[] { 505, 512, 518, 524, })
@@ -174,9 +174,9 @@ namespace Tsumiki.Tests.Core
             var l_ゲノム = string.Concat(l_元[..500], string.Concat(Enumerable.Repeat("ACCGTTA", 10)), l_元[500..]);
             var l_配列 = string.Concat(l_ゲノム[..510], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[560..]);
             List<(string A_配列, string A_品質)> l_リード群 = [];
-            for (var i = 0; i < 5; i++)
+            for (var l_インデックス = 0; l_インデックス < 5; l_インデックス++)
             {
-                l_リード群.Add((l_ゲノム.Substring(440 + (5 * i), C_リード長), new string(C_高い品質, C_リード長)));
+                l_リード群.Add((l_ゲノム.Substring(440 + (5 * l_インデックス), C_リード長), new string(C_高い品質, C_リード長)));
             }
 
             var (l_結果, l_統計) = Get_実行(l_配列, l_リード群);
@@ -208,9 +208,9 @@ namespace Tsumiki.Tests.Core
             var l_ゲノム = Get_ゲノム();
             var l_配列 = string.Concat(l_ゲノム[..C_左の終わり], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[C_右の始まり..]);
             List<(string A_配列, string A_品質)> l_リード群 = [];
-            for (var i = 0; i < 5; i++)
+            for (var l_インデックス = 0; l_インデックス < 5; l_インデックス++)
             {
-                var l_始め = 410 + (5 * i);
+                var l_始め = 410 + (5 * l_インデックス);
                 var l_塩基 = l_ゲノム.Substring(l_始め, C_リード長).ToCharArray();
                 foreach (var l_位置 in new[] { 460, 470, 480, })
                 {
@@ -235,9 +235,9 @@ namespace Tsumiki.Tests.Core
             var l_ゲノム = Get_ゲノム();
             var l_配列 = string.Concat(l_ゲノム[..300], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[310..C_左の終わり], new string(Consts.塩基コード.N, 100), l_ゲノム[C_右の始まり..]);
             List<(string A_配列, string A_品質)> l_リード群 = [];
-            for (var i = 0; i < 5; i++)
+            for (var l_インデックス = 0; l_インデックス < 5; l_インデックス++)
             {
-                l_リード群.Add((l_ゲノム.Substring(230 + (5 * i), C_リード長), new string(C_高い品質, C_リード長)));
+                l_リード群.Add((l_ゲノム.Substring(230 + (5 * l_インデックス), C_リード長), new string(C_高い品質, C_リード長)));
             }
 
             l_リード群.AddRange(Get_跨ぐリード群(l_ゲノム, 5, 0));
@@ -395,7 +395,7 @@ namespace Tsumiki.Tests.Core
             var l_配列 = string.Concat(l_ゲノム[..C_重なる左の終わり], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[C_重なる右の始まり..]);
             var l_リード群 = Get_跨ぐリード群(l_ゲノム, 5, 0);
             l_リード群.AddRange(Get_食い違うリード群(l_ゲノム, 12));
-            for (var i = 0; i < 4; i++)
+            for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
             {
                 var l_塩基 = l_ゲノム[440..560].ToCharArray();
                 var l_品質 = new string(C_高い品質, l_塩基.Length).ToCharArray();
@@ -422,9 +422,9 @@ namespace Tsumiki.Tests.Core
             var l_ゲノム = Get_ゲノム();
             var l_配列 = string.Concat(l_ゲノム[..400], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[530..680], Consts.未確認の繋ぎ目.ToString(), l_ゲノム[C_左の終わり..]);
             List<(string A_配列, string A_品質)> l_リード群 = [];
-            for (var i = 0; i < 5; i++)
+            for (var l_インデックス = 0; l_インデックス < 5; l_インデックス++)
             {
-                l_リード群.Add((l_ゲノム.Substring(450 + (5 * i), C_リード長), new string(C_高い品質, C_リード長)));
+                l_リード群.Add((l_ゲノム.Substring(450 + (5 * l_インデックス), C_リード長), new string(C_高い品質, C_リード長)));
             }
 
             var (l_結果, l_統計) = Get_実行(l_配列, l_リード群);
@@ -479,10 +479,10 @@ namespace Tsumiki.Tests.Core
         private static List<(string A_配列, string A_品質)> Get_跨ぐリード群(string p_ゲノム, int p_本数, int p_逆向きの数)
         {
             List<(string A_配列, string A_品質)> l_結果 = [];
-            for (var i = 0; i < p_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < p_本数; l_本数の番号++)
             {
-                var l_リード = p_ゲノム.Substring(410 + (10 * (i % 5)) + (i / 5), C_リード長);
-                l_結果.Add((i >= p_本数 - p_逆向きの数 ? Util.V_逆相補(l_リード) : l_リード, new string(C_高い品質, C_リード長)));
+                var l_リード = p_ゲノム.Substring(410 + (10 * (l_本数の番号 % 5)) + (l_本数の番号 / 5), C_リード長);
+                l_結果.Add((l_本数の番号 >= p_本数 - p_逆向きの数 ? Util.V_逆相補(l_リード) : l_リード, new string(C_高い品質, C_リード長)));
             }
 
             return l_結果;
@@ -498,9 +498,9 @@ namespace Tsumiki.Tests.Core
         private static List<(string A_配列, string A_品質)> Get_間の品質を下げたリード群(string p_ゲノム, int p_本数, int p_塩基を変える番号)
         {
             List<(string A_配列, string A_品質)> l_結果 = [];
-            for (var i = 0; i < p_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < p_本数; l_本数の番号++)
             {
-                var l_始め = 410 + (10 * i);
+                var l_始め = 410 + (10 * l_本数の番号);
                 var l_塩基 = p_ゲノム.Substring(l_始め, C_リード長).ToCharArray();
                 var l_品質 = new string(C_高い品質, C_リード長).ToCharArray();
                 for (var l_位置 = C_左の終わり; l_位置 < C_右の始まり; l_位置++)
@@ -508,7 +508,7 @@ namespace Tsumiki.Tests.Core
                     l_品質[l_位置 - l_始め] = C_品質15;
                 }
 
-                if (i == p_塩基を変える番号)
+                if (l_本数の番号 == p_塩基を変える番号)
                 {
                     l_塩基[515 - l_始め] = Get_別の塩基(l_塩基[515 - l_始め]);
                 }
@@ -529,9 +529,9 @@ namespace Tsumiki.Tests.Core
         {
             var l_乱数 = new Random(C_食い違う続きの種);
             var l_続き = new char[80];
-            for (var i = 0; i < l_続き.Length; i++)
+            for (var l_続きの位置 = 0; l_続きの位置 < l_続き.Length; l_続きの位置++)
             {
-                l_続き[i] = Consts.塩基文字[l_乱数.Next(4)];
+                l_続き[l_続きの位置] = Consts.塩基文字[l_乱数.Next(4)];
             }
 
             var l_リード = string.Concat(p_ゲノム[400..C_重なる左の終わり], new string(l_続き));
@@ -546,9 +546,9 @@ namespace Tsumiki.Tests.Core
         {
             var l_乱数 = new Random(20261109);
             var l_配列 = new char[C_ゲノム長];
-            for (var i = 0; i < C_ゲノム長; i++)
+            for (var l_位置 = 0; l_位置 < C_ゲノム長; l_位置++)
             {
-                l_配列[i] = Consts.塩基文字[l_乱数.Next(4)];
+                l_配列[l_位置] = Consts.塩基文字[l_乱数.Next(4)];
             }
 
             return new string(l_配列);

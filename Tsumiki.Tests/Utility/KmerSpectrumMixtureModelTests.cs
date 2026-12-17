@@ -189,15 +189,15 @@ namespace Tsumiki.Tests.Utility
         private static Dictionary<ulong, long> Get_理論ヒストグラム_負の二項(double p_λ, double p_過分散, double p_誤り混合比, double p_誤り平均, double[] p_コピー数別混合比, int p_上限, long p_総数)
         {
             Dictionary<ulong, long> l_ヒストグラム = [];
-            for (var c = 1UL; c <= (ulong)p_上限; c++)
+            for (var l_インデックス = 1UL; l_インデックス <= (ulong)p_上限; l_インデックス++)
             {
-                var l_確率 = p_誤り混合比 * Get_幾何分布確率(c, p_誤り平均);
-                for (var k = 1; k <= p_コピー数別混合比.Length; k++)
+                var l_確率 = p_誤り混合比 * Get_幾何分布確率(l_インデックス, p_誤り平均);
+                for (var l_コピー数別混合比の番号 = 1; l_コピー数別混合比の番号 <= p_コピー数別混合比.Length; l_コピー数別混合比の番号++)
                 {
-                    l_確率 += (1D - p_誤り混合比) * p_コピー数別混合比[k - 1] * Get_負の二項確率(c, k * p_λ, p_過分散);
+                    l_確率 += (1D - p_誤り混合比) * p_コピー数別混合比[l_コピー数別混合比の番号 - 1] * Get_負の二項確率(l_インデックス, l_コピー数別混合比の番号 * p_λ, p_過分散);
                 }
 
-                l_ヒストグラム[c] = (long)Math.Round(l_確率 * p_総数);
+                l_ヒストグラム[l_インデックス] = (long)Math.Round(l_確率 * p_総数);
             }
 
             return l_ヒストグラム;
@@ -224,9 +224,9 @@ namespace Tsumiki.Tests.Utility
         private static double Get_ポアソン確率(double p_出現回数, double p_μ)
         {
             var l_log階乗 = 0.0D;
-            for (var i = 2; i <= p_出現回数; i++)
+            for (var l_出現回数の番号 = 2; l_出現回数の番号 <= p_出現回数; l_出現回数の番号++)
             {
-                l_log階乗 += Math.Log(i);
+                l_log階乗 += Math.Log(l_出現回数の番号);
             }
 
             return Math.Exp(-p_μ + p_出現回数 * Math.Log(p_μ) - l_log階乗);
@@ -245,15 +245,15 @@ namespace Tsumiki.Tests.Utility
         private static Dictionary<ulong, long> Get_理論ヒストグラム(double p_λ, double p_誤り混合比, double p_誤り平均, double[] p_コピー数別混合比, int p_上限, long p_総数)
         {
             Dictionary<ulong, long> l_ヒストグラム = [];
-            for (var c = 1UL; c <= (ulong)p_上限; c++)
+            for (var l_インデックス = 1UL; l_インデックス <= (ulong)p_上限; l_インデックス++)
             {
-                var l_確率 = p_誤り混合比 * Get_幾何分布確率(c, p_誤り平均);
-                for (var k = 1; k <= p_コピー数別混合比.Length; k++)
+                var l_確率 = p_誤り混合比 * Get_幾何分布確率(l_インデックス, p_誤り平均);
+                for (var l_コピー数別混合比の番号 = 1; l_コピー数別混合比の番号 <= p_コピー数別混合比.Length; l_コピー数別混合比の番号++)
                 {
-                    l_確率 += (1D - p_誤り混合比) * p_コピー数別混合比[k - 1] * Get_ポアソン確率(c, k * p_λ);
+                    l_確率 += (1D - p_誤り混合比) * p_コピー数別混合比[l_コピー数別混合比の番号 - 1] * Get_ポアソン確率(l_インデックス, l_コピー数別混合比の番号 * p_λ);
                 }
 
-                l_ヒストグラム[c] = (long)Math.Round(l_確率 * p_総数);
+                l_ヒストグラム[l_インデックス] = (long)Math.Round(l_確率 * p_総数);
             }
 
             return l_ヒストグラム;
@@ -268,15 +268,15 @@ namespace Tsumiki.Tests.Utility
             const double l_反復配列 = 0.15D;
             var l_比 = new double[10];
             var l_合計 = 0.0D;
-            for (var k = 0; k < 10; k++)
+            for (var l_インデックス = 0; l_インデックス < 10; l_インデックス++)
             {
-                l_比[k] = Math.Pow(l_反復配列, k);
-                l_合計 += l_比[k];
+                l_比[l_インデックス] = Math.Pow(l_反復配列, l_インデックス);
+                l_合計 += l_比[l_インデックス];
             }
 
-            for (var k = 0; k < 10; k++)
+            for (var l_インデックス = 0; l_インデックス < 10; l_インデックス++)
             {
-                l_比[k] /= l_合計;
+                l_比[l_インデックス] /= l_合計;
             }
 
             return l_比;

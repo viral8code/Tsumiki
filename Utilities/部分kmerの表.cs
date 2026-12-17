@@ -63,13 +63,13 @@ namespace Tsumiki.Utilities
             var l_下位 = (ulong)p_パック値;
             var l_順 = 0u;
             var l_逆 = 0u;
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_移動 = 2 * (p_k長 - 1 - i);
+                var l_移動 = 2 * (p_k長 - 1 - l_位置);
                 var l_コドン = (uint)((l_移動 >= 64 ? l_上位 >> (l_移動 - 64) : l_下位 >> l_移動) & 3UL);
                 l_順 = ((l_順 << 2) | l_コドン) & C_マスク;
                 l_逆 = (l_逆 >> 2) | ((3u - l_コドン) << C_最上位への移動);
-                if (i >= C_部分長 - 1)
+                if (l_位置 >= C_部分長 - 1)
                 {
                     this.V_立てる(l_順);
                     this.V_立てる(l_逆);

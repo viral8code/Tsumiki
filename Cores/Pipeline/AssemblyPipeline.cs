@@ -197,9 +197,9 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力_タイムスタンプ();
             using (new StageTimer($"read-mapping k={p_k長}"))
             {
-                for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+                for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
                 {
-                    var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                    var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                     Logger.V_出力(メッセージID.リードファイルのパス, l_順リード);
                     if (string.IsNullOrWhiteSpace(l_逆リード))
                     {
@@ -208,7 +208,7 @@ namespace Tsumiki.Cores.Pipeline
                     else
                     {
                         Logger.V_出力(メッセージID.リードファイルのパス, l_逆リード);
-                        l_contig構築.V_マッピング_ペアリード(l_順リード, l_逆リード, i);
+                        l_contig構築.V_マッピング_ペアリード(l_順リード, l_逆リード, l_引);
                     }
                 }
 
@@ -375,11 +375,11 @@ namespace Tsumiki.Cores.Pipeline
                 var l_本体 = l_向き[..l_周長];
                 var l_二周 = string.Concat(Enumerable.Repeat(l_本体, 2 + ((p_k長 + l_周長 - 1) / l_周長)));
                 var l_開始 = 0;
-                for (var i = 1; i < l_周長; i++)
+                for (var l_位置 = 1; l_位置 < l_周長; l_位置++)
                 {
-                    if (l_二周.AsSpan(i, p_k長).SequenceCompareTo(l_二周.AsSpan(l_開始, p_k長)) < 0)
+                    if (l_二周.AsSpan(l_位置, p_k長).SequenceCompareTo(l_二周.AsSpan(l_開始, p_k長)) < 0)
                     {
-                        l_開始 = i;
+                        l_開始 = l_位置;
                     }
                 }
 
@@ -489,15 +489,15 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             List<引き継ぎ配列> l_作った合成リード = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                 if (string.IsNullOrWhiteSpace(l_逆リード))
                 {
                     continue;
                 }
 
-                var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, i)), l_原入力, p_リード長);
+                var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, l_引)), l_原入力, p_リード長);
                 SuperReadJoiner.V_出力_統計(l_統計);
                 l_作った合成リード.AddRange(l_合成リード);
             }
@@ -561,9 +561,9 @@ namespace Tsumiki.Cores.Pipeline
         private static IEnumerable<引き継ぎ配列> Get_印を付けた合成リード列(Parameters p_引数, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_断片長上限, int? p_断片長下限, string p_断片パス, RepeatRMerVerifier? p_検証器)
         {
             Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? l_未観測の範囲 = p_検証器 is null ? null : x => KmerCarryOver.Get_未観測の連続範囲(x, p_検証器);
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                 if (string.IsNullOrWhiteSpace(l_逆リード))
                 {
                     continue;
@@ -572,7 +572,7 @@ namespace Tsumiki.Cores.Pipeline
                 var l_統計 = new StrongBox<SuperRead統計>();
                 var l_本数 = 0;
                 var l_記した数 = 0;
-                foreach (var l_合成 in SuperReadJoiner.Get_合成リード列(l_順リード, l_逆リード, p_kmerインデックス, p_k長, l_統計, p_断片長上限, p_断片長下限, Get_断片パス(p_断片パス, i), l_未観測の範囲))
+                foreach (var l_合成 in SuperReadJoiner.Get_合成リード列(l_順リード, l_逆リード, p_kmerインデックス, p_k長, l_統計, p_断片長上限, p_断片長下限, Get_断片パス(p_断片パス, l_引), l_未観測の範囲))
                 {
                     l_本数++;
                     l_記した数 += l_合成.A_未観測の連続範囲 is null ? 0 : 1;
@@ -648,9 +648,9 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns></returns>
         private static IEnumerable<string> Get_断片パス群(string p_基準パス, int p_ライブラリ数)
         {
-            for (var i = 0; i < p_ライブラリ数; i++)
+            for (var l_ライブラリ = 0; l_ライブラリ < p_ライブラリ数; l_ライブラリ++)
             {
-                yield return Get_断片パス(p_基準パス, i);
+                yield return Get_断片パス(p_基準パス, l_ライブラリ);
             }
         }
 
@@ -665,9 +665,9 @@ namespace Tsumiki.Cores.Pipeline
         {
             var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
             var l_カバレッジ = new int[p_配列.Length - p_k長 + 1];
-            for (var i = 0; i < l_カバレッジ.Length; i++)
+            for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
             {
-                l_カバレッジ[i] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長)));
+                l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
             }
 
             return new 引き継ぎ配列(p_配列, l_カバレッジ, p_k長);

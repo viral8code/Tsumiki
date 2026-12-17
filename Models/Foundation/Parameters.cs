@@ -988,17 +988,17 @@ namespace Tsumiki.Models.Foundation
         private string Get_ライブラリ表示()
         {
             List<string> l_行群 = [];
-            for (var i = 0; i < this.A_ライブラリ群.Count; i++)
+            for (var l_ライブラリ群の番号 = 0; l_ライブラリ群の番号 < this.A_ライブラリ群.Count; l_ライブラリ群の番号++)
             {
-                var (l_順リード, l_逆リード) = this.A_ライブラリ群[i];
+                var (l_順リード, l_逆リード) = this.A_ライブラリ群[l_ライブラリ群の番号];
                 if (string.IsNullOrWhiteSpace(l_逆リード))
                 {
-                    l_行群.Add(FormattableString.Invariant($"lib{i + 1} single: {l_順リード}"));
+                    l_行群.Add(FormattableString.Invariant($"lib{l_ライブラリ群の番号 + 1} single: {l_順リード}"));
                     continue;
                 }
 
-                l_行群.Add(FormattableString.Invariant($"lib{i + 1} read1: {l_順リード}"));
-                l_行群.Add(FormattableString.Invariant($"lib{i + 1} read2: {l_逆リード}"));
+                l_行群.Add(FormattableString.Invariant($"lib{l_ライブラリ群の番号 + 1} read1: {l_順リード}"));
+                l_行群.Add(FormattableString.Invariant($"lib{l_ライブラリ群の番号 + 1} read2: {l_逆リード}"));
             }
 
             return string.Join(Environment.NewLine, l_行群);

@@ -119,19 +119,19 @@ namespace Tsumiki.Cores.Scaffolding
             var l_リード無し数 = 0;
             var l_一意でない数 = 0;
             var l_到達不能数 = 0;
-            for (var g = 0; g < l_ギャップ一覧.Count; g++)
+            for (var l_ギャップ一覧の番号 = 0; l_ギャップ一覧の番号 < l_ギャップ一覧.Count; l_ギャップ一覧の番号++)
             {
-                if (l_結果[g] is { } l_埋め)
+                if (l_結果[l_ギャップ一覧の番号] is { } l_埋め)
                 {
                     l_埋めた数++;
                     l_埋めた塩基数 += l_埋め.Length;
                     continue;
                 }
 
-                var l_ギャップ = l_ギャップ一覧[g];
+                var l_ギャップ = l_ギャップ一覧[l_ギャップ一覧の番号];
                 var l_場所 = $"scaffold{l_ギャップ.A_足場番号}:{l_ギャップ.A_開始}-{l_ギャップ.A_開始 + l_ギャップ.A_長さ}";
                 var l_安定ID = AmbiguityRecorder.Get_安定ID(l_ギャップ.A_左アンカー, l_ギャップ.A_右アンカー);
-                if (l_判定群[g] is not { } l_判定)
+                if (l_判定群[l_ギャップ一覧の番号] is not { } l_判定)
                 {
                     l_リード無し数++;
                     AmbiguityRecorder.V_記録(曖昧箇所の種別.リード無し, l_場所, p_安定ID: l_安定ID);
@@ -318,9 +318,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<局所ギャップ> Get_対象ギャップ一覧(List<(string A_ID, string A_配列)> p_scaffold群, int p_k長)
         {
             List<局所ギャップ> l_結果 = [];
-            for (var s = 0; s < p_scaffold群.Count; s++)
+            for (var l_scaffold群の番号 = 0; l_scaffold群の番号 < p_scaffold群.Count; l_scaffold群の番号++)
             {
-                var l_配列 = p_scaffold群[s].A_配列;
+                var l_配列 = p_scaffold群[l_scaffold群の番号].A_配列;
                 var l_i = 0;
                 while (l_i < l_配列.Length)
                 {
@@ -337,7 +337,7 @@ namespace Tsumiki.Cores.Scaffolding
                     {
                         var l_左長 = Math.Min(C_アンカー長, l_開始);
                         var l_右長 = Math.Min(C_アンカー長, l_配列.Length - l_i);
-                        l_結果.Add(new 局所ギャップ(s, l_開始, l_長さ, l_配列.Substring(l_開始 - l_左長, l_左長), l_配列.Substring(l_i, l_右長)));
+                        l_結果.Add(new 局所ギャップ(l_scaffold群の番号, l_開始, l_長さ, l_配列.Substring(l_開始 - l_左長, l_左長), l_配列.Substring(l_i, l_右長)));
                     }
                 }
             }
@@ -354,10 +354,10 @@ namespace Tsumiki.Cores.Scaffolding
         private static ギャップkmer索引 Get_アンカー索引(List<局所ギャップ> p_ギャップ一覧, int p_k長)
         {
             var l_索引 = new ギャップkmer索引(p_k長);
-            for (var g = 0; g < p_ギャップ一覧.Count; g++)
+            for (var l_ギャップ = 0; l_ギャップ < p_ギャップ一覧.Count; l_ギャップ++)
             {
-                l_索引.V_登録_配列(p_ギャップ一覧[g].A_左アンカー, g);
-                l_索引.V_登録_配列(p_ギャップ一覧[g].A_右アンカー, g);
+                l_索引.V_登録_配列(p_ギャップ一覧[l_ギャップ].A_左アンカー, l_ギャップ);
+                l_索引.V_登録_配列(p_ギャップ一覧[l_ギャップ].A_右アンカー, l_ギャップ);
             }
 
             return l_索引;
@@ -372,9 +372,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>含まれれば true</returns>
         private static bool Has曖昧塩基(string p_配列, int p_開始, int p_長さ)
         {
-            for (var j = 0; j < p_長さ; j++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                if (Util.Is曖昧塩基(p_配列[p_開始 + j]))
+                if (Util.Is曖昧塩基(p_配列[p_開始 + l_位置]))
                 {
                     return true;
                 }
@@ -396,9 +396,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<読取証拠>[] Get_局所リード(ギャップkmer索引 p_アンカー索引, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_k長, int p_ギャップ数, HashSet<ulong> p_種集合, int p_種長)
         {
             var l_局所リード = new List<読取証拠>[p_ギャップ数];
-            for (var g = 0; g < p_ギャップ数; g++)
+            for (var l_ギャップ = 0; l_ギャップ < p_ギャップ数; l_ギャップ++)
             {
-                l_局所リード[g] = [];
+                l_局所リード[l_ギャップ] = [];
             }
 
             var l_遭遇数 = new int[p_ギャップ数];
@@ -482,11 +482,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_拡張索引 = new ギャップkmer索引(p_k長);
             var l_種長 = Math.Min(31, p_k長);
             HashSet<ulong> l_種集合 = [];
-            for (var i = 0; i < p_未解決gap.Count; i++)
+            for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
-                foreach (var l_証拠 in p_局所リード[p_未解決gap[i]])
+                foreach (var l_証拠 in p_局所リード[p_未解決gap[l_未解決gapの番号]])
                 {
-                    l_拡張索引.V_登録_配列(l_証拠.A_配列, i);
+                    l_拡張索引.V_登録_配列(l_証拠.A_配列, l_未解決gapの番号);
                     var l_窓 = new RollingKmer(l_種長);
                     foreach (var l_塩基 in l_証拠.A_配列)
                     {
@@ -504,9 +504,9 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_拡張プール = new List<読取証拠>[p_未解決gap.Count];
-            for (var i = 0; i < p_未解決gap.Count; i++)
+            for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
-                l_拡張プール[i] = [];
+                l_拡張プール[l_未解決gapの番号] = [];
             }
 
             var l_遭遇数 = new int[p_未解決gap.Count];
@@ -546,16 +546,16 @@ namespace Tsumiki.Cores.Scaffolding
                 }
             }
 
-            for (var i = 0; i < p_未解決gap.Count; i++)
+            for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
-                if (l_拡張プール[i].Count == 0)
+                if (l_拡張プール[l_未解決gapの番号].Count == 0)
                 {
                     continue;
                 }
 
-                var l_g = p_未解決gap[i];
+                var l_g = p_未解決gap[l_未解決gapの番号];
                 var l_既存配列 = p_局所リード[l_g].Select(x => x.A_配列).ToHashSet(StringComparer.Ordinal);
-                foreach (var l_証拠 in l_拡張プール[i])
+                foreach (var l_証拠 in l_拡張プール[l_未解決gapの番号])
                 {
                     if (p_局所リード[l_g].Count >= C_局所リード数の上限)
                     {
@@ -640,9 +640,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_束1 = l_読み込み1.Result;
             var l_件数 = Math.Min(l_束1.Count, l_束2.Count);
             List<(string A_ID1, string A_順リード配列, IReadOnlySet<int> A_一致1, string A_ID2, string A_逆リード配列, IReadOnlySet<int> A_一致2)> l_バッチ = new(l_件数);
-            for (var i = 0; i < l_件数; i++)
+            for (var l_件数の番号 = 0; l_件数の番号 < l_件数; l_件数の番号++)
             {
-                l_バッチ.Add((l_束1[i].A_ID, l_束1[i].A_配列, C_一致なし, l_束2[i].A_ID, l_束2[i].A_配列, C_一致なし));
+                l_バッチ.Add((l_束1[l_件数の番号].A_ID, l_束1[l_件数の番号].A_配列, C_一致なし, l_束2[l_件数の番号].A_ID, l_束2[l_件数の番号].A_配列, C_一致なし));
             }
 
             return l_バッチ;
@@ -719,9 +719,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_接続 = p_ギャップ.A_左アンカー[^p_k長..] + p_経路 + p_ギャップ.A_右アンカー[..p_k長];
             Dictionary<string, HashSet<string>> l_窓別支持 = new(StringComparer.Ordinal);
             List<(string A_窓, string A_逆窓)> l_窓一覧 = [];
-            for (var i = 0; i + l_窓長 <= l_接続.Length; i++)
+            for (var l_接続の位置 = 0; l_接続の位置 + l_窓長 <= l_接続.Length; l_接続の位置++)
             {
-                var l_窓 = l_接続.Substring(i, l_窓長);
+                var l_窓 = l_接続.Substring(l_接続の位置, l_窓長);
                 var l_逆窓 = Util.V_逆相補(l_窓);
                 l_窓一覧.Add((l_窓, l_逆窓));
                 _ = l_窓別支持.TryAdd(l_窓, new HashSet<string>(StringComparer.Ordinal));
@@ -731,9 +731,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_参照 = l_窓別支持.GetAlternateLookup<ReadOnlySpan<char>>();
             foreach (var l_リード in p_リード群)
             {
-                for (var i = 0; i + l_窓長 <= l_リード.A_配列.Length; i++)
+                for (var l_配列の位置 = 0; l_配列の位置 + l_窓長 <= l_リード.A_配列.Length; l_配列の位置++)
                 {
-                    if (l_参照.TryGetValue(l_リード.A_配列.AsSpan(i, l_窓長), out var l_支持))
+                    if (l_参照.TryGetValue(l_リード.A_配列.AsSpan(l_配列の位置, l_窓長), out var l_支持))
                     {
                         _ = l_支持.Add(l_リード.A_独立性キー);
                     }
@@ -761,14 +761,14 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_k長">k 長</param>
         private static void V_登録_全kmer(LocalKmerSet p_索引, string p_配列, int p_k長)
         {
-            for (var i = 0; i + p_k長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= p_配列.Length; l_配列の位置++)
             {
-                if (Has曖昧塩基(p_配列, i, p_k長))
+                if (Has曖昧塩基(p_配列, l_配列の位置, p_k長))
                 {
                     continue;
                 }
 
-                var l_kmer = Get_kmerバイト列(p_配列, i, p_k長);
+                var l_kmer = Get_kmerバイト列(p_配列, l_配列の位置, p_k長);
                 if (l_kmer is not null)
                 {
                     p_索引.V_登録(l_kmer);
@@ -791,15 +791,15 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_kmer = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始 + i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始 + l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     return null;
                 }
 
-                l_kmer[i] = l_塩基ID;
+                l_kmer[l_位置] = l_塩基ID;
             }
 
             return l_kmer;
@@ -816,10 +816,10 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_scaffold別ギャップ = p_ギャップ一覧.Select((l_ギャップ, l_番号) => (l_ギャップ, l_番号)).GroupBy(x => x.l_ギャップ.A_足場番号).ToDictionary(x => x.Key, x => x.ToList());
             using var l_書き込み = new FastaWriter(p_scaffoldパス);
-            for (var s = 0; s < p_scaffold群.Count; s++)
+            for (var l_scaffold群の番号 = 0; l_scaffold群の番号 < p_scaffold群.Count; l_scaffold群の番号++)
             {
-                var (l_ID, l_配列) = p_scaffold群[s];
-                if (!l_scaffold別ギャップ.TryGetValue(s, out var l_該当))
+                var (l_ID, l_配列) = p_scaffold群[l_scaffold群の番号];
+                if (!l_scaffold別ギャップ.TryGetValue(l_scaffold群の番号, out var l_該当))
                 {
                     l_書き込み.V_書き込み(l_ID, l_配列);
                     continue;

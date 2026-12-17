@@ -82,7 +82,7 @@ namespace Tsumiki.Tests.Utility
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_配列 = C_塩基配列_ACGGTCATTGACCTAGGATCA;
             var l_kmer = l_配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i < 7; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 7; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_kmer.AsSpan());
             }
@@ -111,13 +111,13 @@ namespace Tsumiki.Tests.Utility
             var l_配列 = string.Concat(Enumerable.Range(0, 500).Select(_ => Consts.塩基文字[l_乱数.Next(4)]));
             var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
             var l_期待値 = new Dictionary<int, ulong>();
-            for (var i = 0; i + l_k長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_k長 <= l_塩基列.Length; l_塩基列の位置++)
             {
-                var l_回数 = (ulong)((i % 5) + 2);
-                l_期待値[i] = l_回数;
-                for (ulong t = 0UL; t < l_回数; t++)
+                var l_回数 = (ulong)((l_塩基列の位置 % 5) + 2);
+                l_期待値[l_塩基列の位置] = l_回数;
+                for (ulong l_回数の番号 = 0UL; l_回数の番号 < l_回数; l_回数の番号++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, l_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, l_k長));
                 }
             }
 

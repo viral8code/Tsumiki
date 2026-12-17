@@ -192,9 +192,9 @@ namespace Tsumiki.Tests.Utility
             var l_位置 = 0;
             foreach (var (l_出現回数, l_種類数)in C_スペクトルの形)
             {
-                for (var i = 0; i < l_種類数; i++, l_位置++)
+                for (var l_種類 = 0; l_種類 < l_種類数; l_種類++, l_位置++)
                 {
-                    for (var t = 0UL; t < l_出現回数; t++)
+                    for (var l_出現回数の番号 = 0UL; l_出現回数の番号 < l_出現回数; l_出現回数の番号++)
                     {
                         l_インデックス.V_登録(l_bases.AsSpan(l_位置, C_k長));
                     }

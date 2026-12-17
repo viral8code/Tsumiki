@@ -83,11 +83,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_配列数 = p_配列群.Count;
             var l_頂点 = new string[2 * l_配列数];
             var l_対象 = new bool[l_配列数];
-            for (var i = 0; i < l_配列数; i++)
+            for (var l_配列 = 0; l_配列 < l_配列数; l_配列++)
             {
-                l_頂点[2 * i] = p_配列群[i].A_配列;
-                l_頂点[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[i].A_配列);
-                l_対象[i] = p_配列群[i].A_配列.Length >= C_対象の最短長 && !p_配列群[i].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                l_頂点[2 * l_配列] = p_配列群[l_配列].A_配列;
+                l_頂点[(2 * l_配列) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[l_配列].A_配列);
+                l_対象[l_配列] = p_配列群[l_配列].A_配列.Length >= C_対象の最短長 && !p_配列群[l_配列].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
             }
 
             var l_登録 = Get_一意な先頭の登録(l_頂点, l_対象);
@@ -96,29 +96,29 @@ namespace Tsumiki.Cores.Scaffolding
             var l_入る = new int[l_頂点.Length];
             Array.Fill(l_入る, -1);
             var l_候補数 = 0;
-            for (var v = 0; v < l_頂点.Length; v++)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < l_頂点.Length; l_頂点の番号++)
             {
-                var w = l_相手[v];
-                if (w < 0 || l_相手[w ^ 1] != (v ^ 1) || v >= (w ^ 1))
+                var l_相手の頂点 = l_相手[l_頂点の番号];
+                if (l_相手の頂点 < 0 || l_相手[l_相手の頂点 ^ 1] != (l_頂点の番号 ^ 1) || l_頂点の番号 >= (l_相手の頂点 ^ 1))
                 {
                     continue;
                 }
 
                 l_候補数++;
-                if (Is端が反復(p_索引, l_頂点[v], p_一意の出現数) || Is端が反復(p_索引, l_頂点[w ^ 1], p_一意の出現数))
+                if (Is端が反復(p_索引, l_頂点[l_頂点の番号], p_一意の出現数) || Is端が反復(p_索引, l_頂点[l_相手の頂点 ^ 1], p_一意の出現数))
                 {
                     continue;
                 }
 
-                if (Scaffolder.Get_リードで埋めた繋ぎ目(p_索引, new StringBuilder(l_頂点[v]), l_頂点[w], p_リード長, p_一意の出現数, p_要るリード数, C_削る上限) is not { } l_辺)
+                if (Scaffolder.Get_リードで埋めた繋ぎ目(p_索引, new StringBuilder(l_頂点[l_頂点の番号]), l_頂点[l_相手の頂点], p_リード長, p_一意の出現数, p_要るリード数, C_削る上限) is not { } l_辺)
                 {
                     continue;
                 }
 
-                l_出る[v] = (w, l_辺.A_左から削る長さ, l_辺.A_埋める配列, l_辺.A_右から削る長さ);
-                l_出る[w ^ 1] = (v ^ 1, l_辺.A_右から削る長さ, Util.V_逆相補_曖昧塩基あり(l_辺.A_埋める配列), l_辺.A_左から削る長さ);
-                l_入る[w] = v;
-                l_入る[v ^ 1] = w ^ 1;
+                l_出る[l_頂点の番号] = (l_相手の頂点, l_辺.A_左から削る長さ, l_辺.A_埋める配列, l_辺.A_右から削る長さ);
+                l_出る[l_相手の頂点 ^ 1] = (l_頂点の番号 ^ 1, l_辺.A_右から削る長さ, Util.V_逆相補_曖昧塩基あり(l_辺.A_埋める配列), l_辺.A_左から削る長さ);
+                l_入る[l_相手の頂点] = l_頂点の番号;
+                l_入る[l_頂点の番号 ^ 1] = l_相手の頂点 ^ 1;
             }
 
             p_候補数 = l_候補数;
@@ -249,46 +249,46 @@ namespace Tsumiki.Cores.Scaffolding
         private static Dictionary<string, (int A_頂点, int A_位置)> Get_一意な先頭の登録(string[] p_頂点, bool[] p_対象)
         {
             var l_数 = new Dictionary<ulong, int>();
-            for (var v = 0; v < p_頂点.Length; v++)
+            for (var l_頂点 = 0; l_頂点 < p_頂点.Length; l_頂点++)
             {
-                if (!p_対象[v / 2])
+                if (!p_対象[l_頂点 / 2])
                 {
                     continue;
                 }
 
-                var l_最後 = Math.Min(C_相手を探す先頭の長さ, p_頂点[v].Length - C_一意の長さ);
-                for (var p = 0; p <= l_最後; p++)
+                var l_最後 = Math.Min(C_相手を探す先頭の長さ, p_頂点[l_頂点].Length - C_一意の長さ);
+                for (var l_インデックス = 0; l_インデックス <= l_最後; l_インデックス++)
                 {
-                    if (Is成功_正準形(p_頂点[v].AsSpan(p, C_一意の長さ), out var l_正準))
+                    if (Is成功_正準形(p_頂点[l_頂点].AsSpan(l_インデックス, C_一意の長さ), out var l_正準))
                     {
                         _ = l_数.TryAdd(l_正準, 0);
                     }
                 }
             }
 
-            for (var i = 0; i < p_頂点.Length; i += 2)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < p_頂点.Length; l_頂点の番号 += 2)
             {
-                V_数える(p_頂点[i], l_数);
+                V_数える(p_頂点[l_頂点の番号], l_数);
             }
 
             var l_登録 = new Dictionary<string, (int A_頂点, int A_位置)>();
             var l_禁止 = new HashSet<string>();
-            for (var v = 0; v < p_頂点.Length; v++)
+            for (var l_頂点 = 0; l_頂点 < p_頂点.Length; l_頂点++)
             {
-                if (!p_対象[v / 2])
+                if (!p_対象[l_頂点 / 2])
                 {
                     continue;
                 }
 
-                var l_最後 = Math.Min(C_相手を探す先頭の長さ, p_頂点[v].Length - C_一意の長さ);
-                for (var p = 0; p <= l_最後; p++)
+                var l_最後 = Math.Min(C_相手を探す先頭の長さ, p_頂点[l_頂点].Length - C_一意の長さ);
+                for (var l_インデックス = 0; l_インデックス <= l_最後; l_インデックス++)
                 {
-                    if (!Is成功_正準形(p_頂点[v].AsSpan(p, C_一意の長さ), out var l_正準) || l_数[l_正準] != 1)
+                    if (!Is成功_正準形(p_頂点[l_頂点].AsSpan(l_インデックス, C_一意の長さ), out var l_正準) || l_数[l_正準] != 1)
                     {
                         continue;
                     }
 
-                    var l_キー = p_頂点[v].Substring(p, C_一意の長さ);
+                    var l_キー = p_頂点[l_頂点].Substring(l_インデックス, C_一意の長さ);
                     if (l_禁止.Contains(l_キー))
                     {
                         continue;
@@ -296,9 +296,9 @@ namespace Tsumiki.Cores.Scaffolding
 
                     if (!l_登録.TryGetValue(l_キー, out var l_既存))
                     {
-                        l_登録[l_キー] = (v, p);
+                        l_登録[l_キー] = (l_頂点, l_インデックス);
                     }
-                    else if (l_既存.A_頂点 != v)
+                    else if (l_既存.A_頂点 != l_頂点)
                     {
                         _ = l_登録.Remove(l_キー);
                         _ = l_禁止.Add(l_キー);
@@ -317,9 +317,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>当たった頂点、当たらなければ null</returns>
         private static int? Get_最初に当たった頂点(string p_続き, Dictionary<string, (int A_頂点, int A_位置)> p_登録)
         {
-            for (var p = 0; p + C_一意の長さ <= p_続き.Length; p++)
+            for (var l_続きの位置 = 0; l_続きの位置 + C_一意の長さ <= p_続き.Length; l_続きの位置++)
             {
-                if (p_登録.TryGetValue(p_続き.Substring(p, C_一意の長さ), out var l_当たり))
+                if (p_登録.TryGetValue(p_続き.Substring(l_続きの位置, C_一意の長さ), out var l_当たり))
                 {
                     return l_当たり.A_頂点;
                 }
@@ -343,14 +343,14 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_相手 = new int[p_頂点.Length];
             Array.Fill(l_相手, -1);
-            for (var v = 0; v < p_頂点.Length; v++)
+            for (var l_頂点 = 0; l_頂点 < p_頂点.Length; l_頂点++)
             {
-                if (!p_対象[v / 2])
+                if (!p_対象[l_頂点 / 2])
                 {
                     continue;
                 }
 
-                var l_錨 = p_頂点[v].AsSpan(p_頂点[v].Length - C_錨長);
+                var l_錨 = p_頂点[l_頂点].AsSpan(p_頂点[l_頂点].Length - C_錨長);
                 if (l_錨.IndexOfAnyExcept(Consts.塩基文字) >= 0)
                 {
                     continue;
@@ -359,7 +359,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_票 = new Dictionary<int, int>();
                 foreach (var (_, l_続き) in p_索引.Get_前後群(l_錨, p_リード長, C_続きを見るリード数の上限))
                 {
-                    if (Get_最初に当たった頂点(l_続き, p_登録) is { } l_w && l_w != v && l_w != (v ^ 1))
+                    if (Get_最初に当たった頂点(l_続き, p_登録) is { } l_w && l_w != l_頂点 && l_w != (l_頂点 ^ 1))
                     {
                         l_票[l_w] = l_票.GetValueOrDefault(l_w) + 1;
                     }
@@ -388,7 +388,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                 if (l_首位 >= 0 && l_首位の票 >= p_要るリード数 && l_首位の票 >= C_首位の優勢比 * l_次点の票)
                 {
-                    l_相手[v] = l_首位;
+                    l_相手[l_頂点] = l_首位;
                 }
             }
 
@@ -413,24 +413,24 @@ namespace Tsumiki.Cores.Scaffolding
             var l_使った = new bool[l_配列数];
             var l_結果 = new List<(int A_キー, string A_ID, string A_配列)>();
             p_繋いだ数 = 0;
-            for (var i = 0; i < l_配列数; i++)
+            for (var l_配列 = 0; l_配列 < l_配列数; l_配列++)
             {
-                if (l_使った[i])
+                if (l_使った[l_配列])
                 {
                     continue;
                 }
 
-                var l_頭 = 2 * i;
+                var l_頭 = 2 * l_配列;
                 for (var l_歩 = 0; l_歩 <= p_頂点.Length && p_入る[l_頭] >= 0; l_歩++)
                 {
                     var l_前 = p_入る[l_頭];
-                    if (l_前 == 2 * i)
+                    if (l_前 == 2 * l_配列)
                     {
-                        l_頭 = 2 * i;
+                        l_頭 = 2 * l_配列;
                         break;
                     }
 
-                    if (l_使った[l_前 / 2] || l_前 / 2 == i)
+                    if (l_使った[l_前 / 2] || l_前 / 2 == l_配列)
                     {
                         break;
                     }
@@ -478,11 +478,11 @@ namespace Tsumiki.Cores.Scaffolding
                 l_結果.Add((l_頭 / 2, p_配列群[l_頭 / 2].A_ID, l_鎖.ToString()));
             }
 
-            for (var i = 0; i < l_配列数; i++)
+            for (var l_配列 = 0; l_配列 < l_配列数; l_配列++)
             {
-                if (!l_使った[i])
+                if (!l_使った[l_配列])
                 {
-                    l_結果.Add((i, p_配列群[i].A_ID, p_配列群[i].A_配列));
+                    l_結果.Add((l_配列, p_配列群[l_配列].A_ID, p_配列群[l_配列].A_配列));
                 }
             }
 

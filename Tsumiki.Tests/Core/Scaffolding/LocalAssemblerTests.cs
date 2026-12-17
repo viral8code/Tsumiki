@@ -210,9 +210,9 @@ namespace Tsumiki.Tests.Core
             var l_右 = V_生成_ランダム配列(300, 503);
             var l_正解 = l_左 + l_充填 + l_右;
             var l_局所リード = new List<string>();
-            for (var i = l_左.Length - 35; i <= l_左.Length + l_充填.Length - 20; i += 5)
+            for (var l_左の位置 = l_左.Length - 35; l_左の位置 <= l_左.Length + l_充填.Length - 20; l_左の位置 += 5)
             {
-                l_局所リード.Add(l_正解.Substring(i, 50));
+                l_局所リード.Add(l_正解.Substring(l_左の位置, 50));
             }
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);
@@ -256,9 +256,9 @@ namespace Tsumiki.Tests.Core
             var l_右 = V_生成_ランダム配列(300, 903);
             var l_正解 = l_左 + l_橋 + l_右;
             var l_リード = new List<string>();
-            for (var i = 0; i + 100 <= l_正解.Length; i += 1)
+            for (var l_正解の位置 = 0; l_正解の位置 + 100 <= l_正解.Length; l_正解の位置 += 1)
             {
-                l_リード.Add(l_正解.Substring(i, 100));
+                l_リード.Add(l_正解.Substring(l_正解の位置, 100));
             }
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_橋.Length, l_左, l_右);
@@ -371,10 +371,10 @@ namespace Tsumiki.Tests.Core
             var l_scaffold = this.V_書き出し_scaffold(C_ファイル名_mate_fasta, l_左 + new string('N', l_充填.Length) + l_右);
             var l_アンカー側 = new List<string>();
             var l_mate側 = new List<string>();
-            for (var i = l_左.Length - 40; i <= l_左.Length + l_充填.Length - 10; i += 3)
+            for (var l_左の位置 = l_左.Length - 40; l_左の位置 <= l_左.Length + l_充填.Length - 10; l_左の位置 += 3)
             {
                 l_アンカー側.Add(l_左.Substring(100 + l_アンカー側.Count, 50));
-                l_mate側.Add(l_正解.Substring(i, 50));
+                l_mate側.Add(l_正解.Substring(l_左の位置, 50));
             }
 
             var (l_read1, l_read2) = this.V_書き出し_リードペア(C_項目_mate, l_アンカー側, l_mate側);
@@ -542,10 +542,10 @@ namespace Tsumiki.Tests.Core
             var l_連番 = 0;
             foreach (var l_ゲノム in p_ゲノム群)
             {
-                for (var i = 0; i + p_リード長 <= l_ゲノム.Length; i++)
+                for (var l_ゲノムの位置 = 0; l_ゲノムの位置 + p_リード長 <= l_ゲノム.Length; l_ゲノムの位置++)
                 {
                     l_書き込み.WriteLine($"@r{l_連番}");
-                    l_書き込み.WriteLine(l_ゲノム.Substring(i, p_リード長));
+                    l_書き込み.WriteLine(l_ゲノム.Substring(l_ゲノムの位置, p_リード長));
                     l_書き込み.WriteLine(C_FASTQ品質区切り);
                     l_書き込み.WriteLine(new string('I', p_リード長));
                     l_連番++;
@@ -569,10 +569,10 @@ namespace Tsumiki.Tests.Core
             var l_パス2 = Path.Combine(this._作業ディレクトリ, p_接頭辞 + C_ファイル名_2_fq);
             using var l_書き込み1 = new StreamWriter(l_パス1);
             using var l_書き込み2 = new StreamWriter(l_パス2);
-            for (var i = 0; i < p_順リード.Count; i++)
+            for (var l_順リードの番号 = 0; l_順リードの番号 < p_順リード.Count; l_順リードの番号++)
             {
-                l_書き込み1.WriteLine($"@pair{i}/1\n{p_順リード[i]}\n+\n{new string('I', p_順リード[i].Length)}");
-                l_書き込み2.WriteLine($"@pair{i}/2\n{p_逆リード[i]}\n+\n{new string('I', p_逆リード[i].Length)}");
+                l_書き込み1.WriteLine($"@pair{l_順リードの番号}/1\n{p_順リード[l_順リードの番号]}\n+\n{new string('I', p_順リード[l_順リードの番号].Length)}");
+                l_書き込み2.WriteLine($"@pair{l_順リードの番号}/2\n{p_逆リード[l_順リードの番号]}\n+\n{new string('I', p_逆リード[l_順リードの番号].Length)}");
             }
 
             return (l_パス1, l_パス2);

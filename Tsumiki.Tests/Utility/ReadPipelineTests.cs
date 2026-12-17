@@ -109,9 +109,9 @@ namespace Tsumiki.Tests.Utility
         /// <returns>途中で壊れる入力</returns>
         private static IEnumerable<int> Get_途中で壊れる入力()
         {
-            for (var i = 0; i < 100; i++)
+            for (var l_インデックス = 0; l_インデックス < 100; l_インデックス++)
             {
-                yield return i;
+                yield return l_インデックス;
             }
 
             throw new FormatException(C_項目_broken_input);

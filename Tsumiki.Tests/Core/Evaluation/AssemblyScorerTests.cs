@@ -187,10 +187,10 @@ namespace Tsumiki.Tests.Core
             var l_正解 = V_乱数配列(20_000, p_シード: 502);
             using var l_インデックス = this.V_構築_索引(l_正解);
             var l_断片 = new List<string>();
-            for (var i = 0; i < l_正解.Length; i += 4_000)
+            for (var l_正解の位置 = 0; l_正解の位置 < l_正解.Length; l_正解の位置 += 4_000)
             {
-                var l_終端 = Math.Min(l_正解.Length, i + 4_000 + C_k長 - 1);
-                l_断片.Add(l_正解[i..l_終端]);
+                var l_終端 = Math.Min(l_正解.Length, l_正解の位置 + 4_000 + C_k長 - 1);
+                l_断片.Add(l_正解[l_正解の位置..l_終端]);
             }
 
             var l_一本 = this.V_書き出し_Fasta(C_ファイル名_whole_fasta, l_正解);
@@ -371,11 +371,11 @@ namespace Tsumiki.Tests.Core
             foreach (var l_配列 in p_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + C_k長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + C_k長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
                     for (var l_反復回数 = 0; l_反復回数 < C_深さ; l_反復回数++)
                     {
-                        l_インデックス.V_登録(l_バイト列.AsSpan(i, C_k長));
+                        l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
                     }
                 }
             }

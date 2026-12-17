@@ -83,15 +83,15 @@ namespace Tsumiki.Utilities
 
             var l_値 = (ulong)(l_ID - 1);
             var l_末尾 = this._順.Length - 1;
-            for (var j = 0; j < l_末尾; j++)
+            for (var l_インデックス = 0; l_インデックス < l_末尾; l_インデックス++)
             {
-                this._順[j] = (this._順[j] << 2) | (this._順[j + 1] >> 62);
+                this._順[l_インデックス] = (this._順[l_インデックス] << 2) | (this._順[l_インデックス + 1] >> 62);
             }
 
             this._順[l_末尾] = (this._順[l_末尾] << 2) | (l_値 << this._末尾のシフト量);
-            for (var j = l_末尾; j > 0; j--)
+            for (var l_インデックス = l_末尾; l_インデックス > 0; l_インデックス--)
             {
-                this._逆[j] = (this._逆[j] >> 2) | (this._逆[j - 1] << 62);
+                this._逆[l_インデックス] = (this._逆[l_インデックス] >> 2) | (this._逆[l_インデックス - 1] << 62);
             }
 
             this._逆[0] = (this._逆[0] >> 2) | ((l_値 ^ 3UL) << 62);
@@ -118,11 +118,11 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         private static bool Is順が小さい(ulong[] p_順, ulong[] p_逆)
         {
-            for (var i = 0; i < p_順.Length; i++)
+            for (var l_順の番号 = 0; l_順の番号 < p_順.Length; l_順の番号++)
             {
-                if (p_順[i] != p_逆[i])
+                if (p_順[l_順の番号] != p_逆[l_順の番号])
                 {
-                    return p_順[i] < p_逆[i];
+                    return p_順[l_順の番号] < p_逆[l_順の番号];
                 }
             }
 

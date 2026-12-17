@@ -216,15 +216,15 @@ namespace Tsumiki.Core
             {
                 var l_ペア経路 = this._ペア経路群[l_ライブラリ];
                 List<int> l_確定辺標本 = [];
-                for (var v = 2; v < p_結合.Length; v++)
+                for (var l_頂点 = 2; l_頂点 < p_結合.Length; l_頂点++)
                 {
-                    var l_次 = p_結合[v];
+                    var l_次 = p_結合[l_頂点];
                     if (l_次 < 0)
                     {
                         continue;
                     }
 
-                    var l_始点unitig = (v >> 1) * ((v & 1) == 0 ? 1 : -1);
+                    var l_始点unitig = (l_頂点 >> 1) * ((l_頂点 & 1) == 0 ? 1 : -1);
                     var l_終点unitig = (l_次 >> 1) * ((l_次 & 1) == 0 ? 1 : -1);
                     if (!l_ペア経路.TryGetValue((l_始点unitig, l_終点unitig), out var l_既知長標本))
                     {

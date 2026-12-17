@@ -40,7 +40,7 @@ namespace Tsumiki.Tests.Utility
             var l_語 = (ulong[])typeof(ブルームフィルタ).GetField(C_ビット列の欄, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(l_ふるい)!;
             Assert.All(l_入れた値, x => Assert.True(l_ふるい.Has候補(x)));
             var l_候補の数 = 0;
-            for (var i = 0; i < 300_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 300_000; l_インデックス++)
             {
                 var l_値 = (ulong)l_乱数.NextInt64();
                 var l_期待 = Has候補_1本ずつ(l_ふるい, l_語, l_値);
@@ -66,9 +66,9 @@ namespace Tsumiki.Tests.Utility
         {
             var l_先頭 = p_ふるい.Get_ブロック先頭(p_ハッシュ);
             var l_ビット源 = ブルームフィルタ.Get_混合(p_ハッシュ);
-            for (var i = 0; i < 6; i++)
+            for (var l_インデックス = 0; l_インデックス < 6; l_インデックス++)
             {
-                var l_ビット = (int)(l_ビット源 >> (9 * i)) & 511;
+                var l_ビット = (int)(l_ビット源 >> (9 * l_インデックス)) & 511;
                 if ((p_語[l_先頭 + (l_ビット >> 6)] & (1UL << (l_ビット & 63))) == 0UL)
                 {
                     return false;

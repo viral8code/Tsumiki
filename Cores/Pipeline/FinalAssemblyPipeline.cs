@@ -309,22 +309,22 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             var l_一意の出現数 = Scaffolder.Get_一意の出現数(l_索引, l_対象[0].A_全件.Select(x => x.A_配列));
-            for (var i = 0; i < l_対象.Count; i++)
+            for (var l_対象の番号 = 0; l_対象の番号 < l_対象.Count; l_対象の番号++)
             {
                 var l_総数 = 0;
                 var l_畳んだ数 = 0;
                 var l_埋めた数 = 0;
                 var l_一致で畳んだ数 = 0;
                 var l_リードに無い数 = 0;
-                using (var l_書き込み = new FastaWriter(l_対象[i].A_パス))
+                using (var l_書き込み = new FastaWriter(l_対象[l_対象の番号].A_パス))
                 {
-                    foreach (var (l_ID, l_配列) in l_対象[i].A_全件)
+                    foreach (var (l_ID, l_配列) in l_対象[l_対象の番号].A_全件)
                     {
                         l_書き込み.V_書き込み(l_ID, Get_確かめた繋ぎ目を畳んだ配列(l_配列, l_索引, p_k長, p_リード長, l_一意の出現数, ref l_総数, ref l_畳んだ数, ref l_埋めた数, ref l_一致で畳んだ数, ref l_リードに無い数));
                     }
                 }
 
-                if (l_対象[i].A_パス == p_パス群[0])
+                if (l_対象[l_対象の番号].A_パス == p_パス群[0])
                 {
                     Logger.V_出力(メッセージID.未確認の繋ぎ目をリードで畳んだ, l_総数, l_畳んだ数, l_埋めた数, l_一致で畳んだ数, l_リードに無い数);
                 }
@@ -458,10 +458,10 @@ namespace Tsumiki.Cores.Pipeline
         {
             var l_出力 = new StringBuilder(p_配列.Length);
             var l_未確認ギャップ番号 = -1;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_文字 = p_配列[i];
-                if (Util.Isギャップ文字(l_文字) && (i == 0 || !Util.Isギャップ文字(p_配列[i - 1])))
+                var l_文字 = p_配列[l_配列の位置];
+                if (Util.Isギャップ文字(l_文字) && (l_配列の位置 == 0 || !Util.Isギャップ文字(p_配列[l_配列の位置 - 1])))
                 {
                     l_未確認ギャップ番号++;
                 }
@@ -470,11 +470,11 @@ namespace Tsumiki.Cores.Pipeline
                 {
                     var l_要る片の長さ = (2 * C_長さ不明のギャップの両側で削る長さ) + 1;
                     var l_左の片の長さ = Get_末尾の片の長さ(l_出力);
-                    var l_右の片の長さ = Get_先頭の片の長さ(p_配列, i + 1);
+                    var l_右の片の長さ = Get_先頭の片の長さ(p_配列, l_配列の位置 + 1);
                     var l_削る長さ = l_左の片の長さ >= l_要る片の長さ && l_右の片の長さ >= l_要る片の長さ ? C_長さ不明のギャップの両側で削る長さ : 0;
                     l_出力.Length -= l_削る長さ;
 
-                    var l_右の始め = i + 1 + l_削る長さ;
+                    var l_右の始め = l_配列の位置 + 1 + l_削る長さ;
                     var l_読み飛ばす長さ = Get_右の片の先頭の写しの長さ(l_出力, p_配列, l_右の始め, out var l_畳む);
                     if (l_畳む)
                     {
@@ -483,7 +483,7 @@ namespace Tsumiki.Cores.Pipeline
                         l_読み飛ばす長さ = l_右の片で読み飛ばす長さ;
                     }
 
-                    i += l_削る長さ + l_読み飛ばす長さ;
+                    l_配列の位置 += l_削る長さ + l_読み飛ばす長さ;
                     if (l_畳む)
                     {
                         l_未確認ギャップ番号--;
@@ -799,11 +799,11 @@ namespace Tsumiki.Cores.Pipeline
         {
             var l_位置 = -1;
             var l_数 = 0;
-            for (var i = 0; i + p_種.Length <= p_窓.Length; i++)
+            for (var l_種の位置 = 0; l_種の位置 + p_種.Length <= p_窓.Length; l_種の位置++)
             {
-                if (string.CompareOrdinal(p_窓, i, p_種, 0, p_種.Length) == 0)
+                if (string.CompareOrdinal(p_窓, l_種の位置, p_種, 0, p_種.Length) == 0)
                 {
-                    l_位置 = i;
+                    l_位置 = l_種の位置;
                     l_数++;
                 }
             }
@@ -820,9 +820,9 @@ namespace Tsumiki.Cores.Pipeline
         private static int Get_窓の出現数(string p_窓, string p_種)
         {
             var l_数 = 0;
-            for (var i = 0; i + p_種.Length <= p_窓.Length; i++)
+            for (var l_種の位置 = 0; l_種の位置 + p_種.Length <= p_窓.Length; l_種の位置++)
             {
-                if (string.CompareOrdinal(p_窓, i, p_種, 0, p_種.Length) == 0)
+                if (string.CompareOrdinal(p_窓, l_種の位置, p_種, 0, p_種.Length) == 0)
                 {
                     l_数++;
                 }
@@ -1161,10 +1161,10 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns>リードの配列・品質・Phred オフセット</returns>
         private static IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)> Get_品質付きリード列(IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, Parameters p_原入力)
         {
-            for (var i = 0; i < p_ライブラリ群.Count; i++)
+            for (var l_ライブラリ群の番号 = 0; l_ライブラリ群の番号 < p_ライブラリ群.Count; l_ライブラリ群の番号++)
             {
-                var l_オフセット = p_原入力.Get_Phredオフセット(i);
-                foreach (var l_パス in new[] { p_ライブラリ群[i].A_順リード, p_ライブラリ群[i].A_逆リード, }.Where(static x => !string.IsNullOrWhiteSpace(x)))
+                var l_オフセット = p_原入力.Get_Phredオフセット(l_ライブラリ群の番号);
+                foreach (var l_パス in new[] { p_ライブラリ群[l_ライブラリ群の番号].A_順リード, p_ライブラリ群[l_ライブラリ群の番号].A_逆リード, }.Where(static x => !string.IsNullOrWhiteSpace(x)))
                 {
                     using var l_読み込み = new FastqReader(l_パス);
                     while (l_読み込み.Has続き())

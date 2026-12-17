@@ -75,10 +75,10 @@ namespace Tsumiki.Models.Foundation
         /// <param name="p_他">足す度数</param>
         public void V_合算(連続長の度数 p_他)
         {
-            for (var i = 0; i < this._継ぎ目なし.Length; i++)
+            for (var l_継ぎ目なしの番号 = 0; l_継ぎ目なしの番号 < this._継ぎ目なし.Length; l_継ぎ目なしの番号++)
             {
-                this._継ぎ目なし[i] += p_他._継ぎ目なし[i];
-                this._継ぎ目あり[i] += p_他._継ぎ目あり[i];
+                this._継ぎ目なし[l_継ぎ目なしの番号] += p_他._継ぎ目なし[l_継ぎ目なしの番号];
+                this._継ぎ目あり[l_継ぎ目なしの番号] += p_他._継ぎ目あり[l_継ぎ目なしの番号];
             }
 
             this._明細.AddRange(p_他._明細);
@@ -124,11 +124,11 @@ namespace Tsumiki.Models.Foundation
                 return p_長さ - 1;
             }
 
-            for (var i = 0; i < C_まとめる区間の上端.Length; i++)
+            for (var l_まとめる区間の上端の番号 = 0; l_まとめる区間の上端の番号 < C_まとめる区間の上端.Length; l_まとめる区間の上端の番号++)
             {
-                if (p_長さ <= C_まとめる区間の上端[i])
+                if (p_長さ <= C_まとめる区間の上端[l_まとめる区間の上端の番号])
                 {
-                    return C_個別に数える上限 + i;
+                    return C_個別に数える上限 + l_まとめる区間の上端の番号;
                 }
             }
 
@@ -143,26 +143,26 @@ namespace Tsumiki.Models.Foundation
         private static string Get_文字列(long[] p_表)
         {
             var l_文 = new StringBuilder();
-            for (var i = 0; i < p_表.Length; i++)
+            for (var l_表の番号 = 0; l_表の番号 < p_表.Length; l_表の番号++)
             {
-                if (p_表[i] == 0L)
+                if (p_表[l_表の番号] == 0L)
                 {
                     continue;
                 }
 
                 string l_ラベル;
-                if (i < C_個別に数える上限)
+                if (l_表の番号 < C_個別に数える上限)
                 {
-                    l_ラベル = FormattableString.Invariant($"{i + 1}");
+                    l_ラベル = FormattableString.Invariant($"{l_表の番号 + 1}");
                 }
                 else
                 {
-                    var j = i - C_個別に数える上限;
-                    var l_下端 = (j == 0 ? C_個別に数える上限 : C_まとめる区間の上端[j - 1]) + 1;
-                    l_ラベル = C_まとめる区間の上端[j] == int.MaxValue ? FormattableString.Invariant($"{l_下端}+") : FormattableString.Invariant($"{l_下端}-{C_まとめる区間の上端[j]}");
+                    var l_まとめた区間 = l_表の番号 - C_個別に数える上限;
+                    var l_下端 = (l_まとめた区間 == 0 ? C_個別に数える上限 : C_まとめる区間の上端[l_まとめた区間 - 1]) + 1;
+                    l_ラベル = C_まとめる区間の上端[l_まとめた区間] == int.MaxValue ? FormattableString.Invariant($"{l_下端}+") : FormattableString.Invariant($"{l_下端}-{C_まとめる区間の上端[l_まとめた区間]}");
                 }
 
-                _ = l_文.Append(FormattableString.Invariant($"{l_ラベル}:{p_表[i]} "));
+                _ = l_文.Append(FormattableString.Invariant($"{l_ラベル}:{p_表[l_表の番号]} "));
             }
 
             return l_文.Length == 0 ? C_項目_なし : l_文.ToString().TrimEnd();

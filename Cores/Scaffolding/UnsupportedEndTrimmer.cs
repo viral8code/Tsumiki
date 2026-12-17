@@ -126,30 +126,30 @@ namespace Tsumiki.Cores.Scaffolding
         {
             (int A_削る長さ, int A_続きの数, int A_続きの長さ, int A_隣の本数) l_結果 = default;
             var l_数 = p_端からの窓の本数.Count;
-            var i = 0;
-            while (i < l_数)
+            var l_始め = 0;
+            while (l_始め < l_数)
             {
-                if (p_端からの窓の本数[i] != 0)
+                if (p_端からの窓の本数[l_始め] != 0)
                 {
-                    i++;
+                    l_始め++;
                     continue;
                 }
 
-                var j = i;
-                while (j + 1 < l_数 && p_端からの窓の本数[j + 1] == 0)
+                var l_終わり = l_始め;
+                while (l_終わり + 1 < l_数 && p_端からの窓の本数[l_終わり + 1] == 0)
                 {
-                    j++;
+                    l_終わり++;
                 }
 
-                var l_前 = i > 0 ? p_端からの窓の本数[i - 1] ?? -1 : -1;
-                var l_後 = j + 1 < l_数 ? p_端からの窓の本数[j + 1] ?? -1 : -1;
+                var l_前 = l_始め > 0 ? p_端からの窓の本数[l_始め - 1] ?? -1 : -1;
+                var l_後 = l_終わり + 1 < l_数 ? p_端からの窓の本数[l_終わり + 1] ?? -1 : -1;
                 var l_多い隣 = Math.Max(l_前, l_後);
-                if (j - i + 1 >= C_続きの下限 && l_多い隣 >= C_隣の本数の下限)
+                if (l_終わり - l_始め + 1 >= C_続きの下限 && l_多い隣 >= C_隣の本数の下限)
                 {
-                    l_結果 = (j + C_窓長, l_結果.A_続きの数 + 1, j - i + 1, l_多い隣);
+                    l_結果 = (l_終わり + C_窓長, l_結果.A_続きの数 + 1, l_終わり - l_始め + 1, l_多い隣);
                 }
 
-                i = j + 1;
+                l_始め = l_終わり + 1;
             }
 
             return l_結果;
@@ -170,9 +170,9 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_数 = Math.Min(C_端の窓の数, p_配列.Length - C_窓長 + 1);
             var l_本数 = new List<int?>(l_数);
-            for (var i = 0; i < l_数; i++)
+            for (var l_インデックス = 0; l_インデックス < l_数; l_インデックス++)
             {
-                var l_窓 = p_配列.AsSpan(p_Is左 ? i : p_配列.Length - C_窓長 - i, C_窓長);
+                var l_窓 = p_配列.AsSpan(p_Is左 ? l_インデックス : p_配列.Length - C_窓長 - l_インデックス, C_窓長);
                 l_本数.Add(Is塩基のほかを含む(l_窓) ? null : p_リード索引.Get_出現数(l_窓, C_隣の本数の下限));
             }
 

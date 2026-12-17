@@ -31,11 +31,11 @@
             }
 
             var l_比較長 = Math.Min(p_x.Length, p_y.Length);
-            for (var i = 0; i < l_比較長; i++)
+            for (var l_位置 = 0; l_位置 < l_比較長; l_位置++)
             {
-                if (p_x[i] != p_y[i])
+                if (p_x[l_位置] != p_y[l_位置])
                 {
-                    return p_x[i].CompareTo(p_y[i]);
+                    return p_x[l_位置].CompareTo(p_y[l_位置]);
                 }
             }
 

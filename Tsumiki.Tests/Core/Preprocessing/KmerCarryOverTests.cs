@@ -272,11 +272,11 @@ namespace Tsumiki.Tests.Core
             )
             {
                 var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + l_前段のk <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_前段のk <= l_塩基列.Length; l_塩基列の位置++)
                 {
                     for (var l_回 = 0; l_回 < l_深さ; l_回++)
                     {
-                        l_前段.V_登録(l_塩基列.AsSpan(i, l_前段のk));
+                        l_前段.V_登録(l_塩基列.AsSpan(l_塩基列の位置, l_前段のk));
                     }
                 }
             }
@@ -426,15 +426,15 @@ namespace Tsumiki.Tests.Core
             using var l_索引 = this.V_構築_インデックス(p_k長, 40, l_配列[..p_k長]);
             _ = KmerCarryOver.V_引き継ぎ([l_引き継ぎ], l_索引, p_k長, 150);
             var l_塩基 = Util.V_変換_塩基列(l_配列);
-            for (var i = 0; i + p_k長 <= l_塩基.Length; i++)
+            for (var l_塩基の位置 = 0; l_塩基の位置 + p_k長 <= l_塩基.Length; l_塩基の位置++)
             {
-                if (l_配列.Substring(i, p_k長).Contains('N'))
+                if (l_配列.Substring(l_塩基の位置, p_k長).Contains('N'))
                 {
                     continue;
                 }
 
-                var l_期待 = i == 0 ? 40UL : KmerCarryOver.Get_引き継ぐカバレッジ(l_引き継ぎ, i, p_k長, 150);
-                Assert.Equal(l_期待, l_索引.Get_カバレッジ(l_塩基.AsSpan(i, p_k長)));
+                var l_期待 = l_塩基の位置 == 0 ? 40UL : KmerCarryOver.Get_引き継ぐカバレッジ(l_引き継ぎ, l_塩基の位置, p_k長, 150);
+                Assert.Equal(l_期待, l_索引.Get_カバレッジ(l_塩基.AsSpan(l_塩基の位置, p_k長)));
             }
         }
 
@@ -466,10 +466,10 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(l_追加数_まとめて, l_追加数_中くらい);
             var l_塩基 = Util.V_変換_塩基列(l_元);
             var l_覆う数 = 0;
-            for (var i = 0; i + p_k長 <= l_塩基.Length; i++)
+            for (var l_塩基の位置 = 0; l_塩基の位置 + p_k長 <= l_塩基.Length; l_塩基の位置++)
             {
-                var l_kmer = l_塩基.AsSpan(i, p_k長);
-                var l_最初の配列 = Array.FindIndex(l_引き継ぎ群, x => x.A_配列.Contains(l_元.Substring(i, p_k長), StringComparison.Ordinal));
+                var l_kmer = l_塩基.AsSpan(l_塩基の位置, p_k長);
+                var l_最初の配列 = Array.FindIndex(l_引き継ぎ群, x => x.A_配列.Contains(l_元.Substring(l_塩基の位置, p_k長), StringComparison.Ordinal));
                 l_覆う数 += l_最初の配列 < 0 ? 0 : 1;
                 Assert.Equal(l_最初の配列 < 0 ? 0UL : (ulong)(10 + l_最初の配列), l_まとめて.Get_カバレッジ(l_kmer));
                 Assert.Equal(l_まとめて.Get_カバレッジ(l_kmer), l_1本ずつ.Get_カバレッジ(l_kmer));
@@ -507,9 +507,9 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(l_追加数_一覧で, l_追加数_列で);
             Assert.True(l_追加数_一覧で > 0);
             var l_塩基 = Util.V_変換_塩基列(l_元);
-            for (var i = 0; i + p_k長 <= l_塩基.Length; i++)
+            for (var l_塩基の位置 = 0; l_塩基の位置 + p_k長 <= l_塩基.Length; l_塩基の位置++)
             {
-                Assert.Equal(l_一覧で.Get_カバレッジ(l_塩基.AsSpan(i, p_k長)), l_列で.Get_カバレッジ(l_塩基.AsSpan(i, p_k長)));
+                Assert.Equal(l_一覧で.Get_カバレッジ(l_塩基.AsSpan(l_塩基の位置, p_k長)), l_列で.Get_カバレッジ(l_塩基.AsSpan(l_塩基の位置, p_k長)));
             }
         }
 
@@ -549,11 +549,11 @@ namespace Tsumiki.Tests.Core
             foreach (var l_配列 in p_配列群)
             {
                 var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
                     for (var l_回 = 0; l_回 < p_深さ; l_回++)
                     {
-                        l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                        l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                     }
                 }
             }
@@ -582,11 +582,11 @@ namespace Tsumiki.Tests.Core
             {
                 var l_塩基列 = p_配列群[l_番号].Select(Util.Get_塩基ID).ToArray();
                 var l_深さ = l_番号 == p_配列群.Length - 1 ? 3 : 20;
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
                     for (var l_回 = 0; l_回 < l_深さ; l_回++)
                     {
-                        l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                        l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                     }
                 }
             }

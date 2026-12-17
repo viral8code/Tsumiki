@@ -81,9 +81,9 @@ namespace Tsumiki.Cores.Scaffolding
 
             ulong l_連結の符号 = 0, l_連結の逆の符号 = 0;
             var l_連結の続いた数 = 0;
-            for (var i = 0; i < this._連結配列.Length; i++)
+            for (var l_連結配列の位置 = 0; l_連結配列の位置 < this._連結配列.Length; l_連結配列の位置++)
             {
-                if (!Is成功_送る(this._連結配列[i], ref l_連結の符号, ref l_連結の逆の符号, ref l_連結の続いた数))
+                if (!Is成功_送る(this._連結配列[l_連結配列の位置], ref l_連結の符号, ref l_連結の逆の符号, ref l_連結の続いた数))
                 {
                     continue;
                 }
@@ -91,7 +91,7 @@ namespace Tsumiki.Cores.Scaffolding
                 ref var l_位置群 = ref CollectionsMarshal.GetValueRefOrNullRef(this._位置表, l_連結の符号);
                 if (!Unsafe.IsNullRef(ref l_位置群))
                 {
-                    (l_位置群 ??= []).Add(i - C_錨長 + 1);
+                    (l_位置群 ??= []).Add(l_連結配列の位置 - C_錨長 + 1);
                 }
             }
         }

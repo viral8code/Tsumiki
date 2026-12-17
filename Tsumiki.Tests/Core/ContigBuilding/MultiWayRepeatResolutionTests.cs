@@ -413,14 +413,14 @@ namespace Tsumiki.Tests.Core
         {
             var l_反復 = RepeatGraphFixture.Get_乱数配列(16, p_乱数種);
             List<string> l_unitig群 = [l_反復];
-            for (var i = 0; i < p_入口数; i++)
+            for (var l_入口 = 0; l_入口 < p_入口数; l_入口++)
             {
-                l_unitig群.Add(RepeatGraphFixture.Get_乱数配列(11, p_乱数種 + 10 + i) + C_塩基配列_ACG[i] + l_反復[..(C_k長 - 1)]);
+                l_unitig群.Add(RepeatGraphFixture.Get_乱数配列(11, p_乱数種 + 10 + l_入口) + C_塩基配列_ACG[l_入口] + l_反復[..(C_k長 - 1)]);
             }
 
-            for (var j = 0; j < p_出口数; j++)
+            for (var l_出口 = 0; l_出口 < p_出口数; l_出口++)
             {
-                l_unitig群.Add(l_反復[^(C_k長 - 1)..] + C_塩基配列_GTA[j] + RepeatGraphFixture.Get_乱数配列(11, p_乱数種 + 20 + j));
+                l_unitig群.Add(l_反復[^(C_k長 - 1)..] + C_塩基配列_GTA[l_出口] + RepeatGraphFixture.Get_乱数配列(11, p_乱数種 + 20 + l_出口));
             }
 
             var (l_グラフ, l_unitig配列) = RepeatGraphFixture.Get_グラフ(C_k長, [..l_unitig群]);

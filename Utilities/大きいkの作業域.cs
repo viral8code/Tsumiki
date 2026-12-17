@@ -90,16 +90,16 @@ namespace Tsumiki.Utilities
         /// <param name="p_キー">k-mer</param>
         public void V_読込(KmerKey p_キー)
         {
-            for (var i = 0; i < this._語数; i++)
+            for (var l_語 = 0; l_語 < this._語数; l_語++)
             {
-                this.A_順[i] = p_キー.Get_語(i);
+                this.A_順[l_語] = p_キー.Get_語(l_語);
             }
 
             Array.Clear(this.A_逆);
-            for (var i = 0; i < this._長さ; i++)
+            for (var l_内側の位置 = 0; l_内側の位置 < this._長さ; l_内側の位置++)
             {
-                var l_塩基 = (this.A_順[i >> 5] >> ((31 ^ (i & 31)) << 1)) & 3UL;
-                var l_位置 = this._長さ - 1 - i;
+                var l_塩基 = (this.A_順[l_内側の位置 >> 5] >> ((31 ^ (l_内側の位置 & 31)) << 1)) & 3UL;
+                var l_位置 = this._長さ - 1 - l_内側の位置;
                 this.A_逆[l_位置 >> 5] |= (3UL - l_塩基) << ((31 ^ (l_位置 & 31)) << 1);
             }
         }
@@ -113,9 +113,9 @@ namespace Tsumiki.Utilities
         public void V_前へ足す(ulong[] p_元, int p_塩基, ulong[] p_先)
         {
             p_先[0] = (p_元[0] >> 2) | ((ulong)p_塩基 << 62);
-            for (var j = 1; j < this._語数; j++)
+            for (var l_語 = 1; l_語 < this._語数; l_語++)
             {
-                p_先[j] = (p_元[j] >> 2) | (p_元[j - 1] << 62);
+                p_先[l_語] = (p_元[l_語] >> 2) | (p_元[l_語 - 1] << 62);
             }
 
             p_先[this._語数 - 1] &= this._末尾マスク;
@@ -129,9 +129,9 @@ namespace Tsumiki.Utilities
         /// <param name="p_先">書く先 (元とは別の並び)</param>
         public void V_後ろへ足す(ulong[] p_元, int p_塩基, ulong[] p_先)
         {
-            for (var j = 0; j < this._語数 - 1; j++)
+            for (var l_語 = 0; l_語 < this._語数 - 1; l_語++)
             {
-                p_先[j] = (p_元[j] << 2) | (p_元[j + 1] >> 62);
+                p_先[l_語] = (p_元[l_語] << 2) | (p_元[l_語 + 1] >> 62);
             }
 
             p_先[this._語数 - 1] = p_元[this._語数 - 1] << 2;
@@ -147,11 +147,11 @@ namespace Tsumiki.Utilities
         /// <returns>小さい方の並びを指す鍵</returns>
         public KmerKey Get_小さい方の鍵(ulong[] p_順, ulong[] p_逆)
         {
-            for (var i = 0; i < this._語数; i++)
+            for (var l_語 = 0; l_語 < this._語数; l_語++)
             {
-                if (p_順[i] != p_逆[i])
+                if (p_順[l_語] != p_逆[l_語])
                 {
-                    return new KmerKey(this._長さ, p_順[i] < p_逆[i] ? p_順 : p_逆);
+                    return new KmerKey(this._長さ, p_順[l_語] < p_逆[l_語] ? p_順 : p_逆);
                 }
             }
 

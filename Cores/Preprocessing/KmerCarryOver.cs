@@ -61,9 +61,9 @@ namespace Tsumiki.Cores.Preprocessing
                 var (l_ID, l_配列) = l_エントリ群[i];
                 var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
                 var l_カバレッジ = new int[l_配列.Length - p_k長 + 1];
-                for (var j = 0; j < l_カバレッジ.Length; j++)
+                for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
                 {
-                    l_カバレッジ[j] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(j, p_k長)));
+                    l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
                 }
 
                 var l_継ぎ目位置 = Get_継ぎ目位置(l_配列, p_分岐の継ぎ目, p_k長);
@@ -102,11 +102,11 @@ namespace Tsumiki.Cores.Preprocessing
             var l_辺長 = p_k長 + 1;
             var l_参照 = p_分岐の継ぎ目.GetAlternateLookup<ReadOnlySpan<char>>();
             List<int>? l_位置群 = null;
-            for (var i = 0; i + l_辺長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + l_辺長 <= p_配列.Length; l_配列の位置++)
             {
-                if (l_参照.Contains(p_配列.AsSpan(i, l_辺長)))
+                if (l_参照.Contains(p_配列.AsSpan(l_配列の位置, l_辺長)))
                 {
-                    (l_位置群 ??= []).Add(i);
+                    (l_位置群 ??= []).Add(l_配列の位置);
                 }
             }
 
@@ -168,9 +168,9 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 var l_下 = Math.Max(0, l_開始 - p_k長 + 1);
                 var l_上 = Math.Min(p_最小値列.Length - 1, l_終了 + C_持ち越し検証のr長 - 1);
-                for (var s = l_下; s <= l_上; s++)
+                for (var l_インデックス = l_下; l_インデックス <= l_上; l_インデックス++)
                 {
-                    p_最小値列[s] = 0;
+                    p_最小値列[l_インデックス] = 0;
                 }
             }
         }
@@ -192,9 +192,9 @@ namespace Tsumiki.Cores.Preprocessing
             foreach (var l_位置 in l_位置群)
             {
                 var l_終了 = Math.Min(l_位置, p_最小値列.Length - 1);
-                for (var s = Math.Max(0, l_位置 + l_辺長 - p_k長); s <= l_終了; s++)
+                for (var l_内側の位置 = Math.Max(0, l_位置 + l_辺長 - p_k長); l_内側の位置 <= l_終了; l_内側の位置++)
                 {
-                    p_最小値列[s] = -Math.Abs(p_最小値列[s]);
+                    p_最小値列[l_内側の位置] = -Math.Abs(p_最小値列[l_内側の位置]);
                 }
             }
         }
@@ -242,14 +242,14 @@ namespace Tsumiki.Cores.Preprocessing
             var l_先頭 = 0;
             var l_末尾 = 0;
             var l_読込位置 = 0;
-            for (var i = 0; i < p_結果.Length; i++)
+            for (var l_結果の番号 = 0; l_結果の番号 < p_結果.Length; l_結果の番号++)
             {
-                while (l_先頭 < l_末尾 && p_待ち行列[l_先頭] < i)
+                while (l_先頭 < l_末尾 && p_待ち行列[l_先頭] < l_結果の番号)
                 {
                     l_先頭++;
                 }
 
-                var l_終端 = Math.Min(p_値.Length, i + p_幅);
+                var l_終端 = Math.Min(p_値.Length, l_結果の番号 + p_幅);
                 while (l_読込位置 < l_終端)
                 {
                     while (l_先頭 < l_末尾 && p_値[p_待ち行列[l_末尾 - 1]] >= p_値[l_読込位置])
@@ -260,7 +260,7 @@ namespace Tsumiki.Cores.Preprocessing
                     p_待ち行列[l_末尾++] = l_読込位置++;
                 }
 
-                p_結果[i] = p_幅 <= 0 || i >= p_値.Length || l_先頭 == l_末尾 ? 0 : p_値[p_待ち行列[l_先頭]];
+                p_結果[l_結果の番号] = p_幅 <= 0 || l_結果の番号 >= p_値.Length || l_先頭 == l_末尾 ? 0 : p_値[p_待ち行列[l_先頭]];
             }
         }
 
@@ -290,9 +290,9 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             var l_最小 = int.MaxValue;
-            for (var i = p_位置; i <= l_終端; i++)
+            for (var l_インデックス = p_位置; l_インデックス <= l_終端; l_インデックス++)
             {
-                l_最小 = Math.Min(l_最小, p_引き継ぎ.A_カバレッジ[i]);
+                l_最小 = Math.Min(l_最小, p_引き継ぎ.A_カバレッジ[l_インデックス]);
             }
 
             return Get_換算カバレッジ(l_最小, p_引き継ぎ.A_k長, p_k長, p_リード長);
@@ -408,14 +408,14 @@ namespace Tsumiki.Cores.Preprocessing
             V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>? l_未登録 = null;
             var l_窓 = new RollingKmer(p_k長);
-            for (var i = 0; i < p_引き継ぎ.A_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_引き継ぎ.A_配列.Length; l_配列の位置++)
             {
-                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[i], out var l_キー))
+                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
                 {
                     continue;
                 }
 
-                var l_最小 = p_最小値列[i - p_k長 + 1];
+                var l_最小 = p_最小値列[l_配列の位置 - p_k長 + 1];
                 var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
                 if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー.A_上位, l_キー.A_下位) > 0UL))
                 {
@@ -545,14 +545,14 @@ namespace Tsumiki.Cores.Preprocessing
             V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(KmerKey A_キー, ulong A_カバレッジ)>? l_未登録 = null;
             var l_窓 = new WideRollingKmer(p_k長);
-            for (var i = 0; i < p_引き継ぎ.A_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_引き継ぎ.A_配列.Length; l_配列の位置++)
             {
-                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[i], out var l_キー))
+                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
                 {
                     continue;
                 }
 
-                var l_最小 = p_最小値列[i - p_k長 + 1];
+                var l_最小 = p_最小値列[l_配列の位置 - p_k長 + 1];
                 var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
                 if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー) > 0UL))
                 {

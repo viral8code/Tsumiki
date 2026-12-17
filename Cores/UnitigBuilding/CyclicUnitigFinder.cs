@@ -64,9 +64,9 @@ namespace Tsumiki.Cores.UnitigBuilding
             if (p_k長 > 64)
             {
                 var l_塩基列 = Util.V_変換_塩基列(p_配列);
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    p_覆済み.V_追加(l_塩基列.AsSpan(i, p_k長));
+                    p_覆済み.V_追加(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 }
 
                 return;
@@ -77,19 +77,19 @@ namespace Tsumiki.Cores.UnitigBuilding
             UInt128 l_順鎖 = 0;
             UInt128 l_逆鎖 = 0;
             var l_直近の曖昧位置 = -1;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
                 var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
                 var l_コドン = (UInt128)(l_Is有効 ? l_塩基ID - 1 : 0);
                 l_順鎖 = ((l_順鎖 << 2) | l_コドン) & l_マスク;
                 l_逆鎖 = (l_逆鎖 >> 2) | ((3 - l_コドン) << l_上位シフト);
                 if (!l_Is有効)
                 {
-                    l_直近の曖昧位置 = i;
+                    l_直近の曖昧位置 = l_配列の位置;
                 }
 
-                var l_開始 = i - p_k長 + 1;
+                var l_開始 = l_配列の位置 - p_k長 + 1;
                 if (l_開始 >= 0 && l_直近の曖昧位置 < l_開始)
                 {
                     p_覆済み.V_追加(l_順鎖 < l_逆鎖 ? l_順鎖 : l_逆鎖);
@@ -115,13 +115,13 @@ namespace Tsumiki.Cores.UnitigBuilding
                 l_現在.AsSpan(1).CopyTo(l_次);
                 var l_候補数 = 0;
                 byte l_次の塩基 = 0;
-                for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+                for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
                 {
-                    l_次[^1] = i;
+                    l_次[^1] = l_塩基;
                     if (p_kmerインデックス.Haskmer(l_次))
                     {
                         l_候補数++;
-                        l_次の塩基 = i;
+                        l_次の塩基 = l_塩基;
                     }
                 }
 

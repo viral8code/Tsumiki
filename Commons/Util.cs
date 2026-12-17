@@ -113,9 +113,9 @@ namespace Tsumiki.Commons
         public static string V_逆相補_曖昧塩基あり(string p_配列)
         {
             var l_結果 = new char[p_配列.Length];
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                l_結果[p_配列.Length - 1 - i] = Get_相補塩基(p_配列[i]);
+                l_結果[p_配列.Length - 1 - l_配列の位置] = Get_相補塩基(p_配列[l_配列の位置]);
             }
 
             return new string(l_結果);
@@ -394,9 +394,9 @@ namespace Tsumiki.Commons
         public static Span<byte> V_逆相補(Span<byte> p_塩基列)
         {
             var l_結果 = new byte[p_塩基列.Length];
-            for (var i = 0; i < p_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 < p_塩基列.Length; l_塩基列の位置++)
             {
-                l_結果[p_塩基列.Length - 1 - i] = Get_相補塩基ID(p_塩基列[i]);
+                l_結果[p_塩基列.Length - 1 - l_塩基列の位置] = Get_相補塩基ID(p_塩基列[l_塩基列の位置]);
             }
 
             return l_結果.AsSpan();
@@ -410,10 +410,10 @@ namespace Tsumiki.Commons
         public static string V_逆相補(string p_配列)
         {
             var l_結果 = new char[p_配列.Length];
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基 = Get_相補塩基(p_配列[i]);
-                l_結果[p_配列.Length - 1 - i] = l_塩基 == p_配列[i] && p_配列[i] is not (Consts.塩基コード.A or Consts.塩基コード.C or Consts.塩基コード.G or Consts.塩基コード.T) ? throw new ArgumentException($"{p_配列[i]} is not the expected value for a base") : l_塩基;
+                var l_塩基 = Get_相補塩基(p_配列[l_配列の位置]);
+                l_結果[p_配列.Length - 1 - l_配列の位置] = l_塩基 == p_配列[l_配列の位置] && p_配列[l_配列の位置] is not (Consts.塩基コード.A or Consts.塩基コード.C or Consts.塩基コード.G or Consts.塩基コード.T) ? throw new ArgumentException($"{p_配列[l_配列の位置]} is not the expected value for a base") : l_塩基;
             }
 
             return new string(l_結果);
@@ -427,9 +427,9 @@ namespace Tsumiki.Commons
         public static byte[] V_変換_塩基列(string p_リード)
         {
             var l_結果 = new byte[p_リード.Length];
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                l_結果[i] = Get_塩基ID(p_リード[i]);
+                l_結果[l_リードの位置] = Get_塩基ID(p_リード[l_リードの位置]);
             }
 
             return l_結果;
@@ -443,16 +443,16 @@ namespace Tsumiki.Commons
         public static Span<byte[]> V_逆相補(Span<byte[]> p_塩基候補列)
         {
             var l_結果 = new byte[p_塩基候補列.Length][];
-            for (var i = 0; i < p_塩基候補列.Length; i++)
+            for (var l_塩基候補列の番号 = 0; l_塩基候補列の番号 < p_塩基候補列.Length; l_塩基候補列の番号++)
             {
-                var l_候補 = p_塩基候補列[p_塩基候補列.Length - 1 - i];
+                var l_候補 = p_塩基候補列[p_塩基候補列.Length - 1 - l_塩基候補列の番号];
                 var l_変換後 = new byte[l_候補.Length];
-                for (var j = 0; j < l_候補.Length; j++)
+                for (var l_候補の位置 = 0; l_候補の位置 < l_候補.Length; l_候補の位置++)
                 {
-                    l_変換後[j] = Get_相補塩基ID(l_候補[j]);
+                    l_変換後[l_候補の位置] = Get_相補塩基ID(l_候補[l_候補の位置]);
                 }
 
-                l_結果[i] = l_変換後;
+                l_結果[l_塩基候補列の番号] = l_変換後;
             }
 
             return l_結果.AsSpan();
@@ -547,15 +547,15 @@ namespace Tsumiki.Commons
             var l_失敗関数 = new int[l_二重化.Length];
             Array.Fill(l_失敗関数, -1);
             var l_k長 = 0;
-            for (var j = 1; j < l_二重化.Length; j++)
+            for (var l_二重化の位置 = 1; l_二重化の位置 < l_二重化.Length; l_二重化の位置++)
             {
-                var l_文字 = l_二重化[j];
-                var l_i = l_失敗関数[j - l_k長 - 1];
+                var l_文字 = l_二重化[l_二重化の位置];
+                var l_i = l_失敗関数[l_二重化の位置 - l_k長 - 1];
                 while (l_i != -1 && l_文字 != l_二重化[l_k長 + l_i + 1])
                 {
                     if (l_文字 < l_二重化[l_k長 + l_i + 1])
                     {
-                        l_k長 = j - l_i - 1;
+                        l_k長 = l_二重化の位置 - l_i - 1;
                     }
 
                     l_i = l_失敗関数[l_i];
@@ -565,14 +565,14 @@ namespace Tsumiki.Commons
                 {
                     if (l_文字 < l_二重化[l_k長])
                     {
-                        l_k長 = j;
+                        l_k長 = l_二重化の位置;
                     }
 
-                    l_失敗関数[j - l_k長] = -1;
+                    l_失敗関数[l_二重化の位置 - l_k長] = -1;
                 }
                 else
                 {
-                    l_失敗関数[j - l_k長] = l_i + 1;
+                    l_失敗関数[l_二重化の位置 - l_k長] = l_i + 1;
                 }
             }
 

@@ -146,12 +146,12 @@ namespace Tsumiki.Tests.Utility
             var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_バイト列 = V_生成_乱数配列(400, p_乱数種: 4_242).Select(Util.Get_塩基ID).ToArray();
             p_期待ヒストグラム = [];
-            for (var i = 0; i + C_k長 <= l_バイト列.Length; i++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + C_k長 <= l_バイト列.Length; l_バイト列の位置++)
             {
-                var l_times = (ulong)((i % 4) + 1);
-                for (var t = 0UL; t < l_times; t++)
+                var l_times = (ulong)((l_バイト列の位置 % 4) + 1);
+                for (var l_内側のインデックス = 0UL; l_内側のインデックス < l_times; l_内側のインデックス++)
                 {
-                    l_インデックス.V_登録(l_バイト列.AsSpan(i, C_k長));
+                    l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
                 }
 
                 p_期待ヒストグラム[l_times] = p_期待ヒストグラム.GetValueOrDefault(l_times, 0L) + 1L;

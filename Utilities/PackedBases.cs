@@ -60,16 +60,16 @@ namespace Tsumiki.Utilities
         public static PackedBases? Get_作る(ReadOnlySpan<byte> p_塩基列)
         {
             var l_語 = new ulong[(p_塩基列.Length / Consts.ワードあたりの塩基数) + 2];
-            for (var i = 0; i < p_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 < p_塩基列.Length; l_塩基列の位置++)
             {
-                var l_塩基ID = p_塩基列[i];
+                var l_塩基ID = p_塩基列[l_塩基列の位置];
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     return null;
                 }
 
-                var l_語番号 = i / Consts.ワードあたりの塩基数;
-                var l_ずらし = 62 - (2 * (i % Consts.ワードあたりの塩基数));
+                var l_語番号 = l_塩基列の位置 / Consts.ワードあたりの塩基数;
+                var l_ずらし = 62 - (2 * (l_塩基列の位置 % Consts.ワードあたりの塩基数));
                 l_語[l_語番号] |= (ulong)(l_塩基ID - 1) << l_ずらし;
             }
 

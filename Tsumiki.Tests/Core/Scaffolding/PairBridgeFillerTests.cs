@@ -1637,9 +1637,9 @@ namespace Tsumiki.Tests.Core
         {
             var l_片 = p_単位長 == 0 ? V_生成_ゲノム(p_片の長さ, C_挟む種 + 2) : string.Concat(Enumerable.Repeat(V_生成_ゲノム(p_単位長, C_挟む種 + 3), 3))[..p_片の長さ];
             var l_文字 = l_片.ToCharArray();
-            for (var i = 0; i < p_変える数; i++)
+            for (var l_変える = 0; l_変える < p_変える数; l_変える++)
             {
-                var l_位置 = p_単位長 + (i * 7);
+                var l_位置 = p_単位長 + (l_変える * 7);
                 l_文字[l_位置] = l_文字[l_位置] == 'A' ? 'C' : 'A';
             }
 
@@ -1732,17 +1732,17 @@ namespace Tsumiki.Tests.Core
             l_配列群.Insert(1, ("r", l_R));
             var l_断片群 = V_断片群(V_断片の開始群(0, l_G.Length - C_挿入長, C_間隔_密), C_挿入長);
             var l_Rの中 = l_断片群.Where(x => x.A_開始 >= C_A長 && x.A_開始 + C_挿入長 <= C_A長 + C_越える反復長).ToList();
-            for (var i = 0; i < C_越える反復を足す回数; i++)
+            for (var l_越える反復を足す回数の番号 = 0; l_越える反復を足す回数の番号 < C_越える反復を足す回数; l_越える反復を足す回数の番号++)
             {
                 l_断片群.AddRange(l_Rの中);
             }
 
             l_断片群.AddRange(V_断片群(Enumerable.Range(0, p_長い断片の数).Select(i => C_A長 - C_越える断片の始まり + (i * C_越える断片の間隔)), C_越える断片長));
             var l_ライブラリ = V_書き出し_断片("skip_" + p_長い断片の数, l_G, l_断片群);
-            for (var k = 0; k < C_多コピーの配列数; k++)
+            for (var l_多コピーの配列 = 0; l_多コピーの配列 < C_多コピーの配列数; l_多コピーの配列++)
             {
-                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
-                l_ライブラリ.AddRange(V_書き出し_断片("skip_" + p_長い断片の数 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + l_多コピーの配列);
+                l_ライブラリ.AddRange(V_書き出し_断片("skip_" + p_長い断片の数 + "_" + l_多コピーの配列, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
             }
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
@@ -1807,10 +1807,10 @@ namespace Tsumiki.Tests.Core
             var l_跨ぐ始まり = l_u.Length + C_入り組む抜けの長さ - (C_入り組む断片長 - C_リード長);
             l_断片群.AddRange(V_断片群(Enumerable.Range(0, p_跨ぐ断片の数).Select(i => l_跨ぐ始まり + (i * C_入り組む断片の間隔)), C_入り組む断片長));
             var l_ライブラリ = V_書き出し_断片("tangle_" + p_跨ぐ断片の数, l_G, l_断片群);
-            for (var k = 0; k < C_多コピーの配列数; k++)
+            for (var l_多コピーの配列 = 0; l_多コピーの配列 < C_多コピーの配列数; l_多コピーの配列++)
             {
-                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
-                l_ライブラリ.AddRange(V_書き出し_断片("tangle_" + p_跨ぐ断片の数 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + l_多コピーの配列);
+                l_ライブラリ.AddRange(V_書き出し_断片("tangle_" + p_跨ぐ断片の数 + "_" + l_多コピーの配列, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
             }
 
             var l_結果 = PairBridgeFiller.Get_繋いだ配列群(l_配列群, l_ライブラリ, out var l_統計);
@@ -1869,9 +1869,9 @@ namespace Tsumiki.Tests.Core
         private static List<int> V_断片の開始群(int p_始, int p_終, int p_間隔)
         {
             var l_一覧 = new List<int>();
-            for (var s = p_始; s <= p_終; s += p_間隔)
+            for (var l_インデックス = p_始; l_インデックス <= p_終; l_インデックス += p_間隔)
             {
-                l_一覧.Add(s);
+                l_一覧.Add(l_インデックス);
             }
 
             return l_一覧;
@@ -1897,15 +1897,15 @@ namespace Tsumiki.Tests.Core
         {
             var l_単位 = V_生成_ゲノム(C_入り組む単位長, C_入り組む種);
             var l_写し群 = new List<string>();
-            for (var c = 0; c < C_入り組む写しの数; c++)
+            for (var l_入り組む写し = 0; l_入り組む写し < C_入り組む写しの数; l_入り組む写し++)
             {
-                var l_乱数 = new Random(C_入り組む種 + 10 + c);
+                var l_乱数 = new Random(C_入り組む種 + 10 + l_入り組む写し);
                 var l_文字 = l_単位.ToCharArray();
-                for (var i = 0; i < l_文字.Length; i++)
+                for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
                 {
                     if (l_乱数.Next(C_百分率の分母) < C_写しの変異の百分率)
                     {
-                        l_文字[i] = "ACGT"[("ACGT".IndexOf(l_文字[i]) + 1 + l_乱数.Next(3)) % 4];
+                        l_文字[l_文字の位置] = "ACGT"[("ACGT".IndexOf(l_文字[l_文字の位置]) + 1 + l_乱数.Next(3)) % 4];
                     }
                 }
 
@@ -1977,13 +1977,13 @@ namespace Tsumiki.Tests.Core
             var l_パス2 = Path.Combine(this._作業ディレクトリ, p_接頭辞 + "_2.fq");
             using var l_書き込み1 = new StreamWriter(l_パス1);
             using var l_書き込み2 = new StreamWriter(l_パス2);
-            for (var i = 0; i < p_断片群.Count; i++)
+            for (var l_断片群の番号 = 0; l_断片群の番号 < p_断片群.Count; l_断片群の番号++)
             {
-                var (l_s, l_長さ) = p_断片群[i];
+                var (l_s, l_長さ) = p_断片群[l_断片群の番号];
                 var l_R1 = p_ゲノム.Substring(l_s, C_リード長);
                 var l_R2 = Util.V_逆相補_曖昧塩基あり(p_ゲノム.Substring(l_s + l_長さ - C_リード長, C_リード長));
-                l_書き込み1.WriteLine($"@pair{i}/1\n{l_R1}\n+\n{new string('I', C_リード長)}");
-                l_書き込み2.WriteLine($"@pair{i}/2\n{l_R2}\n+\n{new string('I', C_リード長)}");
+                l_書き込み1.WriteLine($"@pair{l_断片群の番号}/1\n{l_R1}\n+\n{new string('I', C_リード長)}");
+                l_書き込み2.WriteLine($"@pair{l_断片群の番号}/2\n{l_R2}\n+\n{new string('I', C_リード長)}");
             }
 
             return [(l_パス1, l_パス2)];
@@ -2041,9 +2041,9 @@ namespace Tsumiki.Tests.Core
         private static List<(string A_ID, string A_配列)> V_多コピーの配列群(string p_A, string p_B)
         {
             var l_配列群 = new List<(string A_ID, string A_配列)> { ("a", p_A), ("b", p_B) };
-            for (var k = 0; k < C_多コピーの配列数; k++)
+            for (var l_多コピーの配列 = 0; l_多コピーの配列 < C_多コピーの配列数; l_多コピーの配列++)
             {
-                l_配列群.Add(($"x{k}", V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k)));
+                l_配列群.Add(($"x{l_多コピーの配列}", V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + l_多コピーの配列)));
             }
 
             return l_配列群;
@@ -2091,10 +2091,10 @@ namespace Tsumiki.Tests.Core
             }
 
             var l_ライブラリ = V_書き出し_断片(p_接頭辞, p_ゲノム, l_断片群);
-            for (var k = 0; k < C_多コピーの配列数; k++)
+            for (var l_多コピーの配列 = 0; l_多コピーの配列 < C_多コピーの配列数; l_多コピーの配列++)
             {
-                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
-                l_ライブラリ.AddRange(V_書き出し_断片(p_接頭辞 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + l_多コピーの配列);
+                l_ライブラリ.AddRange(V_書き出し_断片(p_接頭辞 + "_" + l_多コピーの配列, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
             }
 
             return l_ライブラリ;
@@ -2156,10 +2156,10 @@ namespace Tsumiki.Tests.Core
 
             l_断片群.AddRange(l_追加);
             var l_ライブラリ = V_書き出し_断片(p_接頭辞, p_ゲノム, l_断片群);
-            for (var k = 0; k < C_多コピーの配列数; k++)
+            for (var l_多コピーの配列 = 0; l_多コピーの配列 < C_多コピーの配列数; l_多コピーの配列++)
             {
-                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + k);
-                l_ライブラリ.AddRange(V_書き出し_断片(p_接頭辞 + "_" + k, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
+                var l_配列 = V_生成_ゲノム(C_多コピーの配列の長さ, C_多コピーの種 + l_多コピーの配列);
+                l_ライブラリ.AddRange(V_書き出し_断片(p_接頭辞 + "_" + l_多コピーの配列, l_配列, V_断片群(V_断片の開始群(0, 700, C_間隔_密), C_挿入長)));
             }
 
             return l_ライブラリ;

@@ -81,9 +81,9 @@ namespace Tsumiki.Tests.Core
             HashSet<uint> l_期待 = [];
             foreach (var l_向き in new[] { l_配列, Get_逆相補(l_配列) })
             {
-                for (var i = 0; i + 部分kmerの表.C_部分長 <= l_向き.Length; i++)
+                for (var l_向きの位置 = 0; l_向きの位置 + 部分kmerの表.C_部分長 <= l_向き.Length; l_向きの位置++)
                 {
-                    var l_並び = (uint)Get_パック値(l_向き.Substring(i, 部分kmerの表.C_部分長));
+                    var l_並び = (uint)Get_パック値(l_向き.Substring(l_向きの位置, 部分kmerの表.C_部分長));
                     _ = l_期待.Add(l_並び);
                     Assert.True(l_表.Has並び(l_並び));
                 }
@@ -128,7 +128,7 @@ namespace Tsumiki.Tests.Core
             var l_乱数 = new Random(300 + p_k長);
             var l_固有 = Get_ランダムな配列(l_乱数, 3_000);
             var l_写し = l_固有.Substring(1_000, 400).ToCharArray();
-            for (var i = 0; i < 12; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 12; l_内側のインデックス++)
             {
                 l_写し[l_乱数.Next(l_写し.Length)] = Consts.塩基文字[l_乱数.Next(4)];
             }
@@ -277,11 +277,11 @@ namespace Tsumiki.Tests.Core
             };
             var l_インデックス = new TrustedKmerIndex(this._一時ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = Get_塩基列(p_真の配列);
-            for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
             {
                 for (var l_回 = 0; l_回 < 3; l_回++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 }
             }
 

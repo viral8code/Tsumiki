@@ -187,10 +187,10 @@ namespace Tsumiki.Cores.Preprocessing
         public static List<(string A_パス, int A_Phredオフセット)> Get_ファイル群(Parameters p_引数)
         {
             List<(string A_パス, int A_Phredオフセット)> l_ファイル群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
-                var l_Phred = p_引数.Get_Phredオフセット(i);
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
+                var l_Phred = p_引数.Get_Phredオフセット(l_引);
                 l_ファイル群.Add((l_順リード, l_Phred));
                 if (!string.IsNullOrWhiteSpace(l_逆リード))
                 {
@@ -210,10 +210,10 @@ namespace Tsumiki.Cores.Preprocessing
         public static void V_読込_リードペア(Parameters p_引数, TrustedKmerIndex p_kmerインデックス, bool p_Is進行状況出力 = false)
         {
             using var l_計測 = new StageTimer($"kmer-count k={p_引数.A_k長}");
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
-                var l_Phred = p_引数.Get_Phredオフセット(i);
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
+                var l_Phred = p_引数.Get_Phredオフセット(l_引);
                 var l_Isペアエンド = !string.IsNullOrWhiteSpace(l_逆リード);
                 if (p_Is進行状況出力)
                 {
@@ -269,18 +269,18 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 var l_塩基候補 = CollectionsMarshal.AsSpan(l_リード.A_塩基候補列);
-                for (var i = 0; i < l_リード.A_クオリティ.Length; i++)
+                for (var l_クオリティの位置 = 0; l_クオリティの位置 < l_リード.A_クオリティ.Length; l_クオリティの位置++)
                 {
-                    if (l_リード.A_クオリティ[i] - l_Phredオフセット - l_クオリティカットオフ < 0)
+                    if (l_リード.A_クオリティ[l_クオリティの位置] - l_Phredオフセット - l_クオリティカットオフ < 0)
                     {
-                        l_塩基候補[i] = [];
+                        l_塩基候補[l_クオリティの位置] = [];
                     }
                 }
 
                 p_kmerインデックス.V_登録_曖昧塩基あり(l_塩基候補[..l_k長], 0);
-                for (var i = l_k長; i < l_リード.A_塩基候補列.Count; i++)
+                for (var l_塩基候補列の番号 = l_k長; l_塩基候補列の番号 < l_リード.A_塩基候補列.Count; l_塩基候補列の番号++)
                 {
-                    p_kmerインデックス.V_登録_曖昧塩基あり(l_塩基候補.Slice(i - l_k長 + 1, l_k長), 0);
+                    p_kmerインデックス.V_登録_曖昧塩基あり(l_塩基候補.Slice(l_塩基候補列の番号 - l_k長 + 1, l_k長), 0);
                 }
 
                 if (++l_件数 == Consts.進捗ログ間隔)
@@ -380,9 +380,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_落とした数 = 0;
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new RollingKmer(p_k長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基 = p_クオリティ[i] < l_品質下限 ? 'N' : p_配列[i];
+                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
                 if (!l_窓.Is成功_追加(l_塩基, out var l_キー))
                 {
                     continue;
@@ -420,9 +420,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_落とした数 = 0;
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new WideRollingKmer(p_k長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基 = p_クオリティ[i] < l_品質下限 ? 'N' : p_配列[i];
+                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
                 if (!l_窓.Is成功_追加(l_塩基, out var l_キー))
                 {
                     continue;
@@ -481,9 +481,9 @@ namespace Tsumiki.Cores.Preprocessing
 
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new RollingKmer(p_k長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基 = p_クオリティ[i] < l_品質下限 ? 'N' : p_配列[i];
+                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
                 if (l_窓.Is成功_追加(l_塩基, out var l_キー))
                 {
                     p_門.V_印(SingletonKmerGate.Get_ハッシュ(l_キー.A_上位, l_キー.A_下位));
@@ -508,9 +508,9 @@ namespace Tsumiki.Cores.Preprocessing
 
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new WideRollingKmer(p_k長);
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基 = p_クオリティ[i] < l_品質下限 ? 'N' : p_配列[i];
+                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
                 if (l_窓.Is成功_追加(l_塩基, out var l_キー))
                 {
                     p_門.V_印(SingletonKmerGate.Get_ハッシュ(l_キー));

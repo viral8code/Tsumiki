@@ -69,10 +69,10 @@ namespace Tsumiki.Core
             var l_グラフ = UnitigGraph.Get_グラフ(l_unitig配列, this._kmer辞書, l_k長, C_曖昧kmerの番兵);
             var l_辺数 = 0;
             var l_分岐頂点数 = 0;
-            for (var v = 2; v < l_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < l_グラフ.A_出辺.Count; l_頂点++)
             {
-                l_辺数 += l_グラフ.A_出辺[v].Count;
-                if (l_グラフ.A_出辺[v].Count > 1)
+                l_辺数 += l_グラフ.A_出辺[l_頂点].Count;
+                if (l_グラフ.A_出辺[l_頂点].Count > 1)
                 {
                     l_分岐頂点数++;
                 }
@@ -244,9 +244,9 @@ namespace Tsumiki.Core
             var l_経路で解決した数 = 0;
             var l_多コピーを経路で解決した数 = 0;
             var l_引き継ぎ経路で解決した数 = 0;
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                var l_出辺 = p_グラフ.A_出辺[v];
+                var l_出辺 = p_グラフ.A_出辺[l_頂点];
                 if (l_出辺.Count == 0)
                 {
                     continue;
@@ -254,78 +254,78 @@ namespace Tsumiki.Core
 
                 if (l_出辺.Count == 1)
                 {
-                    l_選択[v] = l_出辺[0];
+                    l_選択[l_頂点] = l_出辺[0];
                     l_一意な頂点数++;
                     continue;
                 }
 
-                if (p_コピー数 is not null && p_コピー数.GetValueOrDefault(v >> 1, 1) > 1)
+                if (p_コピー数 is not null && p_コピー数.GetValueOrDefault(l_頂点 >> 1, 1) > 1)
                 {
-                    if (Get_経路で一意な行き先(p_グラフ, p_経路索引, v, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, p_最小証拠数) is { } l_経路先)
+                    if (Get_経路で一意な行き先(p_グラフ, p_経路索引, l_頂点, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, p_最小証拠数) is { } l_経路先)
                     {
-                        l_選択[v] = l_経路先;
-                        _ = p_経路で通す頂点?.Add(v);
+                        l_選択[l_頂点] = l_経路先;
+                        _ = p_経路で通す頂点?.Add(l_頂点);
                         l_経路で解決した数++;
                         l_多コピーを経路で解決した数++;
                         continue;
                     }
 
                     l_反復由来で未解決の数++;
-                    _ = this.A_多コピー未解決の頂点.Add(v);
-                    AmbiguityRecorder.V_記録(曖昧箇所の種別.反復の内側, AmbiguityRecorder.Get_場所名(v));
+                    _ = this.A_多コピー未解決の頂点.Add(l_頂点);
+                    AmbiguityRecorder.V_記録(曖昧箇所の種別.反復の内側, AmbiguityRecorder.Get_場所名(l_頂点));
                     continue;
                 }
 
-                var l_始点長 = this._unitig配列[v].Length;
+                var l_始点長 = this._unitig配列[l_頂点].Length;
                 var l_最良 = -1;
                 var l_最良の生本数 = 0UL;
                 var l_最良の正規化 = double.NegativeInfinity;
                 var l_正規化合計 = 0D;
-                foreach (var w in l_出辺)
+                foreach (var l_窓 in l_出辺)
                 {
-                    var l_件数 = p_支持.GetValueOrDefault((v, w));
-                    var l_終点長 = this._unitig配列[w].Length;
+                    var l_件数 = p_支持.GetValueOrDefault((l_頂点, l_窓));
+                    var l_終点長 = this._unitig配列[l_窓].Length;
                     var l_正規化 = p_較正器.A_Is使用可能 ? p_較正器.Get_正規化済み支持(l_件数, l_始点長, l_終点長, p_ギャップ長: 0) : l_件数;
                     l_正規化合計 += l_正規化;
                     if (l_正規化 > l_最良の正規化)
                     {
                         l_最良の正規化 = l_正規化;
                         l_最良の生本数 = l_件数;
-                        l_最良 = w;
+                        l_最良 = l_窓;
                     }
                 }
 
                 if (l_最良 >= 0 && l_最良の生本数 >= p_最小証拠数 && l_正規化合計 > 0D && (decimal)(l_最良の正規化 / l_正規化合計) >= p_優勢閾値)
                 {
-                    l_選択[v] = l_最良;
+                    l_選択[l_頂点] = l_最良;
                     l_支持で解決した数++;
                     continue;
                 }
 
-                if (Get_経路で一意な行き先(p_グラフ, p_経路索引, v, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, p_最小証拠数) is { } l_通り抜け先)
+                if (Get_経路で一意な行き先(p_グラフ, p_経路索引, l_頂点, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, p_最小証拠数) is { } l_通り抜け先)
                 {
-                    l_選択[v] = l_通り抜け先;
+                    l_選択[l_頂点] = l_通り抜け先;
                     l_経路で解決した数++;
                     continue;
                 }
 
-                if (Get_経路で一意な行き先(p_グラフ, p_引き継ぎ経路索引, v, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, 1UL) is { } l_引き継ぎ経路先)
+                if (Get_経路で一意な行き先(p_グラフ, p_引き継ぎ経路索引, l_頂点, this._unitig配列, p_起点の最短長, p_コピー数, p_優勢閾値, 1UL) is { } l_引き継ぎ経路先)
                 {
-                    l_選択[v] = l_引き継ぎ経路先;
+                    l_選択[l_頂点] = l_引き継ぎ経路先;
                     l_経路で解決した数++;
                     l_引き継ぎ経路で解決した数++;
                     continue;
                 }
 
-                if (p_引き継ぎ隣接 is { Count: > 0 } && Get_引き継ぎで一意な行き先(v, l_出辺, p_引き継ぎ隣接) is { } l_引き継ぎ先)
+                if (p_引き継ぎ隣接 is { Count: > 0 } && Get_引き継ぎで一意な行き先(l_頂点, l_出辺, p_引き継ぎ隣接) is { } l_引き継ぎ先)
                 {
-                    l_選択[v] = l_引き継ぎ先;
+                    l_選択[l_頂点] = l_引き継ぎ先;
                     l_引き継ぎで解決した数++;
                     continue;
                 }
 
                 var l_種別 = l_最良の生本数 < p_最小証拠数 ? 曖昧箇所の種別.支持なし : 曖昧箇所の種別.僅差;
-                var l_場所 = AmbiguityRecorder.Get_場所名(v);
+                var l_場所 = AmbiguityRecorder.Get_場所名(l_頂点);
                 var l_首位の支持 = l_最良の正規化 is double.NegativeInfinity ? 0D : l_最良の正規化;
                 var l_次点の支持 = l_正規化合計 - (l_最良の正規化 is double.NegativeInfinity ? 0D : l_最良の正規化);
                 AmbiguityRecorder.V_記録(l_種別, l_場所, l_首位の支持, l_次点の支持, (long)l_最良の生本数);
@@ -420,9 +420,9 @@ namespace Tsumiki.Core
         private static int? Get_引き継ぎで一意な行き先(int p_始点, IReadOnlyList<int> p_出辺, IReadOnlyDictionary<(int, int), ulong> p_引き継ぎ隣接)
         {
             int? l_一意な行き先 = null;
-            foreach (var w in p_出辺)
+            foreach (var l_窓 in p_出辺)
             {
-                if (p_引き継ぎ隣接.GetValueOrDefault((p_始点, w)) == 0UL)
+                if (p_引き継ぎ隣接.GetValueOrDefault((p_始点, l_窓)) == 0UL)
                 {
                     continue;
                 }
@@ -432,7 +432,7 @@ namespace Tsumiki.Core
                     return null;
                 }
 
-                l_一意な行き先 = w;
+                l_一意な行き先 = l_窓;
             }
 
             return l_一意な行き先;
@@ -453,21 +453,21 @@ namespace Tsumiki.Core
             Array.Fill(l_結合, -1);
             var l_結合数 = 0;
             var l_反復通り抜けで棄却した数 = 0;
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                var l_終点 = p_選択[v];
-                if (l_終点 < 0 || p_選択[l_終点 ^ 1] != (v ^ 1))
+                var l_終点 = p_選択[l_頂点];
+                if (l_終点 < 0 || p_選択[l_終点 ^ 1] != (l_頂点 ^ 1))
                 {
                     continue;
                 }
 
-                if (!p_グラフ.Is構造上一意な辺(v, l_終点) && ((!(p_経路で通す頂点?.Contains(v) ?? false) && !p_グラフ.Is通過可能(p_コピー数, v, p_unitig配列)) || !p_グラフ.Is通過可能(p_コピー数, l_終点 ^ 1, p_unitig配列)))
+                if (!p_グラフ.Is構造上一意な辺(l_頂点, l_終点) && ((!(p_経路で通す頂点?.Contains(l_頂点) ?? false) && !p_グラフ.Is通過可能(p_コピー数, l_頂点, p_unitig配列)) || !p_グラフ.Is通過可能(p_コピー数, l_終点 ^ 1, p_unitig配列)))
                 {
                     l_反復通り抜けで棄却した数++;
                     continue;
                 }
 
-                l_結合[v] = l_終点;
+                l_結合[l_頂点] = l_終点;
                 l_結合数++;
             }
 
@@ -512,24 +512,24 @@ namespace Tsumiki.Core
             List<string> l_contig群 = [];
             List<List<int>> l_walk順群 = [];
             List<bool> l_環状フラグ群 = [];
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                if (p_結合[v ^ 1] != -1 || l_訪問済み[v >> 1])
+                if (p_結合[l_頂点 ^ 1] != -1 || l_訪問済み[l_頂点 >> 1])
                 {
                     continue;
                 }
 
-                V_実行_walk(p_unitig配列, p_結合, l_訪問済み, p_重なり長, v, l_contig群, l_walk順群, l_環状フラグ群);
+                V_実行_walk(p_unitig配列, p_結合, l_訪問済み, p_重なり長, l_頂点, l_contig群, l_walk順群, l_環状フラグ群);
             }
 
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v += 2)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点 += 2)
             {
-                if (l_訪問済み[v >> 1])
+                if (l_訪問済み[l_頂点 >> 1])
                 {
                     continue;
                 }
 
-                V_実行_walk(p_unitig配列, p_結合, l_訪問済み, p_重なり長, v, l_contig群, l_walk順群, l_環状フラグ群);
+                V_実行_walk(p_unitig配列, p_結合, l_訪問済み, p_重なり長, l_頂点, l_contig群, l_walk順群, l_環状フラグ群);
             }
 
             foreach (var l_辺 in Get_分岐の継ぎ目(p_グラフ, p_unitig配列, p_重なり長 + 1))
@@ -541,25 +541,25 @@ namespace Tsumiki.Core
             using var l_書き込み = new FastaWriter(p_contigパス);
             var l_ID = 1;
             var l_総延長 = 0L;
-            for (var c = 0; c < l_contig群.Count; c++)
+            for (var l_contig群の番号 = 0; l_contig群の番号 < l_contig群.Count; l_contig群の番号++)
             {
-                var l_contig = l_contig群[c];
-                var l_walk順 = l_walk順群[c];
+                var l_contig = l_contig群[l_contig群の番号];
+                var l_walk順 = l_walk順群[l_contig群の番号];
                 var l_逆相補 = Util.V_逆相補(l_contig);
                 var l_Is逆相補採用 = string.CompareOrdinal(l_contig, l_逆相補) > 0;
-                var l_Is複製単位 = l_環状フラグ群[c] && l_contig群[c].Length >= Consts.環状として数える最小長;
+                var l_Is複製単位 = l_環状フラグ群[l_contig群の番号] && l_contig群[l_contig群の番号].Length >= Consts.環状として数える最小長;
                 var l_名前 = l_Is複製単位 ? $"NODE{l_ID}_{Consts.環状の目印}" : $"NODE{l_ID}";
                 var l_出力配列 = l_Is逆相補採用 ? l_逆相補 : l_contig;
-                if (l_環状フラグ群[c])
+                if (l_環状フラグ群[l_contig群の番号])
                 {
                     l_出力配列 = Util.Get_最小回転(l_出力配列);
                 }
 
                 l_書き込み.V_書き込み(l_名前, l_出力配列);
-                for (var w = 0; w < l_walk順.Count; w++)
+                for (var l_窓 = 0; l_窓 < l_walk順.Count; l_窓++)
                 {
-                    var l_頂点番号 = l_walk順[w];
-                    this._unitig配置[l_頂点番号 >> 1] = new Unitig配置(l_ID, l_Is逆相補採用, w, l_walk順.Count, (l_頂点番号 & 1) == 1);
+                    var l_頂点番号 = l_walk順[l_窓];
+                    this._unitig配置[l_頂点番号 >> 1] = new Unitig配置(l_ID, l_Is逆相補採用, l_窓, l_walk順.Count, (l_頂点番号 & 1) == 1);
                 }
 
                 l_ID++;

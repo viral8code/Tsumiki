@@ -245,11 +245,11 @@ namespace Tsumiki.Cores.Evaluation
             var l_断片密度 = (double)l_断片長.Count(x => x >= l_p1 && x <= l_p99) / l_配列群.Sum(x => (long)x.Length);
             var l_断片長の標本 = p_証拠.A_断片.SelectMany(x => x.Where((_, i) => i % Math.Max(1, x.Length / C_配列あたりの断片の標本数) == 0)).Select(x => x.A_終了 - x.A_開始).Where(x => x >= l_p1 && x <= l_p99).ToArray();
             List<継ぎ目候補> l_候補群 = [];
-            for (var c = 0; c < l_配列群.Count; c++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < l_配列群.Count; l_配列群の番号++)
             {
-                var l_配列 = l_配列群[c];
+                var l_配列 = l_配列群[l_配列群の番号];
                 var l_長さ = l_配列.Length;
-                foreach (var (l_a, l_b) in Get_反復の区間(l_反復の印[c], p_証拠.A_深さ[c], p_証拠.A_一意な深さ[c], l_中央))
+                foreach (var (l_a, l_b) in Get_反復の区間(l_反復の印[l_配列群の番号], p_証拠.A_深さ[l_配列群の番号], p_証拠.A_一意な深さ[l_配列群の番号], l_中央))
                 {
                     if (l_b - l_a < C_反復の最小長 || l_a < C_固有の最小長 || l_長さ - l_b < C_固有の最小長)
                     {
@@ -257,11 +257,11 @@ namespace Tsumiki.Cores.Evaluation
                     }
 
                     var l_N数 = l_配列.AsSpan(l_a, l_b - l_a).Count('N');
-                    var l_左深 = Get_平均(p_証拠.A_一意な深さ[c].AsSpan(l_a - C_両側の深さの窓, C_両側の深さの窓)) / l_中央;
-                    var l_右深 = Get_平均(p_証拠.A_一意な深さ[c].AsSpan(l_b, C_両側の深さの窓)) / l_中央;
+                    var l_左深 = Get_平均(p_証拠.A_一意な深さ[l_配列群の番号].AsSpan(l_a - C_両側の深さの窓, C_両側の深さの窓)) / l_中央;
+                    var l_右深 = Get_平均(p_証拠.A_一意な深さ[l_配列群の番号].AsSpan(l_b, C_両側の深さの窓)) / l_中央;
                     var l_期待 = Get_期待の組(l_a, l_b - l_N数, l_長さ - l_N数, l_断片長の標本, l_断片密度) * Math.Clamp(Math.Min(l_左深, l_右深), 0D, C_深さ比の上限);
-                    var l_外れ錨 = Get_外れ錨の数(p_証拠.A_外れ錨[c], Math.Max(0, l_a - l_p99), l_a, 1, l_p50, l_長さ) + Get_外れ錨の数(p_証拠.A_外れ錨[c], l_b, Math.Min(l_長さ, l_b + l_p99), -1, l_p50, l_長さ);
-                    l_候補群.Add(new 継ぎ目候補(p_名前群[c], l_a, l_b, l_N数 > 0, Get_中央値(p_証拠.A_深さ[c].AsSpan(l_a, l_b - l_a)) / l_中央, Get_跨ぐ読みの数(p_証拠.A_読み[c], l_a - C_端の許容, l_b + C_端の許容), Get_跨ぐ組の数(p_証拠.A_断片[c], l_a, l_b, l_N数, l_p1, l_p99), l_期待, l_外れ錨, Get_切れ端の数(p_証拠, c, l_a, l_b) / l_中央, l_左深, l_右深));
+                    var l_外れ錨 = Get_外れ錨の数(p_証拠.A_外れ錨[l_配列群の番号], Math.Max(0, l_a - l_p99), l_a, 1, l_p50, l_長さ) + Get_外れ錨の数(p_証拠.A_外れ錨[l_配列群の番号], l_b, Math.Min(l_長さ, l_b + l_p99), -1, l_p50, l_長さ);
+                    l_候補群.Add(new 継ぎ目候補(p_名前群[l_配列群の番号], l_a, l_b, l_N数 > 0, Get_中央値(p_証拠.A_深さ[l_配列群の番号].AsSpan(l_a, l_b - l_a)) / l_中央, Get_跨ぐ読みの数(p_証拠.A_読み[l_配列群の番号], l_a - C_端の許容, l_b + C_端の許容), Get_跨ぐ組の数(p_証拠.A_断片[l_配列群の番号], l_a, l_b, l_N数, l_p1, l_p99), l_期待, l_外れ錨, Get_切れ端の数(p_証拠, l_配列群の番号, l_a, l_b) / l_中央, l_左深, l_右深));
                 }
             }
 
@@ -286,19 +286,19 @@ namespace Tsumiki.Cores.Evaluation
 
             l_全kmer.Sort();
             HashSet<ulong> l_反復kmer = [];
-            for (var i = 1; i < l_全kmer.Count; i++)
+            for (var l_全kmerの番号 = 1; l_全kmerの番号 < l_全kmer.Count; l_全kmerの番号++)
             {
-                if (l_全kmer[i] == l_全kmer[i - 1])
+                if (l_全kmer[l_全kmerの番号] == l_全kmer[l_全kmerの番号 - 1])
                 {
-                    _ = l_反復kmer.Add(l_全kmer[i]);
+                    _ = l_反復kmer.Add(l_全kmer[l_全kmerの番号]);
                 }
             }
 
             l_全kmer.Clear();
             var l_印 = new bool[p_配列群.Count][];
-            for (var c = 0; c < p_配列群.Count; c++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var l_配列 = p_配列群[c];
+                var l_配列 = p_配列群[l_配列群の番号];
                 var l_配列の印 = new bool[l_配列.Length];
                 var l_有効 = new bool[Math.Max(0, l_配列.Length - C_反復のk長 + 1)];
                 foreach (var (l_位置, l_正規形) in Get_正規kmer列(l_配列))
@@ -310,23 +310,23 @@ namespace Tsumiki.Cores.Evaluation
                     }
                 }
 
-                for (var p = 0; p < l_有効.Length; p++)
+                for (var l_有効の番号 = 0; l_有効の番号 < l_有効.Length; l_有効の番号++)
                 {
-                    if (!l_有効[p])
+                    if (!l_有効[l_有効の番号])
                     {
-                        l_配列の印.AsSpan(p, C_反復のk長).Fill(true);
+                        l_配列の印.AsSpan(l_有効の番号, C_反復のk長).Fill(true);
                     }
                 }
 
-                for (var p = 0; p < l_配列.Length; p++)
+                for (var l_配列の位置 = 0; l_配列の位置 < l_配列.Length; l_配列の位置++)
                 {
-                    if (l_配列[p] == 'N')
+                    if (l_配列[l_配列の位置] == 'N')
                     {
-                        l_配列の印[p] = true;
+                        l_配列の印[l_配列の位置] = true;
                     }
                 }
 
-                l_印[c] = l_配列の印;
+                l_印[l_配列群の番号] = l_配列の印;
             }
 
             return l_印;
@@ -363,19 +363,19 @@ namespace Tsumiki.Cores.Evaluation
             var l_順鎖 = 0UL;
             var l_逆鎖 = 0UL;
             var l_直近のN = -1;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
                 var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
                 var l_値 = l_Is有効 ? (ulong)(l_塩基ID - 1) : 0UL;
                 l_順鎖 = ((l_順鎖 << 2) | l_値) & l_マスク;
                 l_逆鎖 = (l_逆鎖 >> 2) | ((l_値 ^ 3UL) << l_最上位へ);
                 if (!l_Is有効)
                 {
-                    l_直近のN = i;
+                    l_直近のN = l_配列の位置;
                 }
 
-                var l_開始 = i - C_反復のk長 + 1;
+                var l_開始 = l_配列の位置 - C_反復のk長 + 1;
                 if (l_開始 >= 0 && l_直近のN < l_開始)
                 {
                     yield return (l_開始, Math.Min(l_順鎖, l_逆鎖));
@@ -392,13 +392,13 @@ namespace Tsumiki.Cores.Evaluation
         private static double Get_固有の深さの中央値(継ぎ目の証拠 p_証拠, bool[][] p_反復の印)
         {
             List<int> l_深さ群 = [];
-            for (var c = 0; c < p_証拠.A_深さ.Length; c++)
+            for (var l_深さの番号 = 0; l_深さの番号 < p_証拠.A_深さ.Length; l_深さの番号++)
             {
-                for (var p = 0; p < p_証拠.A_深さ[c].Length; p += C_深さを取る間隔)
+                for (var l_インデックス = 0; l_インデックス < p_証拠.A_深さ[l_深さの番号].Length; l_インデックス += C_深さを取る間隔)
                 {
-                    if (!p_反復の印[c][p])
+                    if (!p_反復の印[l_深さの番号][l_インデックス])
                     {
-                        l_深さ群.Add(p_証拠.A_深さ[c][p]);
+                        l_深さ群.Add(p_証拠.A_深さ[l_深さの番号][l_インデックス]);
                     }
                 }
             }
@@ -419,9 +419,9 @@ namespace Tsumiki.Cores.Evaluation
         {
             var l_長さ = p_反復の印.Length;
             var l_印 = new bool[l_長さ];
-            for (var p = 0; p < l_長さ; p++)
+            for (var l_内側の位置 = 0; l_内側の位置 < l_長さ; l_内側の位置++)
             {
-                l_印[p] = p_反復の印[p] || p_深さ[p] >= C_畳まれた反復の深さ比 * p_中央 || (p_深さ[p] > 0 && p_一意な深さ[p] < C_一意な割合の下限 * p_深さ[p]);
+                l_印[l_内側の位置] = p_反復の印[l_内側の位置] || p_深さ[l_内側の位置] >= C_畳まれた反復の深さ比 * p_中央 || (p_深さ[l_内側の位置] > 0 && p_一意な深さ[l_内側の位置] < C_一意な割合の下限 * p_深さ[l_内側の位置]);
             }
 
             List<(int A_開始, int A_終了)> l_区間群 = [];
@@ -465,9 +465,9 @@ namespace Tsumiki.Cores.Evaluation
         private static int Get_跨ぐ読みの数((int A_開始, int A_終了)[] p_読み, int p_左, int p_右)
         {
             var l_数 = 0;
-            for (var i = Get_最初の位置(p_読み, p_左 - C_読みを探す戻り幅); i < p_読み.Length && p_読み[i].A_開始 <= p_左; i++)
+            for (var l_読みの番号 = Get_最初の位置(p_読み, p_左 - C_読みを探す戻り幅); l_読みの番号 < p_読み.Length && p_読み[l_読みの番号].A_開始 <= p_左; l_読みの番号++)
             {
-                if (p_読み[i].A_終了 >= p_右)
+                if (p_読み[l_読みの番号].A_終了 >= p_右)
                 {
                     l_数++;
                 }
@@ -489,10 +489,10 @@ namespace Tsumiki.Cores.Evaluation
         private static int Get_跨ぐ組の数((int A_開始, int A_終了)[] p_断片, int p_左, int p_右, int p_N数, int p_p1, int p_p99)
         {
             var l_数 = 0;
-            for (var i = Get_最初の位置(p_断片, p_左 - p_p99 - p_N数); i < p_断片.Length && p_断片[i].A_開始 <= p_左 - C_端の許容; i++)
+            for (var l_断片の番号 = Get_最初の位置(p_断片, p_左 - p_p99 - p_N数); l_断片の番号 < p_断片.Length && p_断片[l_断片の番号].A_開始 <= p_左 - C_端の許容; l_断片の番号++)
             {
-                var l_長さ = p_断片[i].A_終了 - p_断片[i].A_開始 - p_N数;
-                if (p_断片[i].A_終了 >= p_右 + C_端の許容 && l_長さ >= p_p1 && l_長さ <= p_p99)
+                var l_長さ = p_断片[l_断片の番号].A_終了 - p_断片[l_断片の番号].A_開始 - p_N数;
+                if (p_断片[l_断片の番号].A_終了 >= p_右 + C_端の許容 && l_長さ >= p_p1 && l_長さ <= p_p99)
                 {
                     l_数++;
                 }
@@ -541,10 +541,10 @@ namespace Tsumiki.Cores.Evaluation
         private static int Get_外れ錨の数((int A_位置, int A_向き)[] p_外れ錨, int p_左, int p_右, int p_向き, int p_p50, int p_配列長)
         {
             var l_数 = 0;
-            for (var i = Get_最初の位置(p_外れ錨, p_左); i < p_外れ錨.Length && p_外れ錨[i].A_位置 < p_右; i++)
+            for (var l_外れ錨の番号 = Get_最初の位置(p_外れ錨, p_左); l_外れ錨の番号 < p_外れ錨.Length && p_外れ錨[l_外れ錨の番号].A_位置 < p_右; l_外れ錨の番号++)
             {
-                var l_相方 = p_外れ錨[i].A_位置 + (p_外れ錨[i].A_向き * p_p50);
-                if (p_外れ錨[i].A_向き == p_向き && l_相方 >= 0 && l_相方 < p_配列長)
+                var l_相方 = p_外れ錨[l_外れ錨の番号].A_位置 + (p_外れ錨[l_外れ錨の番号].A_向き * p_p50);
+                if (p_外れ錨[l_外れ錨の番号].A_向き == p_向き && l_相方 >= 0 && l_相方 < p_配列長)
                 {
                     l_数++;
                 }
@@ -568,9 +568,9 @@ namespace Tsumiki.Cores.Evaluation
             var l_数 = 0;
             foreach (var l_端 in new[] { p_開始, p_終了, })
             {
-                for (var x = Math.Max(0, l_端 - C_切れ端の窓); x <= Math.Min(l_左.Length - 1, l_端 + C_切れ端の窓); x++)
+                for (var l_左の番号 = Math.Max(0, l_端 - C_切れ端の窓); l_左の番号 <= Math.Min(l_左.Length - 1, l_端 + C_切れ端の窓); l_左の番号++)
                 {
-                    l_数 += l_左[x] + l_右[x];
+                    l_数 += l_左[l_左の番号] + l_右[l_左の番号];
                 }
             }
 

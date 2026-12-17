@@ -149,10 +149,10 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力_そのまま(FormattableString.Invariant($"[Info] 入力リードをメモリに読み込んだ (圧縮後 {中間データ置き場.A_使用量 / 1048576D:F0} MB)"));
             }
 
-            for (var i = 0; i < l_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < l_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = l_引数.A_ライブラリ群[i];
-                PhredSniffer.V_解決_Phredオフセット(l_引数, i, l_順リード, l_逆リード);
+                var (l_順リード, l_逆リード) = l_引数.A_ライブラリ群[l_引];
+                PhredSniffer.V_解決_Phredオフセット(l_引数, l_引, l_順リード, l_逆リード);
             }
 
             var l_リード長 = ReadLengthSniffer.Get_梯子上限のリード長(l_引数.A_ライブラリ群, out var l_リード長分布);

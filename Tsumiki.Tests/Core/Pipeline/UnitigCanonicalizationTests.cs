@@ -49,10 +49,10 @@ namespace Tsumiki.Tests.Core
             const string l_本体 = C_塩基配列_ACGTTGCAAGCTTAGGCATC;
             var l_期待 = AssemblyPipeline.Get_正規回転(Get_一周配列(l_本体, 0, l_k長), l_k長);
             var l_逆本体 = Util.V_逆相補(l_本体);
-            for (var i = 0; i < l_本体.Length; i++)
+            for (var l_本体の位置 = 0; l_本体の位置 < l_本体.Length; l_本体の位置++)
             {
-                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_本体, i, l_k長), l_k長));
-                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_逆本体, i, l_k長), l_k長));
+                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_本体, l_本体の位置, l_k長), l_k長));
+                Assert.Equal(l_期待, AssemblyPipeline.Get_正規回転(Get_一周配列(l_逆本体, l_本体の位置, l_k長), l_k長));
             }
 
             Assert.Equal(l_本体.Length + l_k長 - 1, l_期待.Length);

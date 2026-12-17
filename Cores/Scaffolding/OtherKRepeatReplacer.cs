@@ -223,9 +223,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_値 = ReadEndJoiner.Get_塩基値(p_配列[i]);
+                var l_値 = ReadEndJoiner.Get_塩基値(p_配列[l_配列の位置]);
                 if (l_値 < 0)
                 {
                     l_連続 = 0;
@@ -237,7 +237,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_連続++;
                 if (l_連続 >= C_錨長)
                 {
-                    yield return (i - C_錨長 + 1, Math.Min(l_順, l_逆), l_順 < l_逆);
+                    yield return (l_配列の位置 - C_錨長 + 1, Math.Min(l_順, l_逆), l_順 < l_逆);
                 }
             }
         }
@@ -295,9 +295,9 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_組の始め = -1;
             var l_組の終わり = -1;
-            for (var i = 0; i + 1 < p_並び.Count; i++)
+            for (var l_並びの番号 = 0; l_並びの番号 + 1 < p_並び.Count; l_並びの番号++)
             {
-                var (l_前, l_後) = (p_並び[i], p_並び[i + 1]);
+                var (l_前, l_後) = (p_並び[l_並びの番号], p_並び[l_並びの番号 + 1]);
                 if (l_前.A_配列番号 != l_後.A_配列番号 || l_後.A_t <= l_前.A_t || l_後.A_q - l_前.A_q > C_区間の長さの上限 || l_後.A_t - l_前.A_t > C_区間の長さの上限)
                 {
                     V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);
@@ -312,12 +312,12 @@ namespace Tsumiki.Cores.Scaffolding
 
                 if (l_組の始め >= 0 && l_前.A_q - p_並び[l_組の終わり + 1].A_q <= C_まとめる間の上限)
                 {
-                    l_組の終わり = i;
+                    l_組の終わり = l_並びの番号;
                     continue;
                 }
 
                 V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);
-                (l_組の始め, l_組の終わり) = (i, i);
+                (l_組の始め, l_組の終わり) = (l_並びの番号, l_並びの番号);
             }
 
             V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);

@@ -298,11 +298,11 @@ namespace Tsumiki.Tests.Core
             using (var l_順 = new FastqWriter(l_順パス))
             {
                 using var l_逆 = new FastqWriter(l_逆パス);
-                for (var i = 0; i < l_ペア数; i++)
+                for (var l_ペア = 0; l_ペア < l_ペア数; l_ペア++)
                 {
-                    var l_始め = i * 7 % (l_G.Length - 300);
+                    var l_始め = l_ペア * 7 % (l_G.Length - 300);
                     var l_クオリティ = new string(C_クオリティの文字, 100);
-                    var l_名前 = C_項目_リード名の頭 + i.ToString(CultureInfo.InvariantCulture);
+                    var l_名前 = C_項目_リード名の頭 + l_ペア.ToString(CultureInfo.InvariantCulture);
                     l_順.V_書き込み(l_名前, l_G.Substring(l_始め, 100), l_クオリティ);
                     l_逆.V_書き込み(l_名前, Util.V_逆相補(l_G.Substring(l_始め + 200, 100)), l_クオリティ);
                 }
@@ -321,12 +321,12 @@ namespace Tsumiki.Tests.Core
             Assert.Contains(l_期待, x => x.A_未観測の連続範囲 is null);
             Assert.Equal(l_一覧の統計, l_統計.Value);
             Assert.Equal(l_期待.Count, l_流した.Count);
-            for (var i = 0; i < l_期待.Count; i++)
+            for (var l_期待の番号 = 0; l_期待の番号 < l_期待.Count; l_期待の番号++)
             {
-                Assert.Equal(l_期待[i].A_配列, l_流した[i].A_配列);
-                Assert.Equal(l_期待[i].A_カバレッジ, l_流した[i].A_カバレッジ);
-                Assert.Equal(l_期待[i].A_k長, l_流した[i].A_k長);
-                Assert.Equal(l_期待[i].A_未観測の連続範囲, l_流した[i].A_未観測の連続範囲);
+                Assert.Equal(l_期待[l_期待の番号].A_配列, l_流した[l_期待の番号].A_配列);
+                Assert.Equal(l_期待[l_期待の番号].A_カバレッジ, l_流した[l_期待の番号].A_カバレッジ);
+                Assert.Equal(l_期待[l_期待の番号].A_k長, l_流した[l_期待の番号].A_k長);
+                Assert.Equal(l_期待[l_期待の番号].A_未観測の連続範囲, l_流した[l_期待の番号].A_未観測の連続範囲);
             }
         }
 
@@ -363,11 +363,11 @@ namespace Tsumiki.Tests.Core
             foreach (var l_配列 in p_配列群)
             {
                 var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
                     for (var l_回 = 0; l_回 < 3; l_回++)
                     {
-                        l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                        l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                     }
                 }
             }

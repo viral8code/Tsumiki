@@ -64,11 +64,11 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_片群 = Get_片群(p_配列群);
             var l_端 = new string[2 * l_片群.Count];
-            for (var i = 0; i < l_片群.Count; i++)
+            for (var l_片群の番号 = 0; l_片群の番号 < l_片群.Count; l_片群の番号++)
             {
-                var (l_配列番号, l_始め, l_長さ) = l_片群[i];
-                l_端[2 * i] = p_配列群[l_配列番号].A_配列.Substring(l_始め, l_長さ);
-                l_端[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(l_端[2 * i]);
+                var (l_配列番号, l_始め, l_長さ) = l_片群[l_片群の番号];
+                l_端[2 * l_片群の番号] = p_配列群[l_配列番号].A_配列.Substring(l_始め, l_長さ);
+                l_端[(2 * l_片群の番号) + 1] = Util.V_逆相補_曖昧塩基あり(l_端[2 * l_片群の番号]);
             }
 
             var l_候補群 = Get_候補群(p_配列群, l_片群, l_端);
@@ -95,9 +95,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<(int A_配列番号, int A_始め, int A_長さ)> Get_片群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
         {
             List<(int A_配列番号, int A_始め, int A_長さ)> l_片群 = [];
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var l_配列 = p_配列群[i].A_配列;
+                var l_配列 = p_配列群[l_配列群の番号].A_配列;
                 var l_始め = 0;
                 for (var l_位置 = 0; l_位置 <= l_配列.Length; l_位置++)
                 {
@@ -108,7 +108,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                     if (l_位置 > l_始め)
                     {
-                        l_片群.Add((i, l_始め, l_位置 - l_始め));
+                        l_片群.Add((l_配列群の番号, l_始め, l_位置 - l_始め));
                     }
 
                     l_始め = l_位置 + 1;
@@ -128,33 +128,33 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<消去法の候補> Get_候補群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_長さ)> p_片群, string[] p_端)
         {
             var l_末尾 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            for (var e = 0; e < p_端.Length; e++)
+            for (var l_辺 = 0; l_辺 < p_端.Length; l_辺++)
             {
-                if (p_端[e].Length < C_鍵長)
+                if (p_端[l_辺].Length < C_鍵長)
                 {
                     continue;
                 }
 
-                var l_鍵 = p_端[e][^C_鍵長..];
+                var l_鍵 = p_端[l_辺][^C_鍵長..];
                 if (!l_末尾.TryGetValue(l_鍵, out var l_群))
                 {
                     l_末尾[l_鍵] = l_群 = [];
                 }
 
-                l_群.Add(e);
+                l_群.Add(l_辺);
             }
 
             List<消去法の候補> l_候補群 = [];
-            for (var i = 0; i < p_片群.Count; i++)
+            for (var l_片群の番号 = 0; l_片群の番号 < p_片群.Count; l_片群の番号++)
             {
-                var l_長さ = p_片群[i].A_長さ;
-                if (l_長さ is >= C_型の最短長 and <= C_型の最長長 && l_長さ == p_配列群[p_片群[i].A_配列番号].A_配列.Length
-                    && Get_載る端(p_端[2 * i], l_末尾, p_端) is { } l_入口群 && Get_載る端(p_端[(2 * i) + 1], l_末尾, p_端) is { } l_出口群
+                var l_長さ = p_片群[l_片群の番号].A_長さ;
+                if (l_長さ is >= C_型の最短長 and <= C_型の最長長 && l_長さ == p_配列群[p_片群[l_片群の番号].A_配列番号].A_配列.Length
+                    && Get_載る端(p_端[2 * l_片群の番号], l_末尾, p_端) is { } l_入口群 && Get_載る端(p_端[(2 * l_片群の番号) + 1], l_末尾, p_端) is { } l_出口群
                     && Get_残りの組(p_配列群, p_片群, l_入口群, [.. l_出口群.Select(x => x ^ 1)]) is { } l_組
-                    && Get_載る長さ(p_端[l_組.A_入口], p_端[2 * i]) + Get_載る長さ(p_端[l_組.A_出口 ^ 1], p_端[(2 * i) + 1]) <= l_長さ
-                    && Get_載る長さ(p_端[l_組.A_繋がった入口], p_端[2 * i]) + Get_載る長さ(p_端[l_組.A_繋がった出口 ^ 1], p_端[(2 * i) + 1]) <= l_長さ)
+                    && Get_載る長さ(p_端[l_組.A_入口], p_端[2 * l_片群の番号]) + Get_載る長さ(p_端[l_組.A_出口 ^ 1], p_端[(2 * l_片群の番号) + 1]) <= l_長さ
+                    && Get_載る長さ(p_端[l_組.A_繋がった入口], p_端[2 * l_片群の番号]) + Get_載る長さ(p_端[l_組.A_繋がった出口 ^ 1], p_端[(2 * l_片群の番号) + 1]) <= l_長さ)
                 {
-                    l_候補群.Add(new 消去法の候補(i, l_組.A_入口, l_組.A_出口, l_組.A_繋がった入口, l_組.A_繋がった出口));
+                    l_候補群.Add(new 消去法の候補(l_片群の番号, l_組.A_入口, l_組.A_出口, l_組.A_繋がった入口, l_組.A_繋がった出口));
                 }
             }
 
@@ -338,20 +338,20 @@ namespace Tsumiki.Cores.Scaffolding
             foreach (var l_候補 in p_候補群)
             {
                 var l_間 = Get_間(p_端, l_候補.A_型, l_候補.A_繋がった入口, l_候補.A_繋がった出口);
-                var Is順向き = (l_候補.A_繋がった入口 & 1) == 0;
-                l_埋める[(Is順向き ? l_候補.A_繋がった入口 : l_候補.A_繋がった出口) / 2] = Is順向き ? l_間 : Util.V_逆相補(l_間);
+                var l_Is順向き = (l_候補.A_繋がった入口 & 1) == 0;
+                l_埋める[(l_Is順向き ? l_候補.A_繋がった入口 : l_候補.A_繋がった出口) / 2] = l_Is順向き ? l_間 : Util.V_逆相補(l_間);
             }
 
             var l_外す = p_候補群.Select(x => p_片群[x.A_型].A_配列番号).ToHashSet();
             var l_新しい番号 = new int[p_配列群.Count];
             List<(string A_ID, string A_配列)> l_残す配列群 = [];
             var l_埋めた配列群 = Get_埋めた配列群(p_配列群, p_片群, l_埋める);
-            for (var i = 0; i < p_配列群.Count; i++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                l_新しい番号[i] = l_残す配列群.Count;
-                if (!l_外す.Contains(i))
+                l_新しい番号[l_配列群の番号] = l_残す配列群.Count;
+                if (!l_外す.Contains(l_配列群の番号))
                 {
-                    l_残す配列群.Add((p_配列群[i].A_ID, l_埋めた配列群[i]));
+                    l_残す配列群.Add((p_配列群[l_配列群の番号].A_ID, l_埋めた配列群[l_配列群の番号]));
                 }
             }
 
@@ -361,13 +361,13 @@ namespace Tsumiki.Cores.Scaffolding
             Array.Fill(l_入る, -1);
             foreach (var l_候補 in p_候補群)
             {
-                var u = (2 * l_新しい番号[p_片群[l_候補.A_入口 / 2].A_配列番号]) + (l_候補.A_入口 & 1);
-                var x = (2 * l_新しい番号[p_片群[l_候補.A_出口 / 2].A_配列番号]) + (l_候補.A_出口 & 1);
+                var l_入口の頂点 = (2 * l_新しい番号[p_片群[l_候補.A_入口 / 2].A_配列番号]) + (l_候補.A_入口 & 1);
+                var l_出口の頂点 = (2 * l_新しい番号[p_片群[l_候補.A_出口 / 2].A_配列番号]) + (l_候補.A_出口 & 1);
                 var l_間 = Get_間(p_端, l_候補.A_型, l_候補.A_入口, l_候補.A_出口);
-                l_出る[u] = (x, 0, l_間, 0);
-                l_出る[x ^ 1] = (u ^ 1, 0, Util.V_逆相補(l_間), 0);
-                l_入る[x] = u;
-                l_入る[u ^ 1] = x ^ 1;
+                l_出る[l_入口の頂点] = (l_出口の頂点, 0, l_間, 0);
+                l_出る[l_出口の頂点 ^ 1] = (l_入口の頂点 ^ 1, 0, Util.V_逆相補(l_間), 0);
+                l_入る[l_出口の頂点] = l_入口の頂点;
+                l_入る[l_入口の頂点 ^ 1] = l_出口の頂点 ^ 1;
             }
 
             return ReadEndJoiner.Get_鎖にして書き出す(l_残す配列群, l_頂点, l_出る, l_入る, out p_繋いだ数);

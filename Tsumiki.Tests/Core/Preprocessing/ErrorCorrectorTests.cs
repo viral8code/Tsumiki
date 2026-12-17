@@ -215,11 +215,11 @@ namespace Tsumiki.Tests.Core
             };
             var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = Get_塩基列(p_真の配列);
-            for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
             {
                 for (var l_回 = 0; l_回 < 3; l_回++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 }
             }
 

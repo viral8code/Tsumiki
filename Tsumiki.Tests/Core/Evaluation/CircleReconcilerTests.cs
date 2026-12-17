@@ -215,9 +215,9 @@ namespace Tsumiki.Tests.Core
             var l_乱数 = new Random(p_種);
             return string.Create(p_長さ, l_乱数, static (x, y) =>
             {
-                for (var i = 0; i < x.Length; i++)
+                for (var l_xの位置 = 0; l_xの位置 < x.Length; l_xの位置++)
                 {
-                    x[i] = Consts.塩基文字[y.Next(Consts.塩基文字.Length)];
+                    x[l_xの位置] = Consts.塩基文字[y.Next(Consts.塩基文字.Length)];
                 }
             });
         }

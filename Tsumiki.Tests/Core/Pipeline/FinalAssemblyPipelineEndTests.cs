@@ -58,9 +58,9 @@ namespace Tsumiki.Tests.Core
         {
             const string l_塩基 = Consts.塩基文字;
             var l_配列 = new char[p_長さ];
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_配列[i] = l_塩基[p_乱数.Next(4)];
+                l_配列[l_位置] = l_塩基[p_乱数.Next(4)];
             }
 
             return new string(l_配列);

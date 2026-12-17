@@ -71,11 +71,11 @@ namespace Tsumiki.Models.Foundation
             this._先頭語 = 0UL;
             this._後半語 = 0UL;
             this._長いパック済みデータ = p_kmer.Length > 64 ? new ulong[(p_kmer.Length + 31) >> 5] : null;
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                var l_要素位置 = i >> 5;
-                var l_シフト量 = (31 ^ (i & 31)) << 1;
-                var l_値 = Util.Get_塩基ID(p_kmer[i]) - 1UL;
+                var l_要素位置 = l_kmerの位置 >> 5;
+                var l_シフト量 = (31 ^ (l_kmerの位置 & 31)) << 1;
+                var l_値 = Util.Get_塩基ID(p_kmer[l_kmerの位置]) - 1UL;
                 if (this._長いパック済みデータ is not null)
                 {
                     this._長いパック済みデータ[l_要素位置] |= l_値 << l_シフト量;
@@ -101,11 +101,11 @@ namespace Tsumiki.Models.Foundation
             this._先頭語 = 0UL;
             this._後半語 = 0UL;
             this._長いパック済みデータ = p_kmer.Length > 64 ? new ulong[(p_kmer.Length + 31) >> 5] : null;
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                var l_要素位置 = i >> 5;
-                var l_シフト量 = (31 ^ (i & 31)) << 1;
-                var l_値 = p_kmer[i] - 1UL;
+                var l_要素位置 = l_kmerの位置 >> 5;
+                var l_シフト量 = (31 ^ (l_kmerの位置 & 31)) << 1;
+                var l_値 = p_kmer[l_kmerの位置] - 1UL;
                 if (this._長いパック済みデータ is not null)
                 {
                     this._長いパック済みデータ[l_要素位置] |= l_値 << l_シフト量;
@@ -165,10 +165,10 @@ namespace Tsumiki.Models.Foundation
         public static KmerKey Get_正規形(ReadOnlySpan<byte> p_kmer)
         {
             var l_長さ = p_kmer.Length;
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                var l_順 = p_kmer[i];
-                var l_逆 = (byte)(5 - p_kmer[l_長さ - 1 - i]);
+                var l_順 = p_kmer[l_位置];
+                var l_逆 = (byte)(5 - p_kmer[l_長さ - 1 - l_位置]);
                 if (l_順 == l_逆)
                 {
                     continue;
@@ -180,9 +180,9 @@ namespace Tsumiki.Models.Foundation
                 }
 
                 var l_逆相補 = l_長さ <= 256 ? stackalloc byte[l_長さ] : new byte[l_長さ];
-                for (var j = 0; j < l_長さ; j++)
+                for (var l_内側の位置 = 0; l_内側の位置 < l_長さ; l_内側の位置++)
                 {
-                    l_逆相補[j] = (byte)(5 - p_kmer[l_長さ - 1 - j]);
+                    l_逆相補[l_内側の位置] = (byte)(5 - p_kmer[l_長さ - 1 - l_内側の位置]);
                 }
 
                 return new KmerKey(l_逆相補);
@@ -198,9 +198,9 @@ namespace Tsumiki.Models.Foundation
         public KmerKey Get_逆相補()
         {
             var l_逆相補 = this._長さ <= 128 ? stackalloc byte[this._長さ] : new byte[this._長さ];
-            for (var i = 0; i < this._長さ; i++)
+            for (var l_位置 = 0; l_位置 < this._長さ; l_位置++)
             {
-                l_逆相補[this._長さ - 1 - i] = Util.Get_相補塩基ID(this.Get_塩基ID(i));
+                l_逆相補[this._長さ - 1 - l_位置] = Util.Get_相補塩基ID(this.Get_塩基ID(l_位置));
             }
 
             return new KmerKey(l_逆相補);
@@ -219,9 +219,9 @@ namespace Tsumiki.Models.Foundation
             }
 
             var l_塩基列 = new byte[p_長さ];
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_塩基列[i] = this.Get_塩基ID(i);
+                l_塩基列[l_位置] = this.Get_塩基ID(l_位置);
             }
 
             return l_塩基列;
@@ -240,9 +240,9 @@ namespace Tsumiki.Models.Foundation
             }
 
             var l_語数 = (this._長さ + 31) >> 5;
-            for (var i = 0; i < l_語数; i++)
+            for (var l_語 = 0; l_語 < l_語数; l_語++)
             {
-                if (this.Get_語(i) != p_比較対象.Get_語(i))
+                if (this.Get_語(l_語) != p_比較対象.Get_語(l_語))
                 {
                     return false;
                 }
@@ -273,9 +273,9 @@ namespace Tsumiki.Models.Foundation
         {
             var l_ハッシュ = C_ハッシュの初期値 ^ (ulong)this._長さ;
             var l_語数 = (this._長さ + 31) >> 5;
-            for (var i = 0; i < l_語数; i++)
+            for (var l_語 = 0; l_語 < l_語数; l_語++)
             {
-                l_ハッシュ ^= this.Get_語(i);
+                l_ハッシュ ^= this.Get_語(l_語);
                 l_ハッシュ *= C_ハッシュの乗数;
             }
 
@@ -295,10 +295,10 @@ namespace Tsumiki.Models.Foundation
         private static int Get_比較結果(KmerKey p_左, KmerKey p_右)
         {
             var l_語数 = (p_左._長さ + 31) >> 5;
-            for (var i = 0; i < l_語数; i++)
+            for (var l_語 = 0; l_語 < l_語数; l_語++)
             {
-                var l_左語 = p_左.Get_語(i);
-                var l_右語 = p_右.Get_語(i);
+                var l_左語 = p_左.Get_語(l_語);
+                var l_右語 = p_右.Get_語(l_語);
                 if (l_左語 != l_右語)
                 {
                     return l_左語 < l_右語 ? -1 : 1;

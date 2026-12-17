@@ -187,9 +187,9 @@ namespace Tsumiki.Tests.Core
         {
             const string l_塩基 = Consts.塩基文字;
             var l_配列 = new char[p_長さ];
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_配列[i] = l_塩基[p_乱数.Next(4)];
+                l_配列[l_位置] = l_塩基[p_乱数.Next(4)];
             }
 
             return new string(l_配列);
@@ -205,9 +205,9 @@ namespace Tsumiki.Tests.Core
         {
             const string l_塩基 = Consts.塩基文字;
             var l_配列 = p_配列.ToCharArray();
-            for (var i = l_配列.Length - p_長さ; i < l_配列.Length; i++)
+            for (var l_配列の位置 = l_配列.Length - p_長さ; l_配列の位置 < l_配列.Length; l_配列の位置++)
             {
-                l_配列[i] = l_塩基[(l_塩基.IndexOf(l_配列[i]) + 1) % l_塩基.Length];
+                l_配列[l_配列の位置] = l_塩基[(l_塩基.IndexOf(l_配列[l_配列の位置]) + 1) % l_塩基.Length];
             }
 
             return new string(l_配列);
@@ -235,11 +235,11 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_右端のリード群(string p_ゲノム)
         {
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 20; i++)
+            for (var l_インデックス = 0; l_インデックス < 20; l_インデックス++)
             {
-                var l_始め = 560 + 5 * i;
+                var l_始め = 560 + 5 * l_インデックス;
                 var l_リード = p_ゲノム.Substring(l_始め, C_リード長);
-                l_リード群.Add(i % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
+                l_リード群.Add(l_インデックス % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
             }
 
             return l_リード群;
@@ -254,11 +254,11 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_左端のリード群(string p_ゲノム)
         {
             var l_リード群 = new List<string>();
-            for (var i = 0; i <= 30; i++)
+            for (var l_インデックス = 0; l_インデックス <= 30; l_インデックス++)
             {
-                var l_始め = 140 + 5 * i;
+                var l_始め = 140 + 5 * l_インデックス;
                 var l_リード = p_ゲノム.Substring(l_始め, C_リード長);
-                l_リード群.Add(i % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
+                l_リード群.Add(l_インデックス % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
             }
 
             return l_リード群;
@@ -274,12 +274,12 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_交互のリード群(string p_ゲノム, string p_別のゲノム)
         {
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 20; i++)
+            for (var l_インデックス = 0; l_インデックス < 20; l_インデックス++)
             {
-                var l_元 = i % 2 == 0 ? p_ゲノム : p_別のゲノム;
-                var l_始め = 560 + 5 * i;
+                var l_元 = l_インデックス % 2 == 0 ? p_ゲノム : p_別のゲノム;
+                var l_始め = 560 + 5 * l_インデックス;
                 var l_リード = l_元.Substring(l_始め, C_リード長);
-                l_リード群.Add(i % 4 >= 2 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
+                l_リード群.Add(l_インデックス % 4 >= 2 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
             }
 
             return l_リード群;
@@ -294,16 +294,16 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_右端のリード群_末尾に読み違い(string p_ゲノム)
         {
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 20; i++)
+            for (var l_インデックス = 0; l_インデックス < 20; l_インデックス++)
             {
-                var l_始め = 520 + 5 * i;
+                var l_始め = 520 + 5 * l_インデックス;
                 var l_リード = p_ゲノム.Substring(l_始め, C_リード長);
-                if (i % 2 == 0)
+                if (l_インデックス % 2 == 0)
                 {
                     l_リード = Get_末尾を別の塩基にした(l_リード, 20);
                 }
 
-                l_リード群.Add(i % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
+                l_リード群.Add(l_インデックス % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
             }
 
             return l_リード群;
@@ -320,11 +320,11 @@ namespace Tsumiki.Tests.Core
         {
             const string l_塩基 = Consts.塩基文字;
             var l_リード群 = new List<string>();
-            for (var i = 0; i < 17; i++)
+            for (var l_インデックス = 0; l_インデックス < 17; l_インデックス++)
             {
-                var l_始め = 600 + i;
+                var l_始め = 600 + l_インデックス;
                 var l_リード = p_ゲノム.Substring(l_始め, C_リード長).ToCharArray();
-                if (i == 0)
+                if (l_インデックス == 0)
                 {
                     var l_位置 = p_違う位置 - l_始め;
                     l_リード[l_位置] = l_塩基[(l_塩基.IndexOf(l_リード[l_位置]) + 1) % l_塩基.Length];

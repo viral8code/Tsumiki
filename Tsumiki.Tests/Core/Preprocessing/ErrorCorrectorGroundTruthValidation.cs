@@ -176,11 +176,11 @@ namespace Tsumiki.Tests.Core
             using var l_誤り = new StreamWriter(p_エラーパス);
             l_誤り.WriteLine("read_id\tpair\tpos\ttrue_base");
             var l_品質 = new string('I', C_リード長);
-            for (var i = 0; i < C_ペア数; i++)
+            for (var l_ペア = 0; l_ペア < C_ペア数; l_ペア++)
             {
                 var l_開始 = l_乱数.Next(C_ゲノム長 - C_断片長 + 1);
                 var l_断片 = l_ゲノム.Substring(l_開始, C_断片長);
-                var l_ID = $"r{i}";
+                var l_ID = $"r{l_ペア}";
                 foreach (var (l_ペア番号, l_真の配列, l_書き先) in new[] { (1, l_断片[..C_リード長], l_順), (2, Util.V_逆相補(l_断片[^C_リード長..]), l_逆) })
                 {
                     var l_文字 = l_真の配列.ToCharArray();

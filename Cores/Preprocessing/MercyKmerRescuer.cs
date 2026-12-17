@@ -159,32 +159,32 @@ namespace Tsumiki.Cores.Preprocessing
                 V_判定_窓(l_塩基列, p_kmerインデックス, p_k長, l_有効, l_信頼);
             }
 
-            for (var i = 1; i < l_窓数 - 1; i++)
+            for (var l_インデックス = 1; l_インデックス < l_窓数 - 1; l_インデックス++)
             {
-                if (l_信頼[i] || !l_有効[i] || !l_信頼[i - 1])
+                if (l_信頼[l_インデックス] || !l_有効[l_インデックス] || !l_信頼[l_インデックス - 1])
                 {
                     continue;
                 }
 
-                var l_終わり = i;
+                var l_終わり = l_インデックス;
                 while (l_終わり < l_窓数 && !l_信頼[l_終わり] && l_有効[l_終わり])
                 {
                     l_終わり++;
                 }
 
-                var l_連の長さ = l_終わり - i;
-                if (l_終わり < l_窓数 && l_信頼[l_終わり] && l_連の長さ <= C_救済する連の上限 && Is行き止まり同士(p_kmerインデックス, l_塩基列.AsSpan(i - 1, p_k長), l_塩基列.AsSpan(l_終わり, p_k長)))
+                var l_連の長さ = l_終わり - l_インデックス;
+                if (l_終わり < l_窓数 && l_信頼[l_終わり] && l_連の長さ <= C_救済する連の上限 && Is行き止まり同士(p_kmerインデックス, l_塩基列.AsSpan(l_インデックス - 1, p_k長), l_塩基列.AsSpan(l_終わり, p_k長)))
                 {
-                    for (var j = i; j < l_終わり; j++)
+                    for (var l_内側のインデックス = l_インデックス; l_内側のインデックス < l_終わり; l_内側のインデックス++)
                     {
-                        var l_窓 = l_塩基列.AsSpan(j, p_k長);
+                        var l_窓 = l_塩基列.AsSpan(l_内側のインデックス, p_k長);
                         var l_キー = KmerPacking.Get_正規化キー(l_窓);
                         var l_控え = l_窓.ToArray();
                         _ = p_候補.AddOrUpdate(l_キー, _ => (1, l_控え), (_, l_既存) => (l_既存.A_観測数 + 1, l_既存.A_kmer));
                     }
                 }
 
-                i = l_終わり;
+                l_インデックス = l_終わり;
             }
         }
 
@@ -199,14 +199,14 @@ namespace Tsumiki.Cores.Preprocessing
         private static void V_判定_窓_パック(string p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, bool[] p_有効, bool[] p_信頼)
         {
             var l_窓 = new RollingKmer(p_k長);
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                if (!l_窓.Is成功_追加(p_リード[i], out var l_キー))
+                if (!l_窓.Is成功_追加(p_リード[l_リードの位置], out var l_キー))
                 {
                     continue;
                 }
 
-                var l_開始 = i - p_k長 + 1;
+                var l_開始 = l_リードの位置 - p_k長 + 1;
                 p_有効[l_開始] = true;
                 p_信頼[l_開始] = p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位);
             }
@@ -223,31 +223,31 @@ namespace Tsumiki.Cores.Preprocessing
         private static void V_判定_窓(byte[] p_塩基列, TrustedKmerIndex p_kmerインデックス, int p_k長, bool[] p_有効, bool[] p_信頼)
         {
             var l_曖昧数 = 0;
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                if (p_塩基列[i] is < Consts.塩基ID.A or > Consts.塩基ID.T)
+                if (p_塩基列[l_位置] is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     l_曖昧数++;
                 }
             }
 
-            for (var i = 0; i < p_有効.Length; i++)
+            for (var l_有効の番号 = 0; l_有効の番号 < p_有効.Length; l_有効の番号++)
             {
-                if (i > 0)
+                if (l_有効の番号 > 0)
                 {
-                    if (p_塩基列[i - 1] is < Consts.塩基ID.A or > Consts.塩基ID.T)
+                    if (p_塩基列[l_有効の番号 - 1] is < Consts.塩基ID.A or > Consts.塩基ID.T)
                     {
                         l_曖昧数--;
                     }
 
-                    if (p_塩基列[i + p_k長 - 1] is < Consts.塩基ID.A or > Consts.塩基ID.T)
+                    if (p_塩基列[l_有効の番号 + p_k長 - 1] is < Consts.塩基ID.A or > Consts.塩基ID.T)
                     {
                         l_曖昧数++;
                     }
                 }
 
-                p_有効[i] = l_曖昧数 == 0;
-                p_信頼[i] = p_有効[i] && p_kmerインデックス.Haskmer(p_塩基列.AsSpan(i, p_k長));
+                p_有効[l_有効の番号] = l_曖昧数 == 0;
+                p_信頼[l_有効の番号] = p_有効[l_有効の番号] && p_kmerインデックス.Haskmer(p_塩基列.AsSpan(l_有効の番号, p_k長));
             }
         }
 

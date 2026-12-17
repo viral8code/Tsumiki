@@ -82,9 +82,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
                 var l_合計 = 0UL;
                 var l_件数 = 0;
-                for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    l_合計 += p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長));
+                    l_合計 += p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                     l_件数++;
                 }
 

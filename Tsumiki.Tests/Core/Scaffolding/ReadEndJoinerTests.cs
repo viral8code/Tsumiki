@@ -305,9 +305,9 @@ namespace Tsumiki.Tests.Core
         {
             const string l_塩基 = Consts.塩基文字;
             var l_配列 = new char[p_長さ];
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                l_配列[i] = l_塩基[p_乱数.Next(4)];
+                l_配列[l_位置] = l_塩基[p_乱数.Next(4)];
             }
 
             return new string(l_配列);
@@ -323,15 +323,15 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_リード群(string p_ゲノム, Func<int, bool>? p_採る = null)
         {
             var l_リード群 = new List<string>();
-            for (var s = 0; s + C_リード長 <= p_ゲノム.Length; s += C_リードの間隔)
+            for (var l_ゲノムの位置 = 0; l_ゲノムの位置 + C_リード長 <= p_ゲノム.Length; l_ゲノムの位置 += C_リードの間隔)
             {
-                if (p_採る is not null && !p_採る(s))
+                if (p_採る is not null && !p_採る(l_ゲノムの位置))
                 {
                     continue;
                 }
 
-                var l_リード = p_ゲノム.Substring(s, C_リード長);
-                l_リード群.Add((s / C_リードの間隔) % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
+                var l_リード = p_ゲノム.Substring(l_ゲノムの位置, C_リード長);
+                l_リード群.Add((l_ゲノムの位置 / C_リードの間隔) % 2 == 1 ? Util.V_逆相補_曖昧塩基あり(l_リード) : l_リード);
             }
 
             return l_リード群;

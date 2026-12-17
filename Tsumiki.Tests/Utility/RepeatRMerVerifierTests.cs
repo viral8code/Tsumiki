@@ -201,10 +201,10 @@ namespace Tsumiki.Tests.Utility
             var l_配列 = C_項目_A + new string('C', p_長さ - 2) + C_項目_G;
             var l_キー = RepeatRMerVerifier.Get_正準値(l_配列);
             Assert.Equal(l_キー, RepeatRMerVerifier.Get_正準値(Util.V_逆相補(l_配列)));
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_変更 = l_配列.ToCharArray();
-                l_変更[i] = 'T';
+                l_変更[l_位置] = 'T';
                 Assert.NotEqual(l_キー, RepeatRMerVerifier.Get_正準値(l_変更));
             }
         }
@@ -222,10 +222,10 @@ namespace Tsumiki.Tests.Utility
             _ = Assert.Throws<ArgumentOutOfRangeException>(() => RepeatRMerVerifier.Get_正準値(l_配列));
             var l_キー = new KmerKey(l_配列.AsSpan()).Get_正規形();
             Assert.Equal(l_キー, new KmerKey(Util.V_逆相補(l_配列).AsSpan()).Get_正規形());
-            for (var i = 0; i < p_長さ; i++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
                 var l_変更 = l_配列.ToCharArray();
-                l_変更[i] = 'T';
+                l_変更[l_位置] = 'T';
                 Assert.NotEqual(l_キー, new KmerKey(l_変更.AsSpan()).Get_正規形());
             }
         }
@@ -431,9 +431,9 @@ namespace Tsumiki.Tests.Utility
         /// <returns>リード</returns>
         private static IEnumerable<string> V_生成_スライドリード(string p_配列, int p_リード長)
         {
-            for (var i = 0; i + p_リード長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_リード長 <= p_配列.Length; l_配列の位置++)
             {
-                yield return p_配列.Substring(i, p_リード長);
+                yield return p_配列.Substring(l_配列の位置, p_リード長);
             }
         }
 

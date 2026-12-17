@@ -230,9 +230,9 @@ namespace Tsumiki.Tests.Core
             List<string> l_リード群 = [];
             foreach (var (l_始め, l_終わり) in new[] { (0, C_Aの終わり), (C_Bの始まり, p_G.Length) })
             {
-                for (var s = l_始め; s + C_リード長 <= l_終わり; s += C_リードのずれ)
+                for (var l_位置 = l_始め; l_位置 + C_リード長 <= l_終わり; l_位置 += C_リードのずれ)
                 {
-                    var l_リード = p_G.Substring(s, C_リード長);
+                    var l_リード = p_G.Substring(l_位置, C_リード長);
                     l_リード群.Add(l_リード);
                     l_リード群.Add(Util.V_逆相補(l_リード));
                 }

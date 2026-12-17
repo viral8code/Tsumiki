@@ -57,9 +57,9 @@ namespace Tsumiki.Utilities
         {
             var l_先頭 = this.Get_ブロック先頭(p_ハッシュ);
             var l_ビット源 = Get_混合(p_ハッシュ);
-            for (var i = 0; i < C_立てるビット数; i++)
+            for (var l_立てるビット = 0; l_立てるビット < C_立てるビット数; l_立てるビット++)
             {
-                var l_ビット = (int)(l_ビット源 >> (9 * i)) & 511;
+                var l_ビット = (int)(l_ビット源 >> (9 * l_立てるビット)) & 511;
                 this._語[l_先頭 + (l_ビット >> 6)] |= 1UL << (l_ビット & 63);
             }
         }
@@ -74,9 +74,9 @@ namespace Tsumiki.Utilities
             ref var l_r_先頭 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(this._語), this.Get_ブロック先頭(p_ハッシュ));
             var l_ビット源 = Get_混合(p_ハッシュ);
             var l_全部 = ulong.MaxValue;
-            for (var i = 0; i < C_立てるビット数; i++)
+            for (var l_立てるビット = 0; l_立てるビット < C_立てるビット数; l_立てるビット++)
             {
-                var l_ビット = (int)(l_ビット源 >> (9 * i)) & 511;
+                var l_ビット = (int)(l_ビット源 >> (9 * l_立てるビット)) & 511;
                 l_全部 &= Unsafe.Add(ref l_r_先頭, l_ビット >> 6) >> (l_ビット & 63);
             }
 

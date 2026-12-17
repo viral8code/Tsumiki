@@ -230,15 +230,15 @@ namespace Tsumiki.Tests.IO
             var l_ゲノム = Get_ランダム配列(2_000, 2_026_1216);
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_reads_fq);
             List<(string A_ID, string A_配列, string A_クオリティ)> l_リード群 = [];
-            for (var i = 0; i < 300; i++)
+            for (var l_インデックス = 0; l_インデックス < 300; l_インデックス++)
             {
                 var l_クオリティ = new StringBuilder(new string(C_高い品質, 80));
-                if (p_Is低い品質あり && i % 7 == 0)
+                if (p_Is低い品質あり && l_インデックス % 7 == 0)
                 {
-                    l_クオリティ[10 + (i % 50)] = C_低い品質;
+                    l_クオリティ[10 + (l_インデックス % 50)] = C_低い品質;
                 }
 
-                l_リード群.Add((C_リード名の頭 + i.ToString(CultureInfo.InvariantCulture), l_ゲノム.Substring(i * 5 % (l_ゲノム.Length - 80), 80), l_クオリティ.ToString()));
+                l_リード群.Add((C_リード名の頭 + l_インデックス.ToString(CultureInfo.InvariantCulture), l_ゲノム.Substring(l_インデックス * 5 % (l_ゲノム.Length - 80), 80), l_クオリティ.ToString()));
             }
 
             this.V_書く_FASTQ(l_パス, l_リード群);
@@ -269,12 +269,12 @@ namespace Tsumiki.Tests.IO
             foreach (var (_, l_配列, _) in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                for (var i = 0; i + C_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    if (!l_塩基列.AsSpan(i, C_k長).Contains(Consts.無効な塩基))
+                    if (!l_塩基列.AsSpan(l_塩基列の位置, C_k長).Contains(Consts.無効な塩基))
                     {
-                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)), l_控えから.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)));
-                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)), l_門つき控えから.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)));
+                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_控えから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
+                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_門つき控えから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
                     }
                 }
             }
@@ -297,16 +297,16 @@ namespace Tsumiki.Tests.IO
             var (l_R1, l_R2, l_配列1, l_配列2) = this.V_書く_ペア(12, p_食い違う位置, p_R1の余り, p_R2の余り, 1);
             List<(string A_順リード, string A_逆リード)> l_期待 = [];
             var l_組数 = Math.Min(l_配列1.Count, l_配列2.Count);
-            for (var i = 0; i < l_組数; i++)
+            for (var l_組 = 0; l_組 < l_組数; l_組++)
             {
-                if (i == p_食い違う位置)
+                if (l_組 == p_食い違う位置)
                 {
-                    l_期待.Add((l_配列1[i], string.Empty));
-                    l_期待.Add((l_配列2[i], string.Empty));
+                    l_期待.Add((l_配列1[l_組], string.Empty));
+                    l_期待.Add((l_配列2[l_組], string.Empty));
                 }
                 else
                 {
-                    l_期待.Add((l_配列1[i], l_配列2[i]));
+                    l_期待.Add((l_配列1[l_組], l_配列2[l_組]));
                 }
             }
 
@@ -336,11 +336,11 @@ namespace Tsumiki.Tests.IO
             ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = C_k長, A_スレッド数 = 2 };
             using var l_索引 = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_fastq)).FullName, C_k長);
             var l_ゲノムの塩基列 = Util.V_変換_塩基列(l_ゲノム);
-            for (var i = 0; i + C_k長 <= l_ゲノムの塩基列.Length; i++)
+            for (var l_ゲノムの塩基列の位置 = 0; l_ゲノムの塩基列の位置 + C_k長 <= l_ゲノムの塩基列.Length; l_ゲノムの塩基列の位置++)
             {
                 for (var l_回 = 0; l_回 < 3; l_回++)
                 {
-                    l_索引.V_登録(l_ゲノムの塩基列.AsSpan(i, C_k長));
+                    l_索引.V_登録(l_ゲノムの塩基列.AsSpan(l_ゲノムの塩基列の位置, C_k長));
                 }
             }
 
@@ -349,10 +349,10 @@ namespace Tsumiki.Tests.IO
             var l_R2 = Path.Combine(this._作業ディレクトリ, C_ファイル名_pair_2_fq);
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群1 = [];
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群2 = [];
-            for (var i = 0; i < 6_500; i++)
+            for (var l_インデックス = 0; l_インデックス < 6_500; l_インデックス++)
             {
-                var l_始め = i * 7 % (l_ゲノム.Length - 300);
-                var l_名前 = C_リード名の頭 + i.ToString(CultureInfo.InvariantCulture);
+                var l_始め = l_インデックス * 7 % (l_ゲノム.Length - 300);
+                var l_名前 = C_リード名の頭 + l_インデックス.ToString(CultureInfo.InvariantCulture);
                 l_群1.Add((l_名前 + C_R1の印, l_ゲノム.Substring(l_始め, 100), new string(C_高い品質, 100)));
                 l_群2.Add((l_名前 + C_R2の印, Util.V_逆相補(l_ゲノム.Substring(l_始め + 200, 100)), new string(C_高い品質, 100)));
             }
@@ -398,12 +398,12 @@ namespace Tsumiki.Tests.IO
             var l_ギャップ入り = l_左 + new string('N', l_充填.Length) + l_右;
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群1 = [];
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群2 = [];
-            for (var i = l_左.Length - 40; i <= l_左.Length + l_充填.Length - 10; i += 3)
+            for (var l_左の位置 = l_左.Length - 40; l_左の位置 <= l_左.Length + l_充填.Length - 10; l_左の位置 += 3)
             {
                 var l_番号 = p_場合 == 2 && l_群1.Count == 1 ? 0 : l_群1.Count;
                 var l_名前 = C_リード名の頭 + l_番号.ToString(CultureInfo.InvariantCulture);
                 l_群1.Add((l_名前 + C_R1の印, l_左.Substring(100 + l_群1.Count, 50), new string(C_高い品質, 50)));
-                l_群2.Add(((p_場合 == 1 ? C_食い違うリード名の頭 + l_番号.ToString(CultureInfo.InvariantCulture) : l_名前) + C_R2の印, l_正解.Substring(i, 50), new string(C_高い品質, 50)));
+                l_群2.Add(((p_場合 == 1 ? C_食い違うリード名の頭 + l_番号.ToString(CultureInfo.InvariantCulture) : l_名前) + C_R2の印, l_正解.Substring(l_左の位置, 50), new string(C_高い品質, 50)));
             }
 
             var l_R1 = Path.Combine(this._作業ディレクトリ, C_ファイル名_pair_1_fq);
@@ -519,19 +519,19 @@ namespace Tsumiki.Tests.IO
             var l_乱数 = new Random(p_シード);
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群1 = [];
             List<(string A_ID, string A_配列, string A_クオリティ)> l_群2 = [];
-            for (var i = 0; i < p_組数 + Math.Max(p_R1の余り, p_R2の余り); i++)
+            for (var l_組 = 0; l_組 < p_組数 + Math.Max(p_R1の余り, p_R2の余り); l_組++)
             {
-                var l_名前 = i.ToString(CultureInfo.InvariantCulture);
+                var l_名前 = l_組.ToString(CultureInfo.InvariantCulture);
                 var l_長さ1 = 30 + l_乱数.Next(20);
                 var l_長さ2 = 30 + l_乱数.Next(20);
-                if (i < p_組数 + p_R1の余り)
+                if (l_組 < p_組数 + p_R1の余り)
                 {
                     l_群1.Add((C_リード名の頭 + l_名前 + C_R1の印, Get_ランダム配列(l_長さ1, l_乱数.Next()), new string(C_高い品質, l_長さ1)));
                 }
 
-                if (i < p_組数 + p_R2の余り)
+                if (l_組 < p_組数 + p_R2の余り)
                 {
-                    l_群2.Add(((i == p_食い違う位置 ? C_食い違うリード名の頭 : C_リード名の頭) + l_名前 + C_R2の印, Get_ランダム配列(l_長さ2, l_乱数.Next()), new string(C_高い品質, l_長さ2)));
+                    l_群2.Add(((l_組 == p_食い違う位置 ? C_食い違うリード名の頭 : C_リード名の頭) + l_名前 + C_R2の印, Get_ランダム配列(l_長さ2, l_乱数.Next()), new string(C_高い品質, l_長さ2)));
                 }
             }
 

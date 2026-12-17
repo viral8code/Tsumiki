@@ -99,9 +99,9 @@ namespace Tsumiki.Tests.Core
             ConfigurationManager.A_実行時引数 = l_引数;
             var l_救済数 = MercyKmerRescuer.Get_救済数(l_引数, l_インデックス, C_k長);
             Assert.Equal(l_穴の長さ, l_救済数);
-            for (var i = 0; i < l_穴の長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_穴の長さ; l_位置++)
             {
-                Assert.True(Haskmer(l_インデックス, l_配列, l_穴の開始 + i), $"穴の窓 {i} が救済されていない");
+                Assert.True(Haskmer(l_インデックス, l_配列, l_穴の開始 + l_位置), $"穴の窓 {l_位置} が救済されていない");
             }
         }
 
@@ -118,9 +118,9 @@ namespace Tsumiki.Tests.Core
             var l_別の塩基 = Consts.塩基文字.First(x => x != l_穴の最後の塩基);
             var l_枝 = l_配列.Substring(l_穴の開始, C_k長 - 1) + l_別の塩基 + Get_乱数配列(30, 26);
             var l_枝の塩基列 = l_枝.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + C_k長 <= l_枝の塩基列.Length; i++)
+            for (var l_枝の塩基列の位置 = 0; l_枝の塩基列の位置 + C_k長 <= l_枝の塩基列.Length; l_枝の塩基列の位置++)
             {
-                _ = l_インデックス.Is成功_追加_信頼kmer(l_枝の塩基列.AsSpan(i, C_k長), 5UL);
+                _ = l_インデックス.Is成功_追加_信頼kmer(l_枝の塩基列.AsSpan(l_枝の塩基列の位置, C_k長), 5UL);
             }
 
             var l_リード = l_配列.Substring(l_穴の開始 - 30, 100);
@@ -199,9 +199,9 @@ namespace Tsumiki.Tests.Core
             };
             ConfigurationManager.A_実行時引数 = l_引数;
             Assert.Equal(l_穴の長さ, MercyKmerRescuer.Get_救済数(l_引数, l_インデックス, p_k長));
-            for (var i = 0; i < l_穴の長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_穴の長さ; l_位置++)
             {
-                Assert.True(Haskmer(l_インデックス, l_配列, l_穴の開始 + i, p_k長), $"穴の窓 {i} が救済されていない");
+                Assert.True(Haskmer(l_インデックス, l_配列, l_穴の開始 + l_位置, p_k長), $"穴の窓 {l_位置} が救済されていない");
             }
         }
 
@@ -220,14 +220,14 @@ namespace Tsumiki.Tests.Core
             {
                 var l_窓 = new RollingKmer(p_k長);
                 var l_一致数 = 0;
-                for (var i = 0; i < l_対象.Length; i++)
+                for (var l_対象の位置 = 0; l_対象の位置 < l_対象.Length; l_対象の位置++)
                 {
-                    if (!l_窓.Is成功_追加(l_対象[i], out var l_キー))
+                    if (!l_窓.Is成功_追加(l_対象[l_対象の位置], out var l_キー))
                     {
                         continue;
                     }
 
-                    var l_塩基 = Util.V_変換_塩基列(l_対象.Substring(i - p_k長 + 1, p_k長));
+                    var l_塩基 = Util.V_変換_塩基列(l_対象.Substring(l_対象の位置 - p_k長 + 1, p_k長));
                     Assert.Equal((l_キー.A_上位, l_キー.A_下位), TrustedKmerIndex.Get_正規形_値(l_塩基));
                     Assert.Equal(TrustedKmerIndex.Get_正規形_値(l_塩基), TrustedKmerIndex.Get_正規形_値(Util.V_逆相補(l_塩基.AsSpan()).ToArray()));
                     l_一致数++;
@@ -293,12 +293,12 @@ namespace Tsumiki.Tests.Core
             };
             var l_インデックス = new TrustedKmerIndex(this._一時ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
             {
-                var l_穴か = i >= p_穴の開始 && i < p_穴の開始 + p_穴の長さ;
+                var l_穴か = l_塩基列の位置 >= p_穴の開始 && l_塩基列の位置 < p_穴の開始 + p_穴の長さ;
                 for (var l_回 = 0; l_回 < (l_穴か ? 1 : 5); l_回++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 }
             }
 

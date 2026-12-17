@@ -103,9 +103,9 @@ namespace Tsumiki.Cores.Evaluation
                     p_環状延長 += l_配列.Length;
                 }
 
-                for (var i = 0; i + p_アンカーk長 <= l_配列.Length; i++)
+                for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= l_配列.Length; l_配列の位置++)
                 {
-                    if (KmerPacking.Is成功_正規化パック(l_配列, i, p_アンカーk長, out var l_正規形))
+                    if (KmerPacking.Is成功_正規化パック(l_配列, l_配列の位置, p_アンカーk長, out var l_正規形))
                     {
                         l_観測[l_正規形] = l_観測.GetValueOrDefault(l_正規形) + 1;
                     }

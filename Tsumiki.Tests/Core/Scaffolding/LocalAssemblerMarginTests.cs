@@ -60,9 +60,9 @@ namespace Tsumiki.Tests.Core
             var l_右 = V_生成_ランダム配列(300, 503);
             var l_正解 = l_左 + l_充填 + l_右;
             var l_局所リード = new List<読取証拠>();
-            for (var i = l_左.Length - 35; i <= l_左.Length + l_充填.Length - 20; i += 5)
+            for (var l_左の位置 = l_左.Length - 35; l_左の位置 <= l_左.Length + l_充填.Length - 20; l_左の位置 += 5)
             {
-                l_局所リード.Add(new 読取証拠(l_正解.Substring(i, 50), string.Empty));
+                l_局所リード.Add(new 読取証拠(l_正解.Substring(l_左の位置, 50), string.Empty));
             }
 
             var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);

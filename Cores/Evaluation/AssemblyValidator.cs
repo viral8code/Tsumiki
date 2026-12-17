@@ -31,9 +31,9 @@ namespace Tsumiki.Cores.Evaluation
                 while (l_読み込み.Has続き())
                 {
                     var l_配列 = l_読み込み.Get_次の配列().A_配列;
-                    for (var i = 0; i + p_k長 <= l_配列.Length; i++)
+                    for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= l_配列.Length; l_配列の位置++)
                     {
-                        if (!KmerPacking.Is成功_正規化キー(l_配列, i, p_k長, out var l_正規形))
+                        if (!KmerPacking.Is成功_正規化キー(l_配列, l_配列の位置, p_k長, out var l_正規形))
                         {
                             continue;
                         }

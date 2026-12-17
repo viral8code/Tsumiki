@@ -113,7 +113,7 @@ namespace Tsumiki.Tests.Core
             const string l_塩基 = Consts.塩基文字;
             var l_固有 = string.Concat(Enumerable.Range(0, 3_000).Select(_ => l_塩基[l_乱数.Next(4)]));
             var l_写し = l_固有.Substring(1_000, 400).ToCharArray();
-            for (var i = 0; i < 12; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 12; l_内側のインデックス++)
             {
                 l_写し[l_乱数.Next(l_写し.Length)] = l_塩基[l_乱数.Next(4)];
             }
@@ -168,11 +168,11 @@ namespace Tsumiki.Tests.Core
             };
             var l_インデックス = new TrustedKmerIndex(this._一時ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_塩基列 = Get_塩基列(p_真の配列);
-            for (var i = 0; i + p_k長 <= l_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
             {
                 for (var l_回 = 0; l_回 < 3; l_回++)
                 {
-                    l_インデックス.V_登録(l_塩基列.AsSpan(i, p_k長));
+                    l_インデックス.V_登録(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 }
             }
 

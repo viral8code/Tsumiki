@@ -85,12 +85,12 @@
             var l_降順 = p_長さ一覧.OrderByDescending(x => x).ToList();
             var l_半分 = l_降順.Sum() / 2D;
             var l_累積 = 0L;
-            for (var i = 0; i < l_降順.Count; i++)
+            for (var l_降順の番号 = 0; l_降順の番号 < l_降順.Count; l_降順の番号++)
             {
-                l_累積 += l_降順[i];
+                l_累積 += l_降順[l_降順の番号];
                 if (l_累積 >= l_半分)
                 {
-                    return (l_降順[i], i + 1);
+                    return (l_降順[l_降順の番号], l_降順の番号 + 1);
                 }
             }
 

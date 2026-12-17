@@ -40,9 +40,9 @@
         {
             var l_x = p_引数 - 1D;
             var l_和 = C_Lanczos係数[0];
-            for (var i = 1; i < C_Lanczos係数.Length; i++)
+            for (var l_Lanczos係数の番号 = 1; l_Lanczos係数の番号 < C_Lanczos係数.Length; l_Lanczos係数の番号++)
             {
-                l_和 += C_Lanczos係数[i] / (l_x + i);
+                l_和 += C_Lanczos係数[l_Lanczos係数の番号] / (l_x + l_Lanczos係数の番号);
             }
 
             var l_t = l_x + 7.5D;

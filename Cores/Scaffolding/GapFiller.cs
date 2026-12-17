@@ -151,15 +151,15 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_左のkmer = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                l_左のkmer[i] = Util.Get_塩基ID(p_左側の出力[p_左側の出力.Length - p_k長 + i]);
+                l_左のkmer[l_位置] = Util.Get_塩基ID(p_左側の出力[p_左側の出力.Length - p_k長 + l_位置]);
             }
 
             var l_目標kmer = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                l_目標kmer[i] = Util.Get_塩基ID(p_配列[p_ギャップ終端 + i]);
+                l_目標kmer[l_位置] = Util.Get_塩基ID(p_配列[p_ギャップ終端 + l_位置]);
             }
 
             if (Array.IndexOf(l_左のkmer, Consts.無効な塩基) >= 0 || Array.IndexOf(l_目標kmer, Consts.無効な塩基) >= 0)
@@ -204,9 +204,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static bool Has十分なカバレッジ支持(StringBuilder p_左側の出力, string p_経路, string p_配列, int p_ギャップ終端, TrustedKmerIndex p_kmerインデックス, int p_k長)
         {
             var l_接続 = string.Concat(p_左側の出力.ToString(p_左側の出力.Length - p_k長, p_k長), p_経路, p_配列.AsSpan(p_ギャップ終端, p_k長));
-            for (var i = 0; i + p_k長 <= l_接続.Length; i++)
+            for (var l_接続の位置 = 0; l_接続の位置 + p_k長 <= l_接続.Length; l_接続の位置++)
             {
-                var l_kmer = Get_kmerバイト列(l_接続, i, p_k長);
+                var l_kmer = Get_kmerバイト列(l_接続, l_接続の位置, p_k長);
                 if (l_kmer is null || p_kmerインデックス.Get_カバレッジ(l_kmer) < C_経路の最小カバレッジ)
                 {
                     return false;
@@ -226,15 +226,15 @@ namespace Tsumiki.Cores.Scaffolding
         private static byte[]? Get_kmerバイト列(string p_配列, int p_開始, int p_k長)
         {
             var l_kmer = new byte[p_k長];
-            for (var i = 0; i < p_k長; i++)
+            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始 + i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[p_開始 + l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     return null;
                 }
 
-                l_kmer[i] = l_塩基ID;
+                l_kmer[l_位置] = l_塩基ID;
             }
 
             return l_kmer;

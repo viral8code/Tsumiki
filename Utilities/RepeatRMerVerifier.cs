@@ -290,16 +290,16 @@ namespace Tsumiki.Utilities
             var l_直近の曖昧位置 = -1;
             var l_連続開始 = -1;
             var l_出現 = this.Get_索引の出現(p_配列);
-            for (var i = 0; i + this._r長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + this._r長 <= p_配列.Length; l_配列の位置++)
             {
-                var l_新規末尾 = i + this._r長 - 1;
-                if (i == 0)
+                var l_新規末尾 = l_配列の位置 + this._r長 - 1;
+                if (l_配列の位置 == 0)
                 {
-                    for (var j = 0; j < this._r長; j++)
+                    for (var l_位置 = 0; l_位置 < this._r長; l_位置++)
                     {
-                        if (Util.Is曖昧塩基(p_配列[j]))
+                        if (Util.Is曖昧塩基(p_配列[l_位置]))
                         {
-                            l_直近の曖昧位置 = j;
+                            l_直近の曖昧位置 = l_位置;
                         }
                     }
                 }
@@ -308,20 +308,20 @@ namespace Tsumiki.Utilities
                     l_直近の曖昧位置 = l_新規末尾;
                 }
 
-                var l_Is未観測 = l_直近の曖昧位置 < i && !this.Has観測_事前(p_配列.AsSpan(i, this._r長), l_出現, i);
+                var l_Is未観測 = l_直近の曖昧位置 < l_配列の位置 && !this.Has観測_事前(p_配列.AsSpan(l_配列の位置, this._r長), l_出現, l_配列の位置);
                 if (l_Is未観測)
                 {
                     if (l_連続開始 < 0)
                     {
-                        l_連続開始 = i;
+                        l_連続開始 = l_配列の位置;
                     }
 
                     continue;
                 }
 
-                if (l_連続開始 >= 0 && i - l_連続開始 >= p_連続の下限)
+                if (l_連続開始 >= 0 && l_配列の位置 - l_連続開始 >= p_連続の下限)
                 {
-                    p_範囲.Add((l_連続開始, i - 1));
+                    p_範囲.Add((l_連続開始, l_配列の位置 - 1));
                 }
 
                 l_連続開始 = -1;
@@ -354,10 +354,10 @@ namespace Tsumiki.Utilities
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan(p_配列.Length, 128);
             var l_Is逆鎖 = false;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_順 = Util.Get_塩基ID(p_配列[i]);
-                var l_逆 = 5 - Util.Get_塩基ID(p_配列[p_配列.Length - 1 - i]);
+                var l_順 = Util.Get_塩基ID(p_配列[l_配列の位置]);
+                var l_逆 = 5 - Util.Get_塩基ID(p_配列[p_配列.Length - 1 - l_配列の位置]);
                 if (l_順 != l_逆)
                 {
                     l_Is逆鎖 = l_逆 < l_順;
@@ -367,9 +367,9 @@ namespace Tsumiki.Utilities
 
             var l_上位 = (UInt128)0;
             var l_下位 = (UInt128)0;
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_値 = l_Is逆鎖 ? 4 - Util.Get_塩基ID(p_配列[p_配列.Length - 1 - i]) : Util.Get_塩基ID(p_配列[i]) - 1;
+                var l_値 = l_Is逆鎖 ? 4 - Util.Get_塩基ID(p_配列[p_配列.Length - 1 - l_配列の位置]) : Util.Get_塩基ID(p_配列[l_配列の位置]) - 1;
                 l_上位 = (l_上位 << 2) | (l_下位 >> 126);
                 l_下位 = (l_下位 << 2) | (uint)l_値;
             }
@@ -486,9 +486,9 @@ namespace Tsumiki.Utilities
                 }
 
                 var l_違う塩基 = 0;
-                for (var i = 0; i < l_長さ; i++)
+                for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
                 {
-                    l_違う塩基 += (p_Is先 ? l_リード[i] != l_続き[i] : l_リード[^(i + 1)] != l_続き[^(i + 1)]) ? 1 : 0;
+                    l_違う塩基 += (p_Is先 ? l_リード[l_位置] != l_続き[l_位置] : l_リード[^(l_位置 + 1)] != l_続き[^(l_位置 + 1)]) ? 1 : 0;
                 }
 
                 if (l_違う塩基 >= C_食い違いとみなす割合 * l_長さ)
@@ -527,17 +527,17 @@ namespace Tsumiki.Utilities
             var l_出口支持数 = 0;
             var l_直近の曖昧位置 = -1;
             var l_出現 = this.Get_索引の出現(l_テスト配列);
-            for (var i = 0; i + this._r長 <= l_テスト配列.Length; i++)
+            for (var l_テスト配列の位置 = 0; l_テスト配列の位置 + this._r長 <= l_テスト配列.Length; l_テスト配列の位置++)
             {
-                var l_窓終端 = i + this._r長;
+                var l_窓終端 = l_テスト配列の位置 + this._r長;
                 var l_新規末尾 = l_窓終端 - 1;
-                if (i == 0)
+                if (l_テスト配列の位置 == 0)
                 {
-                    for (var j = 0; j < this._r長; j++)
+                    for (var l_位置 = 0; l_位置 < this._r長; l_位置++)
                     {
-                        if (Util.Is曖昧塩基(l_テスト配列[j]))
+                        if (Util.Is曖昧塩基(l_テスト配列[l_位置]))
                         {
-                            l_直近の曖昧位置 = j;
+                            l_直近の曖昧位置 = l_位置;
                         }
                     }
                 }
@@ -546,14 +546,14 @@ namespace Tsumiki.Utilities
                     l_直近の曖昧位置 = l_新規末尾;
                 }
 
-                var l_接合点1を跨ぐ = i < l_接合点1 && l_窓終端 > l_接合点1 + l_重なり長;
-                var l_接合点2を跨ぐ = l_接合点2 < l_窓終端 && i < l_接合点2 - l_重なり長;
+                var l_接合点1を跨ぐ = l_テスト配列の位置 < l_接合点1 && l_窓終端 > l_接合点1 + l_重なり長;
+                var l_接合点2を跨ぐ = l_接合点2 < l_窓終端 && l_テスト配列の位置 < l_接合点2 - l_重なり長;
                 if (!l_接合点1を跨ぐ && !l_接合点2を跨ぐ)
                 {
                     continue;
                 }
 
-                if (l_直近の曖昧位置 < i && this.Has観測_事前(l_テスト配列.AsSpan(i, this._r長), l_出現, i))
+                if (l_直近の曖昧位置 < l_テスト配列の位置 && this.Has観測_事前(l_テスト配列.AsSpan(l_テスト配列の位置, this._r長), l_出現, l_テスト配列の位置))
                 {
                     l_支持数++;
                     l_入口支持数 += l_接合点1を跨ぐ ? 1 : 0;
@@ -670,9 +670,9 @@ namespace Tsumiki.Utilities
 
             )
             {
-                for (var i = 0; i < l_塩基.Length; i++)
+                for (var l_塩基の位置 = 0; l_塩基の位置 < l_塩基.Length; l_塩基の位置++)
                 {
-                    l_塩基[i] = Util.Get_塩基ID(p_窓[l_開始 + i]);
+                    l_塩基[l_塩基の位置] = Util.Get_塩基ID(p_窓[l_開始 + l_塩基の位置]);
                 }
 
                 if (!l_絞り込み.Haskmer(l_塩基))
@@ -761,9 +761,9 @@ namespace Tsumiki.Utilities
             if (p_r長 <= 128)
             {
                 var l_窓 = new RollingKmer(p_r長);
-                for (var i = 0; i < p_リード.Length; i++)
+                for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
                 {
-                    if (l_窓.Is成功_追加(p_リード[i], out var l_キー) && Is登録対象(l_k窓の信頼, p_絞り込み, i - p_r長 + 1, p_r長, p_k長) && (this._候補集合?.Has観測(l_キー) ?? true))
+                    if (l_窓.Is成功_追加(p_リード[l_リードの位置], out var l_キー) && Is登録対象(l_k窓の信頼, p_絞り込み, l_リードの位置 - p_r長 + 1, p_r長, p_k長) && (this._候補集合?.Has観測(l_キー) ?? true))
                     {
                         if (p_束 is null)
                         {
@@ -780,9 +780,9 @@ namespace Tsumiki.Utilities
             }
 
             var l_広い窓 = new WideRollingKmer(p_r長);
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                if (l_広い窓.Is成功_追加(p_リード[i], out var l_キー) && Is登録対象(l_k窓の信頼, p_絞り込み, i - p_r長 + 1, p_r長, p_k長) && (this._候補集合?.Has観測(l_キー) ?? true))
+                if (l_広い窓.Is成功_追加(p_リード[l_リードの位置], out var l_キー) && Is登録対象(l_k窓の信頼, p_絞り込み, l_リードの位置 - p_r長 + 1, p_r長, p_k長) && (this._候補集合?.Has観測(l_キー) ?? true))
                 {
                     this.V_登録(l_キー);
                 }
@@ -801,11 +801,11 @@ namespace Tsumiki.Utilities
             if (p_k長 <= TrustedKmerIndex.C_パック値のk上限)
             {
                 var l_k窓 = new RollingKmer(p_k長);
-                for (var i = 0; i < p_リード.Length; i++)
+                for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
                 {
-                    if (l_k窓.Is成功_追加(p_リード[i], out var l_kキー))
+                    if (l_k窓.Is成功_追加(p_リード[l_リードの位置], out var l_kキー))
                     {
-                        p_信頼[i - p_k長 + 1] = p_絞り込み.Haskmer_正規形(l_kキー.A_上位, l_kキー.A_下位);
+                        p_信頼[l_リードの位置 - p_k長 + 1] = p_絞り込み.Haskmer_正規形(l_kキー.A_上位, l_kキー.A_下位);
                     }
                 }
 
@@ -813,11 +813,11 @@ namespace Tsumiki.Utilities
             }
 
             var l_広いk窓 = new WideRollingKmer(p_k長);
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                if (l_広いk窓.Is成功_追加(p_リード[i], out var l_kキー))
+                if (l_広いk窓.Is成功_追加(p_リード[l_リードの位置], out var l_kキー))
                 {
-                    p_信頼[i - p_k長 + 1] = p_絞り込み.Haskmer_正規形(l_kキー);
+                    p_信頼[l_リードの位置 - p_k長 + 1] = p_絞り込み.Haskmer_正規形(l_kキー);
                 }
             }
         }

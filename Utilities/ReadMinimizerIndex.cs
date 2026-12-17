@@ -239,9 +239,9 @@ namespace Tsumiki.Utilities
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
-            for (var p = 0; p < p_配列.Length; p++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_文字 = Get_2bit値(p_配列[p]);
+                var l_文字 = Get_2bit値(p_配列[l_配列の位置]);
                 if (l_文字 < 0)
                 {
                     l_連続 = 0;
@@ -255,7 +255,7 @@ namespace Tsumiki.Utilities
                 l_連続 = Math.Min(l_連続 + 1, C_種長);
                 if (l_連続 == C_種長)
                 {
-                    var l_開始 = p - C_種長 + 1;
+                    var l_開始 = l_配列の位置 - C_種長 + 1;
                     var l_値 = (uint)Math.Min(l_順, l_逆);
                     l_正準値[l_開始] = l_値;
                     l_ハッシュ[l_開始] = Get_ハッシュ(l_値);
@@ -263,21 +263,21 @@ namespace Tsumiki.Utilities
             }
 
             var l_次の不正 = 0;
-            for (var i = 0; i < l_窓数; i++)
+            for (var l_窓 = 0; l_窓 < l_窓数; l_窓++)
             {
-                l_次の不正 = Math.Max(l_次の不正, i);
+                l_次の不正 = Math.Max(l_次の不正, l_窓);
                 while (l_次の不正 < p_配列.Length && Get_2bit値(p_配列[l_次の不正]) >= 0)
                 {
                     l_次の不正++;
                 }
 
-                if (l_次の不正 < i + p_窓長)
+                if (l_次の不正 < l_窓 + p_窓長)
                 {
-                    p_結果[i] = false;
+                    p_結果[l_窓] = false;
                     continue;
                 }
 
-                p_結果[i] = this.Get_出現場所群_束を選んで(p_配列.Slice(i, p_窓長), l_ハッシュ.AsSpan(i, p_窓長 - C_種長 + 1), l_正準値.AsSpan(i, p_窓長 - C_種長 + 1), 1).Count > 0;
+                p_結果[l_窓] = this.Get_出現場所群_束を選んで(p_配列.Slice(l_窓, p_窓長), l_ハッシュ.AsSpan(l_窓, p_窓長 - C_種長 + 1), l_正準値.AsSpan(l_窓, p_窓長 - C_種長 + 1), 1).Count > 0;
             }
         }
 
@@ -296,16 +296,16 @@ namespace Tsumiki.Utilities
 
             Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
             Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
-            for (var j = 0; j < this.A_窓の種数; j++)
+            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
             {
-                var l_値 = Get_種の値(p_配列.Slice(j, C_種長));
+                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
                 if (l_値 < 0L)
                 {
                     return 0;
                 }
 
-                l_正準値[j] = (uint)l_値;
-                l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
+                l_正準値[l_窓の種] = (uint)l_値;
+                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
             }
 
             return this.Get_出現場所群_束を選んで(p_配列, l_ハッシュ, l_正準値, p_上限).Count;
@@ -364,9 +364,9 @@ namespace Tsumiki.Utilities
             {
                 l_束の先頭[l_束 + 1] = V_集める_束(p_語, p_区間群, l_束, p_窓の種数, null, null, null, 0L);
             });
-            for (var i = 0; i < l_束数; i++)
+            for (var l_束 = 0; l_束 < l_束数; l_束++)
             {
-                l_束の先頭[i + 1] += l_束の先頭[i];
+                l_束の先頭[l_束 + 1] += l_束の先頭[l_束];
             }
 
             var l_種 = new uint[l_束の先頭[l_束数]];
@@ -404,16 +404,16 @@ namespace Tsumiki.Utilities
 
             Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
             Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
-            for (var j = 0; j < this.A_窓の種数; j++)
+            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
             {
-                var l_値 = Get_種の値(p_配列.Slice(j, C_種長));
+                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
                 if (l_値 < 0L)
                 {
                     return [];
                 }
 
-                l_正準値[j] = (uint)l_値;
-                l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
+                l_正準値[l_窓の種] = (uint)l_値;
+                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
             }
 
             var (l_最小, l_種) = Get_最小の種(l_ハッシュ, l_正準値);
@@ -447,16 +447,16 @@ namespace Tsumiki.Utilities
             {
                 var l_ハッシュ = new ulong[l_種数];
                 var l_正準値 = new uint[l_種数];
-                for (var j = 0; j < l_種数; j++)
+                for (var l_インデックス = 0; l_インデックス < l_種数; l_インデックス++)
                 {
-                    var l_値 = Get_種の値(p_配列.Slice(j, C_種長));
+                    var l_値 = Get_種の値(p_配列.Slice(l_インデックス, C_種長));
                     if (l_値 < 0L)
                     {
                         return [];
                     }
 
-                    l_正準値[j] = (uint)l_値;
-                    l_ハッシュ[j] = Get_ハッシュ((uint)l_値);
+                    l_正準値[l_インデックス] = (uint)l_値;
+                    l_ハッシュ[l_インデックス] = Get_ハッシュ((uint)l_値);
                 }
 
                 l_全ハッシュ = l_ハッシュ;
@@ -464,13 +464,13 @@ namespace Tsumiki.Utilities
             }
 
             var (l_開始, l_最小の束) = (0, long.MaxValue);
-            for (var s = 0; s + l_窓の種数 <= l_種数 && l_最小の束 > 0L; s++)
+            for (var l_インデックス = 0; l_インデックス + l_窓の種数 <= l_種数 && l_最小の束 > 0L; l_インデックス++)
             {
-                var (_, l_窓の種) = Get_最小の種(l_全ハッシュ.Slice(s, l_窓の種数), l_全正準値.Slice(s, l_窓の種数));
+                var (_, l_窓の種) = Get_最小の種(l_全ハッシュ.Slice(l_インデックス, l_窓の種数), l_全正準値.Slice(l_インデックス, l_窓の種数));
                 var l_束 = Get_下限(this._種, l_窓の種 + 1U) - Get_下限(this._種, l_窓の種);
                 if (l_束 < l_最小の束)
                 {
-                    (l_開始, l_最小の束) = (s, l_束);
+                    (l_開始, l_最小の束) = (l_インデックス, l_束);
                 }
             }
 
@@ -488,17 +488,17 @@ namespace Tsumiki.Utilities
         private static (ulong A_最小, uint A_種) Get_最小の種(ReadOnlySpan<ulong> p_ハッシュ, ReadOnlySpan<uint> p_正準値)
         {
             var l_最小 = ulong.MaxValue;
-            for (var j = 0; j < p_ハッシュ.Length; j++)
+            for (var l_ハッシュの番号 = 0; l_ハッシュの番号 < p_ハッシュ.Length; l_ハッシュの番号++)
             {
-                l_最小 = Math.Min(l_最小, p_ハッシュ[j]);
+                l_最小 = Math.Min(l_最小, p_ハッシュ[l_ハッシュの番号]);
             }
 
             var l_種 = uint.MaxValue;
-            for (var j = 0; j < p_ハッシュ.Length; j++)
+            for (var l_ハッシュの番号 = 0; l_ハッシュの番号 < p_ハッシュ.Length; l_ハッシュの番号++)
             {
-                if (p_ハッシュ[j] == l_最小)
+                if (p_ハッシュ[l_ハッシュの番号] == l_最小)
                 {
-                    l_種 = p_正準値[j];
+                    l_種 = p_正準値[l_ハッシュの番号];
                     break;
                 }
             }
@@ -535,14 +535,14 @@ namespace Tsumiki.Utilities
             for (var l_項 = p_下; l_項 < this._種.LongLength && this._種[l_項] == p_種; l_項++)
             {
                 var l_場所 = this._位置32?[l_項] ?? this._位置64![l_項];
-                for (var j = 0; j < this.A_窓の種数; j++)
+                for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
                 {
-                    if (p_ハッシュ[j] != p_最小)
+                    if (p_ハッシュ[l_窓の種] != p_最小)
                     {
                         continue;
                     }
 
-                    var l_種の位置 = p_窓の開始 + j;
+                    var l_種の位置 = p_窓の開始 + l_窓の種;
                     var l_逆鎖の開始 = l_場所 - (p_配列.Length - l_種の位置 - C_種長);
                     foreach (var (l_開始, l_Is逆鎖) in (ReadOnlySpan<(long, bool)>)[(l_場所 - l_種の位置, false), (l_逆鎖の開始, true)])
                     {
@@ -591,13 +591,13 @@ namespace Tsumiki.Utilities
         private static string Get_逆相補(string p_塩基列, int p_直し方)
         {
             var l_結果 = new char[p_塩基列.Length];
-            for (var i = 0; i < p_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 < p_塩基列.Length; l_塩基列の位置++)
             {
-                l_結果[i] = p_直し方 switch
+                l_結果[l_塩基列の位置] = p_直し方 switch
                 {
-                    0 => Util.Get_相補塩基(p_塩基列[p_塩基列.Length - 1 - i]),
-                    1 => Util.Get_相補塩基(p_塩基列[i]),
-                    _ => p_塩基列[p_塩基列.Length - 1 - i],
+                    0 => Util.Get_相補塩基(p_塩基列[p_塩基列.Length - 1 - l_塩基列の位置]),
+                    1 => Util.Get_相補塩基(p_塩基列[l_塩基列の位置]),
+                    _ => p_塩基列[p_塩基列.Length - 1 - l_塩基列の位置],
                 };
             }
 
@@ -635,10 +635,10 @@ namespace Tsumiki.Utilities
                 l_長い区間の先頭[i + 1] = l_長い区間数;
             });
             l_開始位置[0] = p_位置;
-            for (var i = 0; i < l_件数; i++)
+            for (var l_件数の番号 = 0; l_件数の番号 < l_件数; l_件数の番号++)
             {
-                l_開始位置[i + 1] += l_開始位置[i];
-                l_長い区間の先頭[i + 1] += l_長い区間の先頭[i];
+                l_開始位置[l_件数の番号 + 1] += l_開始位置[l_件数の番号];
+                l_長い区間の先頭[l_件数の番号 + 1] += l_長い区間の先頭[l_件数の番号];
             }
 
             var l_終端 = l_開始位置[l_件数];
@@ -665,9 +665,9 @@ namespace Tsumiki.Utilities
                 var l_区間長 = 0;
                 var l_語番号 = l_今 / C_語あたりの文字数;
                 var l_溜め = 0UL;
-                for (var j = 0; j <= l_配列.Length; j++)
+                for (var l_配列の位置 = 0; l_配列の位置 <= l_配列.Length; l_配列の位置++)
                 {
-                    var l_値 = j < l_配列.Length ? Get_2bit値(l_配列[j]) : -1;
+                    var l_値 = l_配列の位置 < l_配列.Length ? Get_2bit値(l_配列[l_配列の位置]) : -1;
                     if (l_値 < 0)
                     {
                         if (l_区間長 > 0)
@@ -747,19 +747,19 @@ namespace Tsumiki.Utilities
                 l_先頭[(l_値 >> l_振り分けのシフト) + 1]++;
             }
 
-            for (var i = 0; i < l_先頭.Length - 1; i++)
+            for (var l_先頭の番号 = 0; l_先頭の番号 < l_先頭.Length - 1; l_先頭の番号++)
             {
-                l_先頭[i + 1] += l_先頭[i];
+                l_先頭[l_先頭の番号 + 1] += l_先頭[l_先頭の番号];
             }
 
             var l_種 = new uint[p_種.LongLength];
             var l_位置 = new T[p_位置.LongLength];
             var l_書く = (long[])l_先頭.Clone();
-            for (var i = 0L; i < p_種.LongLength; i++)
+            for (var l_インデックス = 0L; l_インデックス < p_種.LongLength; l_インデックス++)
             {
-                var l_先 = l_書く[p_種[i] >> l_振り分けのシフト]++;
-                l_種[l_先] = p_種[i];
-                l_位置[l_先] = p_位置[i];
+                var l_先 = l_書く[p_種[l_インデックス] >> l_振り分けのシフト]++;
+                l_種[l_先] = p_種[l_インデックス];
+                l_位置[l_先] = p_位置[l_インデックス];
             }
 
             _ = Parallel.For(0, l_先頭.Length - 1, b =>
@@ -791,14 +791,14 @@ namespace Tsumiki.Utilities
             var l_書く = p_書き始め;
             var l_終わり = Math.Min(p_区間群.Length, (p_束 + 1) * C_区間の束の大きさ);
             var l_最短 = C_種長 + p_窓の種数 - 1;
-            for (var i = p_束 * C_区間の束の大きさ; i < l_終わり; i++)
+            for (var l_インデックス = p_束 * C_区間の束の大きさ; l_インデックス < l_終わり; l_インデックス++)
             {
-                if (p_区間群[i].A_長さ < l_最短)
+                if (p_区間群[l_インデックス].A_長さ < l_最短)
                 {
                     continue;
                 }
 
-                V_集める_minimizer(p_語, p_区間群[i].A_開始, p_区間群[i].A_長さ, p_窓の種数, (l_値, l_場所) =>
+                V_集める_minimizer(p_語, p_区間群[l_インデックス].A_開始, p_区間群[l_インデックス].A_長さ, p_窓の種数, (l_値, l_場所) =>
                 {
                     if (p_種 is not null)
                     {
@@ -843,31 +843,31 @@ namespace Tsumiki.Utilities
             {
                 var l_順 = 0UL;
                 var l_逆 = 0UL;
-                for (var i = 0; i < p_長さ; i++)
+                for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
                 {
-                    var l_文字 = Get_文字(p_語, p_開始 + i);
+                    var l_文字 = Get_文字(p_語, p_開始 + l_位置);
                     l_順 = ((l_順 << 2) | (uint)l_文字) & C_種のマスク;
                     l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (C_種長 - 1)));
-                    if (i >= C_種長 - 1)
+                    if (l_位置 >= C_種長 - 1)
                     {
                         var l_値 = (uint)Math.Min(l_順, l_逆);
-                        l_正準値[i - C_種長 + 1] = l_値;
-                        l_ハッシュ[i - C_種長 + 1] = Get_ハッシュ(l_値);
+                        l_正準値[l_位置 - C_種長 + 1] = l_値;
+                        l_ハッシュ[l_位置 - C_種長 + 1] = Get_ハッシュ(l_値);
                     }
                 }
 
                 var l_前 = -1;
                 var l_頭 = 0;
                 var l_尾 = 0;
-                for (var j = 0; j < l_種数; j++)
+                for (var l_種 = 0; l_種 < l_種数; l_種++)
                 {
-                    while (l_尾 > l_頭 && l_ハッシュ[l_キュー[l_尾 - 1]] > l_ハッシュ[j])
+                    while (l_尾 > l_頭 && l_ハッシュ[l_キュー[l_尾 - 1]] > l_ハッシュ[l_種])
                     {
                         l_尾--;
                     }
 
-                    l_キュー[l_尾++] = j;
-                    var l_窓 = j - p_窓の種数 + 1;
+                    l_キュー[l_尾++] = l_種;
+                    var l_窓 = l_種 - p_窓の種数 + 1;
                     if (l_窓 < 0)
                     {
                         continue;
@@ -908,16 +908,16 @@ namespace Tsumiki.Utilities
                 return false;
             }
 
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_位置 = p_開始 + i;
-                var l_期待 = p_Is逆相補 ? 3 - Get_2bit値(p_配列[p_配列.Length - 1 - i]) : Get_2bit値(p_配列[i]);
+                var l_位置 = p_開始 + l_配列の位置;
+                var l_期待 = p_Is逆相補 ? 3 - Get_2bit値(p_配列[p_配列.Length - 1 - l_配列の位置]) : Get_2bit値(p_配列[l_配列の位置]);
                 if (Get_文字(this._語, l_位置) != l_期待)
                 {
                     return false;
                 }
 
-                if (i < p_配列.Length - 1 && (this._末尾印[l_位置 / 64L] & (1UL << (int)(l_位置 % 64L))) != 0UL)
+                if (l_配列の位置 < p_配列.Length - 1 && (this._末尾印[l_位置 / 64L] & (1UL << (int)(l_位置 % 64L))) != 0UL)
                 {
                     return false;
                 }
@@ -961,16 +961,16 @@ namespace Tsumiki.Utilities
         {
             var l_順 = 0UL;
             var l_逆 = 0UL;
-            for (var i = 0; i < p_種.Length; i++)
+            for (var l_種の位置 = 0; l_種の位置 < p_種.Length; l_種の位置++)
             {
-                var l_文字 = Get_2bit値(p_種[i]);
+                var l_文字 = Get_2bit値(p_種[l_種の位置]);
                 if (l_文字 < 0)
                 {
                     return -1;
                 }
 
                 l_順 = (l_順 << 2) | (uint)l_文字;
-                l_逆 |= (ulong)(3 - l_文字) << (2 * i);
+                l_逆 |= (ulong)(3 - l_文字) << (2 * l_種の位置);
             }
 
             return (long)Math.Min(l_順, l_逆);

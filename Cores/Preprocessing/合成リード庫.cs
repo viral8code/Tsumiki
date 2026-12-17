@@ -84,7 +84,7 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             using var l_読み込み = new BinaryReader(new BufferedStream(中間データ置き場.Get_読込ストリーム(this._パス), C_バッファの大きさ), Encoding.UTF8);
-            for (var i = 0; i < l_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < l_本数; l_本数の番号++)
             {
                 yield return Get_読み込み_1本(l_読み込み);
             }
@@ -151,16 +151,16 @@ namespace Tsumiki.Cores.Preprocessing
             var l_k長 = p_読み込み.Read7BitEncodedInt();
             var l_Is確定経路 = p_読み込み.ReadBoolean();
             var l_カバレッジ = new int[p_読み込み.Read7BitEncodedInt()];
-            for (var j = 0; j < l_カバレッジ.Length; j++)
+            for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
             {
-                l_カバレッジ[j] = p_読み込み.Read7BitEncodedInt();
+                l_カバレッジ[l_カバレッジの番号] = p_読み込み.Read7BitEncodedInt();
             }
 
             List<int>? l_継ぎ目 = null;
             if (p_読み込み.ReadBoolean())
             {
                 l_継ぎ目 = new List<int>(p_読み込み.Read7BitEncodedInt());
-                for (var j = l_継ぎ目.Capacity; j > 0; j--)
+                for (var l_インデックス = l_継ぎ目.Capacity; l_インデックス > 0; l_インデックス--)
                 {
                     l_継ぎ目.Add(p_読み込み.Read7BitEncodedInt());
                 }
@@ -170,7 +170,7 @@ namespace Tsumiki.Cores.Preprocessing
             if (p_読み込み.ReadBoolean())
             {
                 l_範囲群 = new List<(int, int)>(p_読み込み.Read7BitEncodedInt());
-                for (var j = l_範囲群.Capacity; j > 0; j--)
+                for (var l_インデックス = l_範囲群.Capacity; l_インデックス > 0; l_インデックス--)
                 {
                     l_範囲群.Add((p_読み込み.Read7BitEncodedInt(), p_読み込み.Read7BitEncodedInt()));
                 }

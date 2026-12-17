@@ -49,7 +49,7 @@ namespace Tsumiki.Tests.Core.Mapping
             var l_参照 = string.Concat(Enumerable.Range(0, 20).SelectMany(_ => new[] { Get_ランダム配列(l_乱数, 150), l_反復 }));
             var l_マッパー = new ReadMapper([l_参照]);
             var l_候補超え = 0;
-            for (var i = 0; i < 300; i++)
+            for (var l_インデックス = 0; l_インデックス < 300; l_インデックス++)
             {
                 var l_リード = Get_リード(l_乱数, l_参照);
                 if (l_マッパー.Get_候補数(l_リード).Count > C_参照実装の候補上限)
@@ -60,12 +60,12 @@ namespace Tsumiki.Tests.Core.Mapping
                 var l_実際 = l_マッパー.Get_配置候補群(l_リード);
                 var l_期待 = Get_参照候補群(l_マッパー, l_リード);
                 Assert.Equal(l_期待.Count, l_実際.Count);
-                for (var j = 0; j < l_期待.Count; j++)
+                for (var l_期待の番号 = 0; l_期待の番号 < l_期待.Count; l_期待の番号++)
                 {
-                    Assert.Equal(l_期待[j].A_配列番号, l_実際[j].A_配列番号);
-                    Assert.Equal(l_期待[j].A_Is逆鎖, l_実際[j].A_Is逆鎖);
-                    Assert.Equal(l_期待[j].A_スコア, l_実際[j].A_スコア);
-                    Assert.Equal(l_期待[j].A_整列位置群, l_実際[j].A_整列位置群);
+                    Assert.Equal(l_期待[l_期待の番号].A_配列番号, l_実際[l_期待の番号].A_配列番号);
+                    Assert.Equal(l_期待[l_期待の番号].A_Is逆鎖, l_実際[l_期待の番号].A_Is逆鎖);
+                    Assert.Equal(l_期待[l_期待の番号].A_スコア, l_実際[l_期待の番号].A_スコア);
+                    Assert.Equal(l_期待[l_期待の番号].A_整列位置群, l_実際[l_期待の番号].A_整列位置群);
                 }
             }
 

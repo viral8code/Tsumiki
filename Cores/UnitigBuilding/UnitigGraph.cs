@@ -146,7 +146,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             List<List<int>> l_出辺 = [];
             HashSet<int> l_自己ループ = [];
-            for (var i = 0; i < p_unitig配列.Count; i++)
+            for (var l_unitig配列の番号 = 0; l_unitig配列の番号 < p_unitig配列.Count; l_unitig配列の番号++)
             {
                 l_出辺.Add([]);
             }
@@ -162,16 +162,16 @@ namespace Tsumiki.Cores.UnitigBuilding
 
                 var l_末尾開始 = l_配列.Length - p_k長 + 1;
                 var l_Has無効塩基 = false;
-                for (var i = 0; i < p_k長 - 1; i++)
+                for (var l_位置 = 0; l_位置 < p_k長 - 1; l_位置++)
                 {
-                    var l_塩基ID = Util.Get_塩基ID(l_配列[l_末尾開始 + i]);
+                    var l_塩基ID = Util.Get_塩基ID(l_配列[l_末尾開始 + l_位置]);
                     if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                     {
                         l_Has無効塩基 = true;
                         break;
                     }
 
-                    l_候補[i] = l_塩基ID;
+                    l_候補[l_位置] = l_塩基ID;
                 }
 
                 if (l_Has無効塩基)
@@ -290,11 +290,11 @@ namespace Tsumiki.Cores.UnitigBuilding
                 }
 
                 List<(int A_入口, int A_出口)> l_決着 = [];
-                for (var i = 0; i < l_入口群.Count; i++)
+                for (var l_入口群の番号 = 0; l_入口群の番号 < l_入口群.Count; l_入口群の番号++)
                 {
-                    if (l_対応[i] >= 0)
+                    if (l_対応[l_入口群の番号] >= 0)
                     {
-                        l_決着.Add((l_入口群[i], l_出口群[l_対応[i]]));
+                        l_決着.Add((l_入口群[l_入口群の番号], l_出口群[l_対応[l_入口群の番号]]));
                     }
                 }
 
@@ -339,9 +339,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 var l_移す数 = l_残る入口.Count == 0 || l_残る出口.Count == 0 ? l_決着.Count - 1 : l_決着.Count;
                 HashSet<int> l_現在の入口 = [.. l_入口群];
                 HashSet<int> l_現在の出口 = [.. l_出口群];
-                for (var i = 0; i < l_移す数; i++)
+                for (var l_移す = 0; l_移す < l_移す数; l_移す++)
                 {
-                    var (l_入口, l_出口) = l_決着[i];
+                    var (l_入口, l_出口) = l_決着[l_移す];
                     var l_複製鎖 = this.V_複製_鎖(p_unitig配列, p_支持, l_鎖, l_入口, l_出口);
                     p_経路索引?.V_付け替え_複製(l_鎖, l_複製鎖, l_入口, l_出口, l_現在の入口, l_現在の出口);
                     p_引き継ぎ経路索引?.V_付け替え_複製(l_鎖, l_複製鎖, l_入口, l_出口, l_現在の入口, l_現在の出口);
@@ -443,23 +443,23 @@ namespace Tsumiki.Cores.UnitigBuilding
                         continue;
                     }
 
-                    for (var i = 0; i < l_経路群.Count; i++)
+                    for (var l_経路群の番号 = 0; l_経路群の番号 < l_経路群.Count; l_経路群の番号++)
                     {
-                        if (i == l_勝者index)
+                        if (l_経路群の番号 == l_勝者index)
                         {
                             continue;
                         }
 
-                        var l_敗者経路 = l_経路群[i];
+                        var l_敗者経路 = l_経路群[l_経路群の番号];
                         this.V_除去_双方向辺(l_分岐元, l_敗者経路[0]);
-                        for (var j = 0; j + 1 < l_敗者経路.Count; j++)
+                        for (var l_敗者経路の番号 = 0; l_敗者経路の番号 + 1 < l_敗者経路.Count; l_敗者経路の番号++)
                         {
-                            this.V_除去_双方向辺(l_敗者経路[j], l_敗者経路[j + 1]);
+                            this.V_除去_双方向辺(l_敗者経路[l_敗者経路の番号], l_敗者経路[l_敗者経路の番号 + 1]);
                         }
 
                         this.V_除去_双方向辺(l_敗者経路[^1], l_再合流先);
                         l_除去数++;
-                        p_敗者への引き継ぎ先?.Add(l_配列群[i]);
+                        p_敗者への引き継ぎ先?.Add(l_配列群[l_経路群の番号]);
                     }
                 }
             }
@@ -477,9 +477,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_除去数 = 0;
             List<int> l_枝 = [];
-            for (var v = 2; v < this.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < this.A_出辺.Count; l_頂点++)
             {
-                var l_出辺 = this.A_出辺[v];
+                var l_出辺 = this.A_出辺[l_頂点];
                 if (l_出辺.Count < 2)
                 {
                     continue;
@@ -488,15 +488,15 @@ namespace Tsumiki.Cores.UnitigBuilding
                 l_枝.Clear();
                 var l_続き = -1;
                 var l_続き数 = 0;
-                foreach (var w in l_出辺)
+                foreach (var l_窓 in l_出辺)
                 {
-                    if (this.Is行き止まり枝(w, p_unitig配列, p_枝長の上限))
+                    if (this.Is行き止まり枝(l_窓, p_unitig配列, p_枝長の上限))
                     {
-                        l_枝.Add(w);
+                        l_枝.Add(l_窓);
                     }
                     else
                     {
-                        l_続き = w;
+                        l_続き = l_窓;
                         l_続き数++;
                     }
                 }
@@ -506,15 +506,15 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                if (this.Get_入次数(v) > 1)
+                if (this.Get_入次数(l_頂点) > 1)
                 {
-                    _ = this.A_通り抜け禁止の頂点.Add(v);
-                    _ = this.A_通り抜け禁止の頂点.Add(v ^ 1);
+                    _ = this.A_通り抜け禁止の頂点.Add(l_頂点);
+                    _ = this.A_通り抜け禁止の頂点.Add(l_頂点 ^ 1);
                 }
 
-                foreach (var w in l_枝)
+                foreach (var l_窓 in l_枝)
                 {
-                    this.V_除去_双方向辺(v, w);
+                    this.V_除去_双方向辺(l_頂点, l_窓);
                     l_除去数++;
                 }
             }
@@ -675,13 +675,13 @@ namespace Tsumiki.Cores.UnitigBuilding
 
             var l_部分列 = new int[p_鎖.Count + 2];
             p_鎖.CopyTo(l_部分列, 1);
-            for (var i = 0; i < p_入口群.Count; i++)
+            for (var l_入口群の番号 = 0; l_入口群の番号 < p_入口群.Count; l_入口群の番号++)
             {
-                l_部分列[0] = p_入口群[i];
-                for (var j = 0; j < p_出口群.Count; j++)
+                l_部分列[0] = p_入口群[l_入口群の番号];
+                for (var l_出口群の番号 = 0; l_出口群の番号 < p_出口群.Count; l_出口群の番号++)
                 {
-                    l_部分列[^1] = p_出口群[j];
-                    l_行列[i, j] = p_経路索引.Get_出現数(l_部分列);
+                    l_部分列[^1] = p_出口群[l_出口群の番号];
+                    l_行列[l_入口群の番号, l_出口群の番号] = p_経路索引.Get_出現数(l_部分列);
                 }
             }
 
@@ -698,11 +698,11 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static ulong[,] Get_ペア支持行列(IReadOnlyDictionary<(int, int), ulong> p_ペア連結, List<int> p_入口群, List<int> p_出口群)
         {
             var l_行列 = new ulong[p_入口群.Count, p_出口群.Count];
-            for (var i = 0; i < p_入口群.Count; i++)
+            for (var l_入口群の番号 = 0; l_入口群の番号 < p_入口群.Count; l_入口群の番号++)
             {
-                for (var j = 0; j < p_出口群.Count; j++)
+                for (var l_出口群の番号 = 0; l_出口群の番号 < p_出口群.Count; l_出口群の番号++)
                 {
-                    l_行列[i, j] = p_ペア連結.GetValueOrDefault((p_入口群[i], p_出口群[j]));
+                    l_行列[l_入口群の番号, l_出口群の番号] = p_ペア連結.GetValueOrDefault((p_入口群[l_入口群の番号], p_出口群[l_出口群の番号]));
                 }
             }
 
@@ -745,27 +745,27 @@ namespace Tsumiki.Cores.UnitigBuilding
 
             var l_組の最小証拠数 = Math.Max(1UL, (p_最小証拠数 + 1UL) / 2UL);
             var l_列和 = new ulong[l_出口数];
-            for (var i = 0; i < l_入口数; i++)
+            for (var l_入口 = 0; l_入口 < l_入口数; l_入口++)
             {
-                for (var j = 0; j < l_出口数; j++)
+                for (var l_出口 = 0; l_出口 < l_出口数; l_出口++)
                 {
-                    l_列和[j] += p_行列[i, j];
+                    l_列和[l_出口] += p_行列[l_入口, l_出口];
                 }
             }
 
-            for (var i = 0; i < l_入口数; i++)
+            for (var l_入口 = 0; l_入口 < l_入口数; l_入口++)
             {
                 var l_行和 = 0UL;
                 var l_最良 = -1;
                 var l_最良値 = 0UL;
                 var l_Is同点 = false;
-                for (var j = 0; j < l_出口数; j++)
+                for (var l_出口 = 0; l_出口 < l_出口数; l_出口++)
                 {
-                    var l_値 = p_行列[i, j];
+                    var l_値 = p_行列[l_入口, l_出口];
                     l_行和 += l_値;
                     if (l_値 > l_最良値)
                     {
-                        (l_最良, l_最良値, l_Is同点) = (j, l_値, false);
+                        (l_最良, l_最良値, l_Is同点) = (l_出口, l_値, false);
                     }
                     else if (l_値 == l_最良値 && l_値 > 0UL)
                     {
@@ -778,17 +778,17 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                l_対応[i] = l_最良;
+                l_対応[l_入口] = l_最良;
             }
 
-            for (var i = 0; i < l_入口数; i++)
+            for (var l_入口 = 0; l_入口 < l_入口数; l_入口++)
             {
-                if (l_対応[i] >= 0 && Array.FindAll(l_対応, x => x == l_対応[i]).Length > 1)
+                if (l_対応[l_入口] >= 0 && Array.FindAll(l_対応, x => x == l_対応[l_入口]).Length > 1)
                 {
-                    var l_出口 = l_対応[i];
-                    for (var j = 0; j < l_入口数; j++)
+                    var l_出口 = l_対応[l_入口];
+                    for (var l_インデックス = 0; l_インデックス < l_入口数; l_インデックス++)
                     {
-                        l_対応[j] = l_対応[j] == l_出口 ? -1 : l_対応[j];
+                        l_対応[l_インデックス] = l_対応[l_インデックス] == l_出口 ? -1 : l_対応[l_インデックス];
                     }
                 }
             }
@@ -828,20 +828,20 @@ namespace Tsumiki.Cores.UnitigBuilding
             }
 
             var l_勝者の支持 = (double)p_枝の支持[p_勝者index];
-            for (var i = 0; i < p_枝の支持.Count; i++)
+            for (var l_枝の支持の番号 = 0; l_枝の支持の番号 < p_枝の支持.Count; l_枝の支持の番号++)
             {
-                if (i == p_勝者index)
+                if (l_枝の支持の番号 == p_勝者index)
                 {
                     continue;
                 }
 
-                var l_支持 = p_枝の支持[i];
+                var l_支持 = p_枝の支持[l_枝の支持の番号];
                 if (l_支持 == 0UL || l_支持 < l_勝者の支持 * C_コピーの違いとみなす支持の割合)
                 {
                     continue;
                 }
 
-                if (Get_編集距離(p_枝の配列[p_勝者index], p_枝の配列[i]) >= C_コピーの違いとみなす最小の編集距離)
+                if (Get_編集距離(p_枝の配列[p_勝者index], p_枝の配列[l_枝の支持の番号]) >= C_コピーの違いとみなす最小の編集距離)
                 {
                     return true;
                 }
@@ -861,15 +861,15 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static bool Is組が優勢(ulong[,] p_行列, int p_行, int p_列, decimal p_優勢閾値)
         {
             var l_行和 = 0UL;
-            for (var j = 0; j < p_行列.GetLength(1); j++)
+            for (var l_インデックス = 0; l_インデックス < p_行列.GetLength(1); l_インデックス++)
             {
-                l_行和 += p_行列[p_行, j];
+                l_行和 += p_行列[p_行, l_インデックス];
             }
 
             var l_列和 = 0UL;
-            for (var i = 0; i < p_行列.GetLength(0); i++)
+            for (var l_インデックス = 0; l_インデックス < p_行列.GetLength(0); l_インデックス++)
             {
-                l_列和 += p_行列[i, p_列];
+                l_列和 += p_行列[l_インデックス, p_列];
             }
 
             var l_値 = p_行列[p_行, p_列];
@@ -885,19 +885,19 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static int[]? Get_併合した対応(int[] p_対応1, int[] p_対応2)
         {
             var l_対応 = (int[])p_対応1.Clone();
-            for (var i = 0; i < l_対応.Length; i++)
+            for (var l_対応の番号 = 0; l_対応の番号 < l_対応.Length; l_対応の番号++)
             {
-                if (p_対応2[i] < 0)
+                if (p_対応2[l_対応の番号] < 0)
                 {
                     continue;
                 }
 
-                if (l_対応[i] >= 0 && l_対応[i] != p_対応2[i])
+                if (l_対応[l_対応の番号] >= 0 && l_対応[l_対応の番号] != p_対応2[l_対応の番号])
                 {
                     return null;
                 }
 
-                l_対応[i] = p_対応2[i];
+                l_対応[l_対応の番号] = p_対応2[l_対応の番号];
             }
 
             var l_決着した出口 = l_対応.Where(x => x >= 0).ToList();
@@ -933,10 +933,10 @@ namespace Tsumiki.Cores.UnitigBuilding
             this.V_追加_双方向辺(l_複製鎖[^1], p_出口);
             V_設定_双方向支持(p_支持, p_入口, l_複製鎖[0], l_入辺の支持);
             V_設定_双方向支持(p_支持, l_複製鎖[^1], p_出口, l_出辺の支持);
-            for (var i = 0; i + 1 < p_鎖.Count; i++)
+            for (var l_鎖の番号 = 0; l_鎖の番号 + 1 < p_鎖.Count; l_鎖の番号++)
             {
-                this.V_追加_双方向辺(l_複製鎖[i], l_複製鎖[i + 1]);
-                V_設定_双方向支持(p_支持, l_複製鎖[i], l_複製鎖[i + 1], p_支持.GetValueOrDefault((p_鎖[i], p_鎖[i + 1])));
+                this.V_追加_双方向辺(l_複製鎖[l_鎖の番号], l_複製鎖[l_鎖の番号 + 1]);
+                V_設定_双方向支持(p_支持, l_複製鎖[l_鎖の番号], l_複製鎖[l_鎖の番号 + 1], p_支持.GetValueOrDefault((p_鎖[l_鎖の番号], p_鎖[l_鎖の番号 + 1])));
             }
 
             return l_複製鎖;
@@ -971,11 +971,11 @@ namespace Tsumiki.Cores.UnitigBuilding
             var l_上流群 = p_入口群.Select(x => this.Get_一意な鎖(x, p_unitig配列, p_足場長, l_反復のID群, p_Is上流: true)).ToList();
             var l_下流群 = p_出口群.Select(x => this.Get_一意な鎖(x, p_unitig配列, p_足場長, l_反復のID群, p_Is上流: false)).ToList();
             var l_行列 = new ulong[p_入口群.Count, p_出口群.Count];
-            for (var i = 0; i < p_入口群.Count; i++)
+            for (var l_入口群の番号 = 0; l_入口群の番号 < p_入口群.Count; l_入口群の番号++)
             {
-                for (var j = 0; j < p_出口群.Count; j++)
+                for (var l_出口群の番号 = 0; l_出口群の番号 < p_出口群.Count; l_出口群の番号++)
                 {
-                    l_行列[i, j] = Get_鎖間ペア数(l_上流群[i], l_下流群[j], p_ペア連結);
+                    l_行列[l_入口群の番号, l_出口群の番号] = Get_鎖間ペア数(l_上流群[l_入口群の番号], l_下流群[l_出口群の番号], p_ペア連結);
                 }
             }
 
@@ -1030,11 +1030,11 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static ulong Get_鎖間ペア数(List<int> p_上流, List<int> p_下流, IReadOnlyDictionary<(int, int), ulong> p_ペア連結)
         {
             var l_合計 = 0UL;
-            foreach (var u in p_上流)
+            foreach (var l_上流 in p_上流)
             {
-                foreach (var w in p_下流)
+                foreach (var l_窓 in p_下流)
                 {
-                    l_合計 += p_ペア連結.GetValueOrDefault((u, w));
+                    l_合計 += p_ペア連結.GetValueOrDefault((l_上流, l_窓));
                 }
             }
 
@@ -1057,14 +1057,14 @@ namespace Tsumiki.Cores.UnitigBuilding
 
             var l_脇道の長さ上限 = ConfigurationManager.A_実行時引数.A_k長 * 2;
             var l_脇道数 = 0;
-            foreach (var w in l_出辺)
+            foreach (var l_窓 in l_出辺)
             {
-                if ((w >> 1) == (p_頂点 >> 1) || !this.A_出辺[w].Contains(p_頂点))
+                if ((l_窓 >> 1) == (p_頂点 >> 1) || !this.A_出辺[l_窓].Contains(p_頂点))
                 {
                     continue;
                 }
 
-                if (p_unitig配列[w].Length > l_脇道の長さ上限)
+                if (p_unitig配列[l_窓].Length > l_脇道の長さ上限)
                 {
                     return false;
                 }
@@ -1160,9 +1160,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_重なり長 = p_k長 - 1;
             var l_出力 = new StringBuilder(p_unitig配列[p_経路[0]]);
-            for (var i = 1; i < p_経路.Count; i++)
+            for (var l_経路の番号 = 1; l_経路の番号 < p_経路.Count; l_経路の番号++)
             {
-                var l_配列 = p_unitig配列[p_経路[i]];
+                var l_配列 = p_unitig配列[p_経路[l_経路の番号]];
                 _ = l_出力.Append(l_配列.Length > l_重なり長 ? l_配列[l_重なり長..] : string.Empty);
             }
 
@@ -1191,18 +1191,18 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_前行 = new int[p_中間配列.Length + 1];
             var l_今行 = new int[p_中間配列.Length + 1];
-            for (var j = 0; j <= p_中間配列.Length; j++)
+            for (var l_中間配列の位置 = 0; l_中間配列の位置 <= p_中間配列.Length; l_中間配列の位置++)
             {
-                l_前行[j] = j;
+                l_前行[l_中間配列の位置] = l_中間配列の位置;
             }
 
-            for (var i = 1; i <= p_先頭配列.Length; i++)
+            for (var l_先頭配列の位置 = 1; l_先頭配列の位置 <= p_先頭配列.Length; l_先頭配列の位置++)
             {
-                l_今行[0] = i;
-                for (var j = 1; j <= p_中間配列.Length; j++)
+                l_今行[0] = l_先頭配列の位置;
+                for (var l_中間配列の位置 = 1; l_中間配列の位置 <= p_中間配列.Length; l_中間配列の位置++)
                 {
-                    var l_コスト = p_先頭配列[i - 1] == p_中間配列[j - 1] ? 0 : 1;
-                    l_今行[j] = Math.Min(Math.Min(l_今行[j - 1] + 1, l_前行[j] + 1), l_前行[j - 1] + l_コスト);
+                    var l_コスト = p_先頭配列[l_先頭配列の位置 - 1] == p_中間配列[l_中間配列の位置 - 1] ? 0 : 1;
+                    l_今行[l_中間配列の位置] = Math.Min(Math.Min(l_今行[l_中間配列の位置 - 1] + 1, l_前行[l_中間配列の位置] + 1), l_前行[l_中間配列の位置 - 1] + l_コスト);
                 }
 
                 (l_前行, l_今行) = (l_今行, l_前行);

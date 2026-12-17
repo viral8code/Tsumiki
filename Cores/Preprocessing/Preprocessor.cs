@@ -108,18 +108,18 @@ namespace Tsumiki.Cores.Preprocessing
                         var l_長さ2 = l_バッチ.A_逆リード配列群[i].Length - l_2;
                         l_バッチ.A_結果群[i] = Get_品質トリム済み(Get_前処理結果(l_バッチ.A_順リード配列群[i][..l_長さ1], l_バッチ.A_順リード品質群[i][..l_長さ1], l_バッチ.A_逆リード配列群[i][..l_長さ2], l_バッチ.A_逆リード品質群[i][..l_長さ2], p_Phredオフセット), p_Phredオフセット, l_トリム閾値);
                     });
-                    for (var i = 0; i < l_バッチ.A_件数; i++)
+                    for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
-                        l_polyGリード数 += (l_polyG長[i].A_1 > 0 ? 1 : 0) + (l_polyG長[i].A_2 > 0 ? 1 : 0);
-                        l_polyG塩基数 += l_polyG長[i].A_1 + l_polyG長[i].A_2;
-                        var l_結果 = l_バッチ.A_結果群[i];
+                        l_polyGリード数 += (l_polyG長[l_件数の番号].A_1 > 0 ? 1 : 0) + (l_polyG長[l_件数の番号].A_2 > 0 ? 1 : 0);
+                        l_polyG塩基数 += l_polyG長[l_件数の番号].A_1 + l_polyG長[l_件数の番号].A_2;
+                        var l_結果 = l_バッチ.A_結果群[l_件数の番号];
                         if (l_結果.A_Hasアダプタ検出)
                         {
                             l_アダプタ検出ペア数++;
                         }
 
                         l_訂正塩基数 += l_結果.A_訂正塩基数;
-                        l_総塩基数 += l_バッチ.A_順リード配列群[i].Length + l_バッチ.A_逆リード配列群[i].Length;
+                        l_総塩基数 += l_バッチ.A_順リード配列群[l_件数の番号].Length + l_バッチ.A_逆リード配列群[l_件数の番号].Length;
                         l_トリム塩基数 += l_結果.A_品質トリム塩基数;
                     }
 
@@ -232,9 +232,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_和 = 0;
             var l_最大 = 0;
             var l_長さ = p_クオリティ.Length;
-            for (var i = p_クオリティ.Length - 1; i >= 1; i--)
+            for (var l_クオリティの位置 = p_クオリティ.Length - 1; l_クオリティの位置 >= 1; l_クオリティの位置--)
             {
-                l_和 += p_閾値 - (p_クオリティ[i] - p_Phredオフセット);
+                l_和 += p_閾値 - (p_クオリティ[l_クオリティの位置] - p_Phredオフセット);
                 if (l_和 < 0)
                 {
                     break;
@@ -243,7 +243,7 @@ namespace Tsumiki.Cores.Preprocessing
                 if (l_和 > l_最大)
                 {
                     l_最大 = l_和;
-                    l_長さ = i;
+                    l_長さ = l_クオリティの位置;
                 }
             }
 
@@ -276,10 +276,10 @@ namespace Tsumiki.Cores.Preprocessing
             var l_基準配列文字 = p_基準配列.ToCharArray();
             var l_比較配列文字 = p_比較配列.ToCharArray();
             var l_訂正数 = 0;
-            for (var i = 0; i < l_重なり.A_重なり長; i++)
+            for (var l_位置 = 0; l_位置 < l_重なり.A_重なり長; l_位置++)
             {
-                var l_位置1 = l_開始1 + i;
-                var l_位置2RC = l_開始2RC + i;
+                var l_位置1 = l_開始1 + l_位置;
+                var l_位置2RC = l_開始2RC + l_位置;
                 var l_塩基1 = l_塩基列1[l_位置1];
                 var l_塩基2RC = l_塩基列2RC[l_位置2RC];
                 if (l_塩基1 == l_塩基2RC || l_塩基1 == Consts.無効な塩基 || l_塩基2RC == Consts.無効な塩基)
@@ -432,11 +432,11 @@ namespace Tsumiki.Cores.Preprocessing
                 using var l_書き込み2 = new FastqWriter(p_出力先2);
                 foreach (var l_バッチ in p_受け取り元.GetConsumingEnumerable(p_中断.Token))
                 {
-                    for (var i = 0; i < l_バッチ.A_件数; i++)
+                    for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
-                        var l_結果 = l_バッチ.A_結果群[i];
-                        l_書き込み1.V_書き込み(l_バッチ.A_順リードID群[i], l_結果.A_順リード配列, l_結果.A_順リード品質);
-                        l_書き込み2.V_書き込み(l_バッチ.A_逆リードID群[i], l_結果.A_逆リード配列, l_結果.A_逆リード品質);
+                        var l_結果 = l_バッチ.A_結果群[l_件数の番号];
+                        l_書き込み1.V_書き込み(l_バッチ.A_順リードID群[l_件数の番号], l_結果.A_順リード配列, l_結果.A_順リード品質);
+                        l_書き込み2.V_書き込み(l_バッチ.A_逆リードID群[l_件数の番号], l_結果.A_逆リード配列, l_結果.A_逆リード品質);
                     }
                 }
             }
@@ -463,10 +463,10 @@ namespace Tsumiki.Cores.Preprocessing
         private static int Get_不一致数_語単位(PackedBases p_詰め1, PackedBases p_詰め2, int p_開始1, int p_開始2, int p_重なり長, int p_許容不一致数)
         {
             var l_不一致数 = 0;
-            for (var i = 0; i < p_重なり長; i += Consts.ワードあたりの塩基数)
+            for (var l_位置 = 0; l_位置 < p_重なり長; l_位置 += Consts.ワードあたりの塩基数)
             {
-                var l_今回 = Math.Min(Consts.ワードあたりの塩基数, p_重なり長 - i);
-                l_不一致数 += PackedBases.Get_不一致数(p_詰め1.Get_窓(p_開始1 + i), p_詰め2.Get_窓(p_開始2 + i), l_今回);
+                var l_今回 = Math.Min(Consts.ワードあたりの塩基数, p_重なり長 - l_位置);
+                l_不一致数 += PackedBases.Get_不一致数(p_詰め1.Get_窓(p_開始1 + l_位置), p_詰め2.Get_窓(p_開始2 + l_位置), l_今回);
                 if (l_不一致数 > p_許容不一致数)
                 {
                     return l_不一致数;
@@ -489,9 +489,9 @@ namespace Tsumiki.Cores.Preprocessing
         private static int Get_不一致数_1塩基ずつ(byte[] p_塩基列1, byte[] p_塩基列2RC, int p_開始1, int p_開始2, int p_重なり長, int p_許容不一致数)
         {
             var l_不一致数 = 0;
-            for (var i = 0; i < p_重なり長; i++)
+            for (var l_位置 = 0; l_位置 < p_重なり長; l_位置++)
             {
-                if (p_塩基列1[p_開始1 + i] != p_塩基列2RC[p_開始2 + i])
+                if (p_塩基列1[p_開始1 + l_位置] != p_塩基列2RC[p_開始2 + l_位置])
                 {
                     l_不一致数++;
                     if (l_不一致数 > p_許容不一致数)

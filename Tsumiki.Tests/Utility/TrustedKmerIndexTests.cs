@@ -173,7 +173,7 @@ namespace Tsumiki.Tests.Utility
             var l_inserted = V_変換_塩基ID列(C_塩基配列_ACGTACGT);
             var l_revComp = V_変換_塩基ID列(Util.V_逆相補(C_塩基配列_ACGTACGT));
             var l_neverInserted = V_変換_塩基ID列(C_塩基配列_TTTTTTTT);
-            for (var i = 0; i < 5; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 5; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_inserted.AsSpan());
             }
@@ -216,12 +216,12 @@ namespace Tsumiki.Tests.Utility
             using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_forward = V_変換_塩基ID列(C_塩基配列_ACGTACGT);
             var l_revComp = V_変換_塩基ID列(Util.V_逆相補(C_塩基配列_ACGTACGT));
-            for (var i = 0; i < 3; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 3; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_forward.AsSpan());
             }
 
-            for (var i = 0; i < 2; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 2; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_revComp.AsSpan());
             }
@@ -270,12 +270,12 @@ namespace Tsumiki.Tests.Utility
             var l_inserted = V_変換_塩基ID列(l_配列);
             var l_revComp = V_変換_塩基ID列(Util.V_逆相補(l_配列));
             var l_neverInserted = V_変換_塩基ID列(new string('T', p_k長));
-            for (var i = 0; i < 3; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 3; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_inserted.AsSpan());
             }
 
-            for (var i = 0; i < 2; i++)
+            for (var l_内側のインデックス = 0; l_内側のインデックス < 2; l_内側のインデックス++)
             {
                 l_インデックス.V_登録(l_revComp.AsSpan());
             }
@@ -411,10 +411,10 @@ namespace Tsumiki.Tests.Utility
             )
             {
                 var l_バイト列 = V_変換_塩基ID列(l_配列);
-                for (var i = 0; i + p_k長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_k長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
-                    l_インデックス.V_登録(l_バイト列.AsSpan(i, p_k長));
-                    l_インデックス.V_登録(l_バイト列.AsSpan(i, p_k長));
+                    l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, p_k長));
+                    l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, p_k長));
                 }
             }
 
@@ -437,9 +437,9 @@ namespace Tsumiki.Tests.Utility
             var l_結果 = l_インデックス.Get_開始kmer一覧();
             Assert.NotEmpty(l_期待);
             Assert.Equal(l_期待.Count, l_結果.Count);
-            for (var i = 0; i < l_期待.Count; i++)
+            for (var l_期待の番号 = 0; l_期待の番号 < l_期待.Count; l_期待の番号++)
             {
-                Assert.Equal(l_期待[i], l_結果[i]);
+                Assert.Equal(l_期待[l_期待の番号], l_結果[l_期待の番号]);
             }
         }
 
@@ -479,11 +479,11 @@ namespace Tsumiki.Tests.Utility
             };
             var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
             var l_バイト列 = V_変換_塩基ID列(p_配列);
-            for (var i = 0; i + p_kmer長 <= l_バイト列.Length; i++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_kmer長 <= l_バイト列.Length; l_バイト列の位置++)
             {
                 for (var l_反復回数 = 0; l_反復回数 < 3; l_反復回数++)
                 {
-                    l_インデックス.V_登録(l_バイト列.AsSpan(i, p_kmer長));
+                    l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, p_kmer長));
                 }
             }
 

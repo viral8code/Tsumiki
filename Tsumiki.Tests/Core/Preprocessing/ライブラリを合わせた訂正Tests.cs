@@ -180,11 +180,11 @@ namespace Tsumiki.Tests.Core
             using var l_順 = new StreamWriter(p_順のパス);
             using var l_逆 = new StreamWriter(p_逆のパス);
             var l_誤り数 = 0;
-            for (var i = 0; i < p_ペア数; i++)
+            for (var l_ペア = 0; l_ペア < p_ペア数; l_ペア++)
             {
                 var l_断片 = p_ゲノム.Substring(p_乱数.Next(p_ゲノム.Length - C_断片長 + 1), C_断片長);
-                l_誤り数 += V_書く_リード(p_乱数, l_順, $"d{i}/1", l_断片[..C_リード長]);
-                l_誤り数 += V_書く_リード(p_乱数, l_逆, $"d{i}/2", Util.V_逆相補(l_断片[^C_リード長..]));
+                l_誤り数 += V_書く_リード(p_乱数, l_順, $"d{l_ペア}/1", l_断片[..C_リード長]);
+                l_誤り数 += V_書く_リード(p_乱数, l_逆, $"d{l_ペア}/2", Util.V_逆相補(l_断片[^C_リード長..]));
             }
 
             return l_誤り数;
@@ -202,10 +202,10 @@ namespace Tsumiki.Tests.Core
         {
             using var l_書き先 = new StreamWriter(p_パス);
             List<string> l_正解 = [];
-            for (var i = 0; i < p_本数; i++)
+            for (var l_本数の番号 = 0; l_本数の番号 < p_本数; l_本数の番号++)
             {
                 var l_真の配列 = p_ゲノム.Substring(p_乱数.Next(p_ゲノム.Length - C_リード長 + 1), C_リード長);
-                _ = V_書く_リード(p_乱数, l_書き先, $"s{i}", l_真の配列);
+                _ = V_書く_リード(p_乱数, l_書き先, $"s{l_本数の番号}", l_真の配列);
                 l_正解.Add(l_真の配列);
             }
 
@@ -251,14 +251,14 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(p_正解.Count, l_訂正済み.Count);
             var l_誤り数 = 0;
             var l_直った数 = 0;
-            for (var i = 0; i < p_正解.Count; i++)
+            for (var l_正解の番号 = 0; l_正解の番号 < p_正解.Count; l_正解の番号++)
             {
-                for (var j = 0; j < p_正解[i].Length; j++)
+                for (var l_インデックス = 0; l_インデックス < p_正解[l_正解の番号].Length; l_インデックス++)
                 {
-                    if (l_元[i][j] != p_正解[i][j])
+                    if (l_元[l_正解の番号][l_インデックス] != p_正解[l_正解の番号][l_インデックス])
                     {
                         l_誤り数++;
-                        l_直った数 += l_訂正済み[i][j] == p_正解[i][j] ? 1 : 0;
+                        l_直った数 += l_訂正済み[l_正解の番号][l_インデックス] == p_正解[l_正解の番号][l_インデックス] ? 1 : 0;
                     }
                 }
             }

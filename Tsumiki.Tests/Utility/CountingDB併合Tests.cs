@@ -181,7 +181,7 @@ namespace Tsumiki.Tests.Utility
             var l_期待 = new Dictionary<(UInt128, UInt128), ulong>();
             var l_ビット数 = 2 * p_k長;
             using var l_数え = new CountingDB(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            for (var i = 0; i < p_登録数; i++)
+            for (var l_登録 = 0; l_登録 < p_登録数; l_登録++)
             {
                 var l_種 = (ulong)l_乱数.Next(p_種類数);
                 var l_下位 = (UInt128)(l_種 * 0x9E37_79B9_7F4A_7C15UL) | ((UInt128)l_種 << 64);
@@ -251,7 +251,7 @@ namespace Tsumiki.Tests.Utility
             var l_種類群 = Enumerable.Range(0, p_種類数).Select(_ => Enumerable.Range(0, p_k長).Select(_ => (byte)l_乱数.Next(1, 5)).ToArray()).ToList();
             var l_期待 = new Dictionary<string, ulong>();
             using var l_数え = new CountingDB(this._作業ディレクトリ, p_k長);
-            for (var i = 0; i < p_登録数; i++)
+            for (var l_登録 = 0; l_登録 < p_登録数; l_登録++)
             {
                 var l_kmer = l_種類群[l_乱数.Next(p_種類数)];
                 l_数え.V_登録(l_kmer);
@@ -286,9 +286,9 @@ namespace Tsumiki.Tests.Utility
         private static byte[] Get_素朴なパック(byte[] p_kmer)
         {
             var l_結果 = new byte[(p_kmer.Length + 3) / 4];
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                l_結果[i / 4] |= (byte)((p_kmer[i] - 1) << (2 * (3 - (i % 4))));
+                l_結果[l_kmerの位置 / 4] |= (byte)((p_kmer[l_kmerの位置] - 1) << (2 * (3 - (l_kmerの位置 % 4))));
             }
 
             return l_結果;

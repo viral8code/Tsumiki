@@ -53,11 +53,11 @@ namespace Tsumiki.Tests.Core
             {
                 l_unitig配列.Add(l_配列);
                 l_unitig配列.Add(Util.V_逆相補(l_配列));
-                for (var i = p_k長; i <= l_配列.Length; i++)
+                for (var l_配列の位置 = p_k長; l_配列の位置 <= l_配列.Length; l_配列の位置++)
                 {
-                    var l_キー = new KmerKey(l_配列.AsSpan(i - p_k長, p_k長));
-                    V_登録(l_kmer辞書, l_キー, l_ID, i - p_k長);
-                    V_登録(l_kmer辞書, l_キー.Get_逆相補(), -l_ID, l_配列.Length - i);
+                    var l_キー = new KmerKey(l_配列.AsSpan(l_配列の位置 - p_k長, p_k長));
+                    V_登録(l_kmer辞書, l_キー, l_ID, l_配列の位置 - p_k長);
+                    V_登録(l_kmer辞書, l_キー.Get_逆相補(), -l_ID, l_配列.Length - l_配列の位置);
                 }
 
                 l_ID++;

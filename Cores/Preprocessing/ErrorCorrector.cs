@@ -180,9 +180,9 @@ namespace Tsumiki.Cores.Preprocessing
                     var l_窓開始 = Math.Max(0, l_位置 - p_k長 + 1);
                     var l_窓終了 = Math.Min(l_窓数 - 1, l_位置);
                     var l_Has未信頼窓 = false;
-                    for (var w = l_窓開始; w <= l_窓終了; w++)
+                    for (var l_窓 = l_窓開始; l_窓 <= l_窓終了; l_窓++)
                     {
-                        if (!l_信頼状況[w])
+                        if (!l_信頼状況[l_窓])
                         {
                             l_Has未信頼窓 = true;
                             break;
@@ -258,12 +258,12 @@ namespace Tsumiki.Cores.Preprocessing
                     {
                         l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_度数: p_度数, p_部分表: p_部分表);
                     });
-                    for (var i = 0; i < l_バッチ.A_件数; i++)
+                    for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
-                        if (l_バッチ.A_結果群[i].A_訂正数 > 0)
+                        if (l_バッチ.A_結果群[l_件数の番号].A_訂正数 > 0)
                         {
                             l_訂正されたリード数++;
-                            l_総訂正塩基数 += l_バッチ.A_結果群[i].A_訂正数;
+                            l_総訂正塩基数 += l_バッチ.A_結果群[l_件数の番号].A_訂正数;
                         }
                     }
 
@@ -342,15 +342,15 @@ namespace Tsumiki.Cores.Preprocessing
                 using var l_書き込み = new FastqWriter(p_出力パス);
                 foreach (var l_バッチ in p_受け取り元.GetConsumingEnumerable(p_中断.Token))
                 {
-                    for (var i = 0; i < l_バッチ.A_件数; i++)
+                    for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
-                        l_書き込み.V_書き込み(l_バッチ.A_ID群[i], string.Create(l_バッチ.A_結果群[i].A_塩基列.Length, l_バッチ.A_結果群[i].A_塩基列, static (l_文字, l_塩基列) =>
+                        l_書き込み.V_書き込み(l_バッチ.A_ID群[l_件数の番号], string.Create(l_バッチ.A_結果群[l_件数の番号].A_塩基列.Length, l_バッチ.A_結果群[l_件数の番号].A_塩基列, static (l_文字, l_塩基列) =>
                         {
-                            for (var j = 0; j < l_塩基列.Length; j++)
+                            for (var l_塩基列の位置 = 0; l_塩基列の位置 < l_塩基列.Length; l_塩基列の位置++)
                             {
-                                l_文字[j] = Util.Get_塩基文字(l_塩基列[j]);
+                                l_文字[l_塩基列の位置] = Util.Get_塩基文字(l_塩基列[l_塩基列の位置]);
                             }
-                        }), l_バッチ.A_クオリティ群[i]);
+                        }), l_バッチ.A_クオリティ群[l_件数の番号]);
                     }
                 }
             }
@@ -414,9 +414,9 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 l_未信頼累積[0] = 0;
-                for (var w = 0; w < l_窓数; w++)
+                for (var l_窓 = 0; l_窓 < l_窓数; l_窓++)
                 {
-                    l_未信頼累積[w + 1] = l_未信頼累積[w] + (l_信頼状況[w] ? 0 : 1);
+                    l_未信頼累積[l_窓 + 1] = l_未信頼累積[l_窓] + (l_信頼状況[l_窓] ? 0 : 1);
                 }
 
                 if (l_未信頼累積[l_窓数] == 0)
@@ -434,9 +434,9 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_最良位置 = -1;
                 byte l_最良塩基 = 0;
                 var l_最良改善数 = 0;
-                for (var i = 0; i < l_候補数; i++)
+                for (var l_インデックス = 0; l_インデックス < l_候補数; l_インデックス++)
                 {
-                    var l_位置 = l_順番[i];
+                    var l_位置 = l_順番[l_インデックス];
                     if (l_上限[l_位置] < l_最良改善数)
                     {
                         break;
@@ -605,15 +605,15 @@ namespace Tsumiki.Cores.Preprocessing
             const int l_部分長 = 部分kmerの表.C_部分長;
             var l_並び = 0u;
             var l_最後のN = -1;
-            for (var i = p_始め; i < p_終わり + l_部分長; i++)
+            for (var l_位置 = p_始め; l_位置 < p_終わり + l_部分長; l_位置++)
             {
-                if (p_塩基列[i] == Consts.無効な塩基)
+                if (p_塩基列[l_位置] == Consts.無効な塩基)
                 {
-                    l_最後のN = i;
+                    l_最後のN = l_位置;
                 }
 
-                l_並び = ((l_並び << 2) | (uint)Get_コドン(p_塩基列[i])) & 部分kmerの表.C_マスク;
-                var l_始まり = i - l_部分長 + 1;
+                l_並び = ((l_並び << 2) | (uint)Get_コドン(p_塩基列[l_位置])) & 部分kmerの表.C_マスク;
+                var l_始まり = l_位置 - l_部分長 + 1;
                 if (l_始まり >= p_始め)
                 {
                     p_部分の欠け[l_始まり] = l_最後のN >= l_始まり || !p_部分表.Has並び(l_並び);
@@ -640,22 +640,22 @@ namespace Tsumiki.Cores.Preprocessing
             UInt128 l_パック = 0;
             UInt128 l_逆相補 = 0;
             var l_無効数 = 0;
-            for (var i = p_始め; i < p_始め + p_k長; i++)
+            for (var l_位置 = p_始め; l_位置 < p_始め + p_k長; l_位置++)
             {
-                l_パック = ((l_パック << 2) | Get_コドン(p_塩基列[i])) & l_マスク;
-                l_逆相補 = (l_逆相補 >> 2) | (Get_相補コドン(p_塩基列[i]) << l_最上位への移動);
-                if (p_塩基列[i] == Consts.無効な塩基)
+                l_パック = ((l_パック << 2) | Get_コドン(p_塩基列[l_位置])) & l_マスク;
+                l_逆相補 = (l_逆相補 >> 2) | (Get_相補コドン(p_塩基列[l_位置]) << l_最上位への移動);
+                if (p_塩基列[l_位置] == Consts.無効な塩基)
                 {
                     l_無効数++;
                 }
             }
 
-            for (var w = p_始め; w <= p_終わり; w++)
+            for (var l_窓 = p_始め; l_窓 <= p_終わり; l_窓++)
             {
-                if (w > p_始め)
+                if (l_窓 > p_始め)
                 {
-                    var l_出る塩基 = p_塩基列[w - 1];
-                    var l_入る塩基 = p_塩基列[w + p_k長 - 1];
+                    var l_出る塩基 = p_塩基列[l_窓 - 1];
+                    var l_入る塩基 = p_塩基列[l_窓 + p_k長 - 1];
                     l_パック = ((l_パック << 2) | Get_コドン(l_入る塩基)) & l_マスク;
                     l_逆相補 = (l_逆相補 >> 2) | (Get_相補コドン(l_入る塩基) << l_最上位への移動);
                     if (l_出る塩基 == Consts.無効な塩基)
@@ -669,10 +669,10 @@ namespace Tsumiki.Cores.Preprocessing
                     }
                 }
 
-                p_パック[w] = l_パック;
-                p_逆相補[w] = l_逆相補;
-                p_無効数[w] = l_無効数;
-                p_信頼状況[w] = l_無効数 == 0 && Haskmer(p_kmerインデックス, p_k長, l_パック, l_逆相補);
+                p_パック[l_窓] = l_パック;
+                p_逆相補[l_窓] = l_逆相補;
+                p_無効数[l_窓] = l_無効数;
+                p_信頼状況[l_窓] = l_無効数 == 0 && Haskmer(p_kmerインデックス, p_k長, l_パック, l_逆相補);
             }
         }
 
@@ -699,9 +699,9 @@ namespace Tsumiki.Cores.Preprocessing
             var l_相補コドン = Get_相補コドン(p_候補);
             var l_改善数 = 0;
             p_Is打ち切り = false;
-            for (var w = p_窓開始; w <= p_窓終了; w++)
+            for (var l_窓 = p_窓開始; l_窓 <= p_窓終了; l_窓++)
             {
-                var l_残りの上界 = p_未信頼累積[p_窓終了 + 1] - p_未信頼累積[w];
+                var l_残りの上界 = p_未信頼累積[p_窓終了 + 1] - p_未信頼累積[l_窓];
                 if (l_改善数 + l_残りの上界 <= p_最良改善数)
                 {
                     p_Is打ち切り = true;
@@ -709,25 +709,25 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 bool l_Is信頼可能;
-                if (p_無効数[w] > 0)
+                if (p_無効数[l_窓] > 0)
                 {
                     l_Is信頼可能 = false;
                 }
                 else
                 {
-                    var l_窓内の位置 = p_位置 - w;
+                    var l_窓内の位置 = p_位置 - l_窓;
                     var l_移動 = 2 * (p_k長 - 1 - l_窓内の位置);
                     var l_逆相補の移動 = 2 * l_窓内の位置;
-                    var l_パック = (p_パック[w] & ~((UInt128)3 << l_移動)) | (l_コドン << l_移動);
-                    var l_逆相補 = (p_逆相補[w] & ~((UInt128)3 << l_逆相補の移動)) | (l_相補コドン << l_逆相補の移動);
+                    var l_パック = (p_パック[l_窓] & ~((UInt128)3 << l_移動)) | (l_コドン << l_移動);
+                    var l_逆相補 = (p_逆相補[l_窓] & ~((UInt128)3 << l_逆相補の移動)) | (l_相補コドン << l_逆相補の移動);
                     l_Is信頼可能 = Haskmer(p_kmerインデックス, p_k長, l_パック, l_逆相補);
                 }
 
-                if (l_Is信頼可能 && !p_信頼状況[w])
+                if (l_Is信頼可能 && !p_信頼状況[l_窓])
                 {
                     l_改善数++;
                 }
-                else if (!l_Is信頼可能 && p_信頼状況[w])
+                else if (!l_Is信頼可能 && p_信頼状況[l_窓])
                 {
                     l_改善数--;
                 }
@@ -791,9 +791,9 @@ namespace Tsumiki.Cores.Preprocessing
         {
             var l_窓数 = p_塩基列.Length - p_k長 + 1;
             var l_信頼状況 = new bool[l_窓数];
-            for (var w = 0; w < l_窓数; w++)
+            for (var l_窓 = 0; l_窓 < l_窓数; l_窓++)
             {
-                l_信頼状況[w] = Is信頼窓(p_塩基列, w, p_k長, p_kmerインデックス);
+                l_信頼状況[l_窓] = Is信頼窓(p_塩基列, l_窓, p_k長, p_kmerインデックス);
             }
 
             return l_信頼状況;
@@ -809,9 +809,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>信頼できれば true</returns>
         private static bool Is信頼窓(byte[] p_塩基列, int p_窓開始, int p_k長, TrustedKmerIndex p_kmerインデックス)
         {
-            for (var i = p_窓開始; i < p_窓開始 + p_k長; i++)
+            for (var l_位置 = p_窓開始; l_位置 < p_窓開始 + p_k長; l_位置++)
             {
-                if (p_塩基列[i] == Consts.無効な塩基)
+                if (p_塩基列[l_位置] == Consts.無効な塩基)
                 {
                     return false;
                 }
@@ -837,14 +837,14 @@ namespace Tsumiki.Cores.Preprocessing
             var l_元の塩基 = p_塩基列[p_位置];
             p_塩基列[p_位置] = p_候補;
             var l_改善数 = 0;
-            for (var w = p_窓開始; w <= p_窓終了; w++)
+            for (var l_窓 = p_窓開始; l_窓 <= p_窓終了; l_窓++)
             {
-                var l_Is信頼可能 = Is信頼窓(p_塩基列, w, p_k長, p_kmerインデックス);
-                if (l_Is信頼可能 && !p_置換前の信頼状況[w])
+                var l_Is信頼可能 = Is信頼窓(p_塩基列, l_窓, p_k長, p_kmerインデックス);
+                if (l_Is信頼可能 && !p_置換前の信頼状況[l_窓])
                 {
                     l_改善数++;
                 }
-                else if (!l_Is信頼可能 && p_置換前の信頼状況[w])
+                else if (!l_Is信頼可能 && p_置換前の信頼状況[l_窓])
                 {
                     l_改善数--;
                 }

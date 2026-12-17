@@ -911,10 +911,10 @@ namespace Tsumiki.Cores.Output
             V_追加(l_文, C_JSON書式_circular_replicons, p_環状本数);
             V_追加(l_文, C_JSON書式_unresolved_gaps, p_未解決ギャップ数);
             _ = l_文.AppendLine(C_JSON書式_checks);
-            for (var i = 0; i < p_判定.A_検査項目.Count; i++)
+            for (var l_検査項目の番号 = 0; l_検査項目の番号 < p_判定.A_検査項目.Count; l_検査項目の番号++)
             {
-                var l_項目 = p_判定.A_検査項目[i];
-                var l_末尾 = i == p_判定.A_検査項目.Count - 1 ? string.Empty : C_区切り;
+                var l_項目 = p_判定.A_検査項目[l_検査項目の番号];
+                var l_末尾 = l_検査項目の番号 == p_判定.A_検査項目.Count - 1 ? string.Empty : C_区切り;
                 V_追加(l_文, C_JSON行書式_name, Get_文字列(l_項目.A_キー), Get_文字列(CompletenessValidator.Get_判定コード(l_項目.A_判定)), Get_文字列(l_項目.A_内訳), l_末尾);
             }
 
@@ -1200,10 +1200,10 @@ namespace Tsumiki.Cores.Output
         private static void V_追加_フェーズ計測(StringBuilder p_文, IReadOnlyList<フェーズ計測> p_フェーズ計測)
         {
             _ = p_文.AppendLine(C_JSON書式_phase_timings);
-            for (var i = 0; i < p_フェーズ計測.Count; i++)
+            for (var l_フェーズ計測の番号 = 0; l_フェーズ計測の番号 < p_フェーズ計測.Count; l_フェーズ計測の番号++)
             {
-                var l_計測 = p_フェーズ計測[i];
-                var l_末尾 = i == p_フェーズ計測.Count - 1 ? string.Empty : C_区切り;
+                var l_計測 = p_フェーズ計測[l_フェーズ計測の番号];
+                var l_末尾 = l_フェーズ計測の番号 == p_フェーズ計測.Count - 1 ? string.Empty : C_区切り;
                 V_追加(p_文, C_JSON行書式_stage, Get_文字列(l_計測.A_工程), Get_数値(l_計測.A_経過秒), Get_数値(l_計測.A_CPU秒), Get_数値(l_計測.A_確保MB), Get_数値(l_計測.A_ワーキングセットMB), Get_数値(l_計測.A_ピークワーキングセットMB), l_計測.A_世代2回収回数, l_末尾);
             }
 
@@ -1292,10 +1292,10 @@ namespace Tsumiki.Cores.Output
             }
 
             _ = p_文.AppendLine(C_JSON書式_circular_closure_区切りなし);
-            for (var i = 0; i < p_閉鎖検証.Count; i++)
+            for (var l_閉鎖検証の番号 = 0; l_閉鎖検証の番号 < p_閉鎖検証.Count; l_閉鎖検証の番号++)
             {
-                var l_検証 = p_閉鎖検証[i];
-                var l_末尾 = i == p_閉鎖検証.Count - 1 ? string.Empty : C_区切り;
+                var l_検証 = p_閉鎖検証[l_閉鎖検証の番号];
+                var l_末尾 = l_閉鎖検証の番号 == p_閉鎖検証.Count - 1 ? string.Empty : C_区切り;
                 V_追加(p_文, C_JSON行書式_id, Get_文字列(l_検証.A_配列ID), l_検証.A_長さ, l_検証.A_跨いだリード数, l_検証.A_必要本数, l_検証.A_Has支持 ? C_JSON真 : C_JSON偽, l_末尾);
             }
 

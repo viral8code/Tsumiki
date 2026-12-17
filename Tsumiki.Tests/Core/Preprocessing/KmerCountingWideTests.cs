@@ -94,17 +94,17 @@ namespace Tsumiki.Tests.Core.Preprocessing
             var l_ゲノム = new string([..Enumerable.Range(0, 3_000).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
             var l_回文 = l_ゲノム[..150] + Util.V_逆相補_曖昧塩基あり(l_ゲノム[..150]);
             List<(string A_配列, string A_クオリティ)> l_リード群 = [];
-            for (var i = 0; i < 400; i++)
+            for (var l_インデックス = 0; l_インデックス < 400; l_インデックス++)
             {
                 var l_開始 = l_乱数.Next(l_ゲノム.Length - 250);
-                var l_配列 = (i % 7 == 0 ? l_回文 : l_ゲノム.Substring(l_開始, 250)).ToCharArray();
+                var l_配列 = (l_インデックス % 7 == 0 ? l_回文 : l_ゲノム.Substring(l_開始, 250)).ToCharArray();
                 var l_クオリティ = Enumerable.Repeat('I', l_配列.Length).ToArray();
-                if (i % 5 == 0)
+                if (l_インデックス % 5 == 0)
                 {
                     l_配列[l_乱数.Next(l_配列.Length)] = 'N';
                 }
 
-                if (i % 3 == 0)
+                if (l_インデックス % 3 == 0)
                 {
                     l_クオリティ[l_乱数.Next(l_配列.Length)] = '!';
                 }
@@ -122,11 +122,11 @@ namespace Tsumiki.Tests.Core.Preprocessing
             foreach (var (l_配列, l_クオリティ)in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                for (var i = 0; i + C_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    if (Enumerable.Range(i, C_k長).All(j => l_塩基列[j] != Consts.無効な塩基 && l_クオリティ[j] - 33 >= ConfigurationManager.A_実行時引数.A_クオリティカットオフ))
+                    if (Enumerable.Range(l_塩基列の位置, C_k長).All(j => l_塩基列[j] != Consts.無効な塩基 && l_クオリティ[j] - 33 >= ConfigurationManager.A_実行時引数.A_クオリティカットオフ))
                     {
-                        l_窓.V_登録(l_塩基列.AsSpan(i, C_k長));
+                        l_窓.V_登録(l_塩基列.AsSpan(l_塩基列の位置, C_k長));
                     }
                 }
             }
@@ -136,14 +136,14 @@ namespace Tsumiki.Tests.Core.Preprocessing
             foreach (var (l_配列, _)in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                for (var i = 0; i + C_k長 <= l_塩基列.Length; i++)
+                for (var l_塩基列の位置 = 0; l_塩基列の位置 + C_k長 <= l_塩基列.Length; l_塩基列の位置++)
                 {
-                    if (l_塩基列.AsSpan(i, C_k長).Contains(Consts.無効な塩基))
+                    if (l_塩基列.AsSpan(l_塩基列の位置, C_k長).Contains(Consts.無効な塩基))
                     {
                         continue;
                     }
 
-                    Assert.Equal(l_窓.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)), l_束.Get_カバレッジ(l_塩基列.AsSpan(i, C_k長)));
+                    Assert.Equal(l_窓.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_束.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
                 }
             }
         }

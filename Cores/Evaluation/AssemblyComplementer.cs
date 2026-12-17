@@ -187,9 +187,9 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_k長">k 長</param>
         private static void V_登録_kmer(HashSet<UInt128> p_集合, string p_配列, int p_k長)
         {
-            for (var i = 0; i + p_k長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= p_配列.Length; l_配列の位置++)
             {
-                if (KmerPacking.Is成功_正規化パック(p_配列, i, p_k長, out var l_鍵))
+                if (KmerPacking.Is成功_正規化パック(p_配列, l_配列の位置, p_k長, out var l_鍵))
                 {
                     _ = p_集合.Add(l_鍵);
                 }
@@ -207,9 +207,9 @@ namespace Tsumiki.Cores.Evaluation
         {
             var l_件数 = 0;
             var l_信頼 = 0;
-            for (var i = 0; i + p_k長 <= p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= p_配列.Length; l_配列の位置++)
             {
-                if (KmerPacking.Is成功_正規化パック(p_配列, i, p_k長, out var l_鍵))
+                if (KmerPacking.Is成功_正規化パック(p_配列, l_配列の位置, p_k長, out var l_鍵))
                 {
                     l_件数++;
                     l_信頼 += p_Is信頼(l_鍵) ? 1 : 0;

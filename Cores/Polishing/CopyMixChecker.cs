@@ -68,18 +68,18 @@ namespace Tsumiki.Cores.Polishing
         {
             var l_位置の集計 = p_集計群.Where(static x => !x.A_候補.A_Is票が割れた).ToDictionary(static x => (x.A_候補.A_配列番号, x.A_候補.A_位置));
             var l_結果群 = new 写しの見分けの結果[p_集計群.Count];
-            for (var i = 0; i < p_集計群.Count; i++)
+            for (var l_集計群の番号 = 0; l_集計群の番号 < p_集計群.Count; l_集計群の番号++)
             {
-                var l_集計 = p_集計群[i];
+                var l_集計 = p_集計群[l_集計群の番号];
                 if (l_集計.A_候補.A_Is票が割れた)
                 {
-                    l_結果群[i] = new 写しの見分けの結果(!l_集計.Is今の塩基が別の写しのリード(p_最少本数, p_最少占有率), -1);
+                    l_結果群[l_集計群の番号] = new 写しの見分けの結果(!l_集計.Is今の塩基が別の写しのリード(p_最少本数, p_最少占有率), -1);
                     continue;
                 }
 
                 if (!l_集計.Is別の写しのリード(p_最少本数))
                 {
-                    l_結果群[i] = new 写しの見分けの結果(false, -1);
+                    l_結果群[l_集計群の番号] = new 写しの見分けの結果(false, -1);
                     continue;
                 }
 
@@ -93,7 +93,7 @@ namespace Tsumiki.Cores.Polishing
                     }
                 }
 
-                l_結果群[i] = new 写しの見分けの結果(l_揃わない候補の位置 < 0, l_揃わない候補の位置);
+                l_結果群[l_集計群の番号] = new 写しの見分けの結果(l_揃わない候補の位置 < 0, l_揃わない候補の位置);
             }
 
             return l_結果群;

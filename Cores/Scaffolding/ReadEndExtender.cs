@@ -114,11 +114,11 @@ namespace Tsumiki.Cores.Scaffolding
         {
             p_伸ばした塩基数 = 0;
             var l_片の始め = 0;
-            for (var i = p_配列.Length - 1; i >= 0; i--)
+            for (var l_配列の位置 = p_配列.Length - 1; l_配列の位置 >= 0; l_配列の位置--)
             {
-                if (Util.Isギャップ文字(p_配列[i]))
+                if (Util.Isギャップ文字(p_配列[l_配列の位置]))
                 {
-                    l_片の始め = i + 1;
+                    l_片の始め = l_配列の位置 + 1;
                     break;
                 }
             }
@@ -156,16 +156,16 @@ namespace Tsumiki.Cores.Scaffolding
         private static string Get_合意(List<string> p_続き群)
         {
             var l_合意 = new StringBuilder();
-            for (var j = 0; ; j++)
+            for (var l_インデックス = 0; ; l_インデックス++)
             {
                 var l_数 = new int[Consts.塩基文字.Length];
                 var l_候補数 = 0;
                 foreach (var l_続き in p_続き群)
                 {
-                    if (l_続き.Length > j)
+                    if (l_続き.Length > l_インデックス)
                     {
                         l_候補数++;
-                        var l_番号 = Consts.塩基文字.IndexOf(l_続き[j]);
+                        var l_番号 = Consts.塩基文字.IndexOf(l_続き[l_インデックス]);
                         if (l_番号 >= 0)
                         {
                             l_数[l_番号]++;
@@ -179,11 +179,11 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 var l_最多 = 0;
-                for (var k = 1; k < l_数.Length; k++)
+                for (var l_数の番号 = 1; l_数の番号 < l_数.Length; l_数の番号++)
                 {
-                    if (l_数[k] > l_数[l_最多])
+                    if (l_数[l_数の番号] > l_数[l_最多])
                     {
-                        l_最多 = k;
+                        l_最多 = l_数の番号;
                     }
                 }
 

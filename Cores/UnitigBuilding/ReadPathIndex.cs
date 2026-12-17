@@ -58,9 +58,9 @@ namespace Tsumiki.Cores.UnitigBuilding
             foreach (var (l_キー, l_件数) in p_集計)
             {
                 var l_頂点列 = new int[l_キー.A_頂点列.Length];
-                for (var i = 0; i < l_頂点列.Length; i++)
+                for (var l_頂点列の番号 = 0; l_頂点列の番号 < l_頂点列.Length; l_頂点列の番号++)
                 {
-                    l_頂点列[i] = ContigMaker.Get_頂点番号(l_キー.A_頂点列[i]);
+                    l_頂点列[l_頂点列の番号] = ContigMaker.Get_頂点番号(l_キー.A_頂点列[l_頂点列の番号]);
                 }
 
                 l_索引.V_追加(l_頂点列, l_件数);
@@ -78,10 +78,10 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_長さ = p_符号付きID列.Length;
             var l_Is逆鎖採用 = false;
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                var l_順 = p_符号付きID列[i];
-                var l_逆 = -p_符号付きID列[l_長さ - 1 - i];
+                var l_順 = p_符号付きID列[l_位置];
+                var l_逆 = -p_符号付きID列[l_長さ - 1 - l_位置];
                 if (l_順 != l_逆)
                 {
                     l_Is逆鎖採用 = l_逆 < l_順;
@@ -90,9 +90,9 @@ namespace Tsumiki.Cores.UnitigBuilding
             }
 
             var l_結果 = new int[l_長さ];
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                l_結果[i] = l_Is逆鎖採用 ? -p_符号付きID列[l_長さ - 1 - i] : p_符号付きID列[i];
+                l_結果[l_位置] = l_Is逆鎖採用 ? -p_符号付きID列[l_長さ - 1 - l_位置] : p_符号付きID列[l_位置];
             }
 
             return l_結果;
@@ -108,9 +108,9 @@ namespace Tsumiki.Cores.UnitigBuilding
             var l_番号 = this._経路.Count;
             this._経路.Add(p_頂点列);
             this._件数.Add(p_件数);
-            foreach (var v in p_頂点列)
+            foreach (var l_頂点 in p_頂点列)
             {
-                this.V_登録_unitig別(v >> 1, l_番号);
+                this.V_登録_unitig別(l_頂点 >> 1, l_番号);
             }
         }
 
@@ -128,9 +128,9 @@ namespace Tsumiki.Cores.UnitigBuilding
             }
 
             var l_逆部分列 = l_長さ <= 64 ? stackalloc int[l_長さ] : new int[l_長さ];
-            for (var i = 0; i < l_長さ; i++)
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
             {
-                l_逆部分列[i] = p_部分列[l_長さ - 1 - i] ^ 1;
+                l_逆部分列[l_位置] = p_部分列[l_長さ - 1 - l_位置] ^ 1;
             }
 
             var l_合計 = 0UL;
@@ -157,23 +157,23 @@ namespace Tsumiki.Cores.UnitigBuilding
         public int? Get_優勢な行き先(IReadOnlyList<int> p_上流, IReadOnlyList<int> p_候補, decimal p_優勢閾値, ulong p_最小証拠数)
         {
             var l_部分列 = new int[p_上流.Count + 1];
-            for (var i = 0; i < p_上流.Count; i++)
+            for (var l_上流の番号 = 0; l_上流の番号 < p_上流.Count; l_上流の番号++)
             {
-                l_部分列[i] = p_上流[i];
+                l_部分列[l_上流の番号] = p_上流[l_上流の番号];
             }
 
             var l_最良 = -1;
             var l_最良件数 = 0UL;
             var l_合計 = 0UL;
             var l_Is同点 = false;
-            foreach (var w in p_候補)
+            foreach (var l_窓 in p_候補)
             {
-                l_部分列[^1] = w;
+                l_部分列[^1] = l_窓;
                 var l_件数 = this.Get_出現数(l_部分列);
                 l_合計 += l_件数;
                 if (l_件数 > l_最良件数)
                 {
-                    (l_最良, l_最良件数, l_Is同点) = (w, l_件数, false);
+                    (l_最良, l_最良件数, l_Is同点) = (l_窓, l_件数, false);
                 }
                 else if (l_件数 == l_最良件数 && l_件数 > 0UL)
                 {
@@ -259,10 +259,10 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_鎖長 = p_鎖.Count;
             var l_Is変更 = false;
-            for (var j = 0; j < p_経路.Length; j++)
+            for (var l_経路の番号 = 0; l_経路の番号 < p_経路.Length; l_経路の番号++)
             {
-                var l_順位置 = Get_鎖内位置(p_鎖, p_経路[j]);
-                var l_逆位置 = Get_鎖内位置(p_鎖, p_経路[j] ^ 1);
+                var l_順位置 = Get_鎖内位置(p_鎖, p_経路[l_経路の番号]);
+                var l_逆位置 = Get_鎖内位置(p_鎖, p_経路[l_経路の番号] ^ 1);
                 if (l_順位置 < 0 && l_逆位置 < 0)
                 {
                     continue;
@@ -270,18 +270,18 @@ namespace Tsumiki.Cores.UnitigBuilding
 
                 var l_Is順 = l_順位置 >= 0;
                 var l_歩幅 = l_Is順 ? 1 : -1;
-                var l_開始 = j;
+                var l_開始 = l_経路の番号;
                 var l_開始位置 = l_Is順 ? l_順位置 : l_逆位置;
                 var l_現在位置 = l_開始位置;
-                while (j + 1 < p_経路.Length)
+                while (l_経路の番号 + 1 < p_経路.Length)
                 {
                     var l_次位置 = l_現在位置 + l_歩幅;
-                    if (l_次位置 < 0 || l_次位置 >= l_鎖長 || p_経路[j + 1] != (l_Is順 ? p_鎖[l_次位置] : p_鎖[l_次位置] ^ 1))
+                    if (l_次位置 < 0 || l_次位置 >= l_鎖長 || p_経路[l_経路の番号 + 1] != (l_Is順 ? p_鎖[l_次位置] : p_鎖[l_次位置] ^ 1))
                     {
                         break;
                     }
 
-                    j++;
+                    l_経路の番号++;
                     l_現在位置 = l_次位置;
                 }
 
@@ -290,12 +290,12 @@ namespace Tsumiki.Cores.UnitigBuilding
                 if (l_Is順)
                 {
                     l_入口 = l_開始位置 == 0 && l_開始 > 0 ? p_経路[l_開始 - 1] : null;
-                    l_出口 = l_現在位置 == l_鎖長 - 1 && j + 1 < p_経路.Length ? p_経路[j + 1] : null;
+                    l_出口 = l_現在位置 == l_鎖長 - 1 && l_経路の番号 + 1 < p_経路.Length ? p_経路[l_経路の番号 + 1] : null;
                 }
                 else
                 {
                     l_出口 = l_開始位置 == l_鎖長 - 1 && l_開始 > 0 ? p_経路[l_開始 - 1] ^ 1 : null;
-                    l_入口 = l_現在位置 == 0 && j + 1 < p_経路.Length ? p_経路[j + 1] ^ 1 : null;
+                    l_入口 = l_現在位置 == 0 && l_経路の番号 + 1 < p_経路.Length ? p_経路[l_経路の番号 + 1] ^ 1 : null;
                 }
 
                 var l_入口判定 = Get_側判定(l_入口, p_移す入口, p_入口群);
@@ -310,10 +310,10 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                for (var x = l_開始; x <= j; x++)
+                for (var l_インデックス = l_開始; l_インデックス <= l_経路の番号; l_インデックス++)
                 {
-                    var l_位置 = l_開始位置 + (l_歩幅 * (x - l_開始));
-                    p_経路[x] = l_Is順 ? p_複製鎖[l_位置] : p_複製鎖[l_位置] ^ 1;
+                    var l_位置 = l_開始位置 + (l_歩幅 * (l_インデックス - l_開始));
+                    p_経路[l_インデックス] = l_Is順 ? p_複製鎖[l_位置] : p_複製鎖[l_位置] ^ 1;
                 }
 
                 l_Is変更 = true;
@@ -330,11 +330,11 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <returns>含まれなければ -1</returns>
         private static int Get_鎖内位置(IReadOnlyList<int> p_鎖, int p_頂点)
         {
-            for (var i = 0; i < p_鎖.Count; i++)
+            for (var l_鎖の番号 = 0; l_鎖の番号 < p_鎖.Count; l_鎖の番号++)
             {
-                if (p_鎖[i] == p_頂点)
+                if (p_鎖[l_鎖の番号] == p_頂点)
                 {
-                    return i;
+                    return l_鎖の番号;
                 }
             }
 

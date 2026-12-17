@@ -56,26 +56,26 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_先読み塩基数 = Math.Max(p_インサートサイズ, 1) * C_先読み倍率;
             var l_確定数 = 0;
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                if (p_結合[v] != -1)
+                if (p_結合[l_頂点] != -1)
                 {
                     continue;
                 }
 
-                if (p_グラフ.A_出辺[v].Count == 0)
+                if (p_グラフ.A_出辺[l_頂点].Count == 0)
                 {
                     continue;
                 }
 
-                var l_足場 = Get_足場(v, p_unitig配列, p_結合, p_インサートサイズ, p_コピー数);
+                var l_足場 = Get_足場(l_頂点, p_unitig配列, p_結合, p_インサートサイズ, p_コピー数);
                 if (l_足場.Count == 0)
                 {
                     continue;
                 }
 
-                var l_経路先 = Get_経路で優勢な1歩(p_経路索引, p_グラフ, p_unitig配列, v, p_結合, p_コピー数, p_インサートサイズ, p_優勢閾値, p_最小証拠数);
-                var l_最良 = Get_最良1歩(p_グラフ, p_unitig配列, v, l_足場, p_ペア連結, p_コピー数, l_先読み塩基数, p_優勢閾値, p_最小証拠数, p_較正器, p_コピー数区間);
+                var l_経路先 = Get_経路で優勢な1歩(p_経路索引, p_グラフ, p_unitig配列, l_頂点, p_結合, p_コピー数, p_インサートサイズ, p_優勢閾値, p_最小証拠数);
+                var l_最良 = Get_最良1歩(p_グラフ, p_unitig配列, l_頂点, l_足場, p_ペア連結, p_コピー数, l_先読み塩基数, p_優勢閾値, p_最小証拠数, p_較正器, p_コピー数区間);
                 if (l_経路先 is not null && l_最良 is not null && l_経路先 != l_最良)
                 {
                     continue;
@@ -86,12 +86,12 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                if (p_結合[l_選択 ^ 1] != -1 || p_結合[l_選択] == (v ^ 1))
+                if (p_結合[l_選択 ^ 1] != -1 || p_結合[l_選択] == (l_頂点 ^ 1))
                 {
                     continue;
                 }
 
-                if (!p_グラフ.Is構造上一意な辺(v, l_選択) && (!p_グラフ.Is通過可能(p_コピー数, v, p_unitig配列) || !p_グラフ.Is通過可能(p_コピー数, l_選択 ^ 1, p_unitig配列)))
+                if (!p_グラフ.Is構造上一意な辺(l_頂点, l_選択) && (!p_グラフ.Is通過可能(p_コピー数, l_頂点, p_unitig配列) || !p_グラフ.Is通過可能(p_コピー数, l_選択 ^ 1, p_unitig配列)))
                 {
                     continue;
                 }
@@ -101,8 +101,8 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                p_結合[v] = l_選択;
-                p_結合[l_選択 ^ 1] = v ^ 1;
+                p_結合[l_頂点] = l_選択;
+                p_結合[l_選択 ^ 1] = l_頂点 ^ 1;
                 l_確定数 += 2;
             }
 

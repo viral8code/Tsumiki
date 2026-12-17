@@ -150,14 +150,14 @@ namespace Tsumiki.Tests.Core
         private static void V_確認_同じ(IReadOnlyList<引き継ぎ配列> p_期待, IReadOnlyList<引き継ぎ配列> p_実際)
         {
             Assert.Equal(p_期待.Count, p_実際.Count);
-            for (var i = 0; i < p_期待.Count; i++)
+            for (var l_期待の番号 = 0; l_期待の番号 < p_期待.Count; l_期待の番号++)
             {
-                Assert.Equal(p_期待[i].A_配列, p_実際[i].A_配列);
-                Assert.Equal(p_期待[i].A_カバレッジ, p_実際[i].A_カバレッジ);
-                Assert.Equal(p_期待[i].A_k長, p_実際[i].A_k長);
-                Assert.Equal(p_期待[i].A_Is確定経路, p_実際[i].A_Is確定経路);
-                Assert.Equal(p_期待[i].A_分岐の継ぎ目位置, p_実際[i].A_分岐の継ぎ目位置);
-                Assert.Equal(p_期待[i].A_未観測の連続範囲, p_実際[i].A_未観測の連続範囲);
+                Assert.Equal(p_期待[l_期待の番号].A_配列, p_実際[l_期待の番号].A_配列);
+                Assert.Equal(p_期待[l_期待の番号].A_カバレッジ, p_実際[l_期待の番号].A_カバレッジ);
+                Assert.Equal(p_期待[l_期待の番号].A_k長, p_実際[l_期待の番号].A_k長);
+                Assert.Equal(p_期待[l_期待の番号].A_Is確定経路, p_実際[l_期待の番号].A_Is確定経路);
+                Assert.Equal(p_期待[l_期待の番号].A_分岐の継ぎ目位置, p_実際[l_期待の番号].A_分岐の継ぎ目位置);
+                Assert.Equal(p_期待[l_期待の番号].A_未観測の連続範囲, p_実際[l_期待の番号].A_未観測の連続範囲);
             }
         }
 

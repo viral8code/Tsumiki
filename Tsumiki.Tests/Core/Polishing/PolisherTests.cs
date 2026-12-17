@@ -563,9 +563,9 @@ namespace Tsumiki.Tests.Core
             var l_品質 = new string('I', p_リード長);
             using var l_書き込み = new StreamWriter(l_パス);
             var l_番号 = 0;
-            for (var i = p_開始; i + p_リード長 <= l_終了; i += p_刻み)
+            for (var l_位置 = p_開始; l_位置 + p_リード長 <= l_終了; l_位置 += p_刻み)
             {
-                var l_配列 = p_真の配列.Substring(i, p_リード長);
+                var l_配列 = p_真の配列.Substring(l_位置, p_リード長);
                 if (l_番号 % 2 == 1)
                 {
                     l_配列 = Util.V_逆相補(l_配列);
@@ -596,9 +596,9 @@ namespace Tsumiki.Tests.Core
             var l_番号 = 0;
             foreach (var (l_開始, l_終了) in p_範囲群)
             {
-                for (var i = l_開始; i + p_リード長 <= l_終了; i += p_刻み)
+                for (var l_位置 = l_開始; l_位置 + p_リード長 <= l_終了; l_位置 += p_刻み)
                 {
-                    var l_配列 = p_真の配列.Substring(i, p_リード長);
+                    var l_配列 = p_真の配列.Substring(l_位置, p_リード長);
                     if (l_番号 % 2 == 1)
                     {
                         l_配列 = Util.V_逆相補(l_配列);
@@ -628,9 +628,9 @@ namespace Tsumiki.Tests.Core
             var l_番号 = 0;
             foreach (var (l_配列, l_刻み, l_開始, l_終了) in p_範囲群)
             {
-                for (var i = l_開始; i + p_リード長 <= l_終了; i += l_刻み)
+                for (var l_位置 = l_開始; l_位置 + p_リード長 <= l_終了; l_位置 += l_刻み)
                 {
-                    var l_リード = l_配列.Substring(i, p_リード長);
+                    var l_リード = l_配列.Substring(l_位置, p_リード長);
                     if (l_番号 % 2 == 1)
                     {
                         l_リード = Util.V_逆相補(l_リード);

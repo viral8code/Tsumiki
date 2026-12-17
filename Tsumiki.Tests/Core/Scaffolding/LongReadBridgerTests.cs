@@ -633,9 +633,9 @@ namespace Tsumiki.Tests.Core
             var l_D = V_生成_配列(C_錨長, 104);
             var l_R1 = V_生成_配列(C_反復長, 105);
             var l_文字 = l_R1.ToCharArray();
-            for (var i = 50; i < l_文字.Length; i += 100)
+            for (var l_文字の位置 = 50; l_文字の位置 < l_文字.Length; l_文字の位置 += 100)
             {
-                l_文字[i] = Consts.塩基文字[(Consts.塩基文字.IndexOf(l_文字[i]) + 1) % 4];
+                l_文字[l_文字の位置] = Consts.塩基文字[(Consts.塩基文字.IndexOf(l_文字[l_文字の位置]) + 1) % 4];
             }
 
             var l_R2 = new string(l_文字);
@@ -672,9 +672,9 @@ namespace Tsumiki.Tests.Core
         {
             var l_長さ = (2 * LongReadBridger.C_確かめるkmerの片側の長さ) + 1;
             var l_集合 = new HashSet<string>();
-            for (var i = 0; i + l_長さ <= p_ゲノム.Length; i++)
+            for (var l_ゲノムの位置 = 0; l_ゲノムの位置 + l_長さ <= p_ゲノム.Length; l_ゲノムの位置++)
             {
-                _ = l_集合.Add(p_ゲノム.Substring(i, l_長さ));
+                _ = l_集合.Add(p_ゲノム.Substring(l_ゲノムの位置, l_長さ));
             }
 
             return x => l_集合.Contains(x) || l_集合.Contains(Util.V_逆相補_曖昧塩基あり(x));
@@ -754,9 +754,9 @@ namespace Tsumiki.Tests.Core
         private static List<string> V_覆うリード群(string p_ゲノム, int p_種)
         {
             var l_結果 = new List<string>();
-            for (var s = 0; s + C_覆うリード長 <= p_ゲノム.Length; s += C_覆うリードの間隔)
+            for (var l_ゲノムの位置 = 0; l_ゲノムの位置 + C_覆うリード長 <= p_ゲノム.Length; l_ゲノムの位置 += C_覆うリードの間隔)
             {
-                l_結果.Add(V_置換する(p_ゲノム.Substring(s, C_覆うリード長), p_種 + s));
+                l_結果.Add(V_置換する(p_ゲノム.Substring(l_ゲノムの位置, C_覆うリード長), p_種 + l_ゲノムの位置));
             }
 
             return l_結果;
@@ -784,11 +784,11 @@ namespace Tsumiki.Tests.Core
         {
             var l_乱数 = new Random(p_種);
             var l_文字 = p_配列.ToCharArray();
-            for (var i = 0; i < l_文字.Length; i++)
+            for (var l_文字の位置 = 0; l_文字の位置 < l_文字.Length; l_文字の位置++)
             {
                 if (l_乱数.NextDouble() < C_置換の割合)
                 {
-                    l_文字[i] = Consts.塩基文字[(Consts.塩基文字.IndexOf(l_文字[i]) + 1 + l_乱数.Next(3)) % 4];
+                    l_文字[l_文字の位置] = Consts.塩基文字[(Consts.塩基文字.IndexOf(l_文字[l_文字の位置]) + 1 + l_乱数.Next(3)) % 4];
                 }
             }
 

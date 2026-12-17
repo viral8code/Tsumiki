@@ -134,11 +134,11 @@ namespace Tsumiki.Tests.Core
             };
             var l_先行リード群 = new List<(string, string)>();
             var l_後続リード群 = new List<(string, string)>();
-            for (var i = 0; i < l_長さ一覧.Length; i++)
+            for (var l_長さ一覧の番号 = 0; l_長さ一覧の番号 < l_長さ一覧.Length; l_長さ一覧の番号++)
             {
-                var l_長さ = l_長さ一覧[i];
-                l_先行リード群.Add(($"pair{i}/1", l_unitig配列[..l_長さ]));
-                l_後続リード群.Add(($"pair{i}/2", Util.V_逆相補(l_unitig配列[^l_長さ..])));
+                var l_長さ = l_長さ一覧[l_長さ一覧の番号];
+                l_先行リード群.Add(($"pair{l_長さ一覧の番号}/1", l_unitig配列[..l_長さ]));
+                l_後続リード群.Add(($"pair{l_長さ一覧の番号}/2", Util.V_逆相補(l_unitig配列[^l_長さ..])));
             }
 
             var l_先行パス = this.V_書き出し_FASTQ(C_ファイル名_short_1_fq, l_先行リード群);
@@ -163,10 +163,10 @@ namespace Tsumiki.Tests.Core
             var l_unitigパス = Path.Combine(this._作業ディレクトリ, C_ファイル名_unitigs_single_fasta);
             File.WriteAllText(l_unitigパス, $">1\n{l_unitig配列}\n");
             var l_リード群 = new List<(string, string)>();
-            for (var i = 0; i < 50; i++)
+            for (var l_インデックス = 0; l_インデックス < 50; l_インデックス++)
             {
-                var l_長さ = i % 2 == 0 ? 19 : 150;
-                l_リード群.Add(($"read{i}", l_unitig配列[..l_長さ]));
+                var l_長さ = l_インデックス % 2 == 0 ? 19 : 150;
+                l_リード群.Add(($"read{l_インデックス}", l_unitig配列[..l_長さ]));
             }
 
             var l_パス = this.V_書き出し_FASTQ(C_ファイル名_short_single_fq, l_リード群);

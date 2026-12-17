@@ -1077,9 +1077,9 @@ namespace Tsumiki.Tests.Core
         private static string V_置換_先頭(string p_配列, int p_長さ, int p_間隔)
         {
             var l_文字 = p_配列.ToCharArray();
-            for (var i = p_間隔 >> 1; i < p_長さ; i += p_間隔)
+            for (var l_位置 = p_間隔 >> 1; l_位置 < p_長さ; l_位置 += p_間隔)
             {
-                l_文字[i] = l_文字[i] == 'A' ? 'C' : 'A';
+                l_文字[l_位置] = l_文字[l_位置] == 'A' ? 'C' : 'A';
             }
 
             return new string(l_文字);
@@ -1137,9 +1137,9 @@ namespace Tsumiki.Tests.Core
 
             )
             {
-                for (var i = 0; i + C_アンカーk長 <= l_向き.Length; i++)
+                for (var l_向きの位置 = 0; l_向きの位置 + C_アンカーk長 <= l_向き.Length; l_向きの位置++)
                 {
-                    _ = l_集合.Add(l_向き.Substring(i, C_アンカーk長));
+                    _ = l_集合.Add(l_向き.Substring(l_向きの位置, C_アンカーk長));
                 }
             }
 

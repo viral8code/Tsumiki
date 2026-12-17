@@ -111,14 +111,14 @@ namespace Tsumiki.Cores.Evaluation
             var l_降順 = p_値群.Distinct().OrderByDescending(x => x).ToList();
             Dictionary<double, int> l_表 = [];
             var l_段 = 0;
-            for (var i = 0; i < l_降順.Count; i++)
+            for (var l_降順の番号 = 0; l_降順の番号 < l_降順.Count; l_降順の番号++)
             {
-                if (i > 0 && l_降順[i - 1] - l_降順[i] > C_同点とみなす差)
+                if (l_降順の番号 > 0 && l_降順[l_降順の番号 - 1] - l_降順[l_降順の番号] > C_同点とみなす差)
                 {
                     l_段++;
                 }
 
-                l_表[l_降順[i]] = l_段;
+                l_表[l_降順[l_降順の番号]] = l_段;
             }
 
             return l_表;

@@ -65,14 +65,14 @@ namespace Tsumiki.Cores.UnitigBuilding
                 var l_除去tip数 = 0;
                 var l_剥がしたkmer数 = 0;
                 var l_トリミングしたunitig数 = 0;
-                for (var i = 0; i < l_判定群.Length; i++)
+                for (var l_判定群の番号 = 0; l_判定群の番号 < l_判定群.Length; l_判定群の番号++)
                 {
-                    if (l_見送り.Contains(i))
+                    if (l_見送り.Contains(l_判定群の番号))
                     {
                         continue;
                     }
 
-                    var l_判定 = l_判定群[i];
+                    var l_判定 = l_判定群[l_判定群の番号];
                     if (l_判定.A_Is除去)
                     {
                         V_除去_Unitig全体(p_kmerインデックス, l_判定.A_塩基列, p_k長);
@@ -258,9 +258,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             HashSet<string> l_除くkmer = [];
             Dictionary<string, List<int>> l_合流点別 = [];
-            for (var i = 0; i < p_判定群.Length; i++)
+            for (var l_判定群の番号 = 0; l_判定群の番号 < p_判定群.Length; l_判定群の番号++)
             {
-                var l_判定 = p_判定群[i];
+                var l_判定 = p_判定群[l_判定群の番号];
                 foreach (var (l_開始, l_長さ) in Get_削る位置(l_判定, p_k長))
                 {
                     _ = l_除くkmer.Add(Get_正規キー(l_判定.A_塩基列.AsSpan(l_開始, l_長さ)));
@@ -275,7 +275,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                         l_合流点別[l_合流点] = l_番号群;
                     }
 
-                    l_番号群.Add(i);
+                    l_番号群.Add(l_判定群の番号);
                 }
             }
 
@@ -310,14 +310,14 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static IEnumerable<(int A_開始, int A_長さ)> Get_削る位置(整理判定 p_判定, int p_k長)
         {
             var l_kmer数 = p_判定.A_塩基列.Length - p_k長 + 1;
-            for (var i = 0; i < p_判定.A_先頭から; i++)
+            for (var l_インデックス = 0; l_インデックス < p_判定.A_先頭から; l_インデックス++)
             {
-                yield return (i, p_k長);
+                yield return (l_インデックス, p_k長);
             }
 
-            for (var i = 0; i < p_判定.A_末尾から; i++)
+            for (var l_インデックス = 0; l_インデックス < p_判定.A_末尾から; l_インデックス++)
             {
-                yield return (l_kmer数 - 1 - i, p_k長);
+                yield return (l_kmer数 - 1 - l_インデックス, p_k長);
             }
         }
 
@@ -409,9 +409,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_合計 = 0UL;
             var l_件数 = 0;
-            for (var i = 0; i + p_k長 <= p_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= p_塩基列.Length; l_塩基列の位置++)
             {
-                l_合計 += p_kmerインデックス.Get_カバレッジ(p_塩基列.AsSpan(i, p_k長));
+                l_合計 += p_kmerインデックス.Get_カバレッジ(p_塩基列.AsSpan(l_塩基列の位置, p_k長));
                 l_件数++;
             }
 
@@ -452,9 +452,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <param name="p_k長">k 長</param>
         private static void V_除去_Unitig全体(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, int p_k長)
         {
-            for (var i = 0; i + p_k長 <= p_塩基列.Length; i++)
+            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= p_塩基列.Length; l_塩基列の位置++)
             {
-                p_kmerインデックス.V_除去(p_塩基列.AsSpan(i, p_k長));
+                p_kmerインデックス.V_除去(p_塩基列.AsSpan(l_塩基列の位置, p_k長));
             }
         }
 
@@ -466,9 +466,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static byte[] Get_逆相補(ReadOnlySpan<byte> p_kmer)
         {
             var l_結果 = new byte[p_kmer.Length];
-            for (var i = 0; i < p_kmer.Length; i++)
+            for (var l_kmerの位置 = 0; l_kmerの位置 < p_kmer.Length; l_kmerの位置++)
             {
-                l_結果[i] = (byte)(5 - p_kmer[p_kmer.Length - 1 - i]);
+                l_結果[l_kmerの位置] = (byte)(5 - p_kmer[p_kmer.Length - 1 - l_kmerの位置]);
             }
 
             return l_結果;

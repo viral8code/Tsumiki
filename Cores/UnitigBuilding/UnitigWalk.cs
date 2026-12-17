@@ -77,9 +77,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 var l_候補数 = 0;
                 UInt128 l_次順 = 0;
                 UInt128 l_次逆 = 0;
-                for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+                for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
                 {
-                    var (l_順, l_逆) = this.Get_後続(l_順鎖, l_逆鎖, i);
+                    var (l_順, l_逆) = this.Get_後続(l_順鎖, l_逆鎖, l_塩基);
                     if (!this.Haskmer(l_順, l_逆))
                     {
                         continue;
@@ -90,7 +90,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                         break;
                     }
 
-                    l_次の塩基 = i;
+                    l_次の塩基 = l_塩基;
                     (l_次順, l_次逆) = (l_順, l_逆);
                 }
 
@@ -132,9 +132,9 @@ namespace Tsumiki.Cores.UnitigBuilding
                 byte l_次の塩基 = 0;
                 var l_候補数 = 0;
                 var l_次 = default(長状態);
-                for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+                for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
                 {
-                    var l_後続 = this.Get_後続_長(l_状態, i);
+                    var l_後続 = this.Get_後続_長(l_状態, l_塩基);
                     if (!this.Haskmer_長(l_後続))
                     {
                         continue;
@@ -145,7 +145,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                         break;
                     }
 
-                    l_次の塩基 = i;
+                    l_次の塩基 = l_塩基;
                     l_次 = l_後続;
                 }
 
@@ -214,9 +214,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         private bool Is入次数1(UInt128 p_順鎖, UInt128 p_逆鎖)
         {
             var l_件数 = 0;
-            for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+            for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
             {
-                var (l_元順, l_元逆) = this.Get_予測元(p_順鎖, p_逆鎖, i);
+                var (l_元順, l_元逆) = this.Get_予測元(p_順鎖, p_逆鎖, l_塩基);
                 if (this.Haskmer(l_元順, l_元逆) && ++l_件数 > 1)
                 {
                     return false;
@@ -277,9 +277,9 @@ namespace Tsumiki.Cores.UnitigBuilding
         private bool Is入次数1_長(長状態 p_状態)
         {
             var l_件数 = 0;
-            for (var i = Consts.塩基ID.A; i <= Consts.塩基ID.T; i++)
+            for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
             {
-                if (this.Haskmer_長(this.Get_予測元_長(p_状態, i)) && ++l_件数 > 1)
+                if (this.Haskmer_長(this.Get_予測元_長(p_状態, l_塩基)) && ++l_件数 > 1)
                 {
                     return false;
                 }

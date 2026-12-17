@@ -106,10 +106,10 @@ namespace Tsumiki.Cores.Pipeline
             var l_署名 = Get_署名(p_引数);
             var l_圧縮 = !中間データ置き場.A_Is有効;
             List<(string A_出力1, string? A_出力2)> l_出力群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var l_Hasペア = !string.IsNullOrWhiteSpace(p_引数.A_ライブラリ群[i].A_逆リード);
-                l_出力群.Add((Get_間引きパス(p_一時ディレクトリ, i, 1, l_圧縮), l_Hasペア ? Get_間引きパス(p_一時ディレクトリ, i, 2, l_圧縮) : null));
+                var l_Hasペア = !string.IsNullOrWhiteSpace(p_引数.A_ライブラリ群[l_引].A_逆リード);
+                l_出力群.Add((Get_間引きパス(p_一時ディレクトリ, l_引, 1, l_圧縮), l_Hasペア ? Get_間引きパス(p_一時ディレクトリ, l_引, 2, l_圧縮) : null));
             }
 
             if (p_引数.A_Is再開 && l_署名 is not null && l_出力群.Count > 0 && l_出力群.All(x => StageCheckpoint.Is再利用可能(l_署名, x.A_出力1, x.A_出力2)))
@@ -144,10 +144,10 @@ namespace Tsumiki.Cores.Pipeline
             long l_元の件数 = 0;
             long l_採用件数 = 0;
             List<(string A_順リード, string A_逆リード)> l_間引き後群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
-                var (l_出力1, l_出力2) = l_出力群[i];
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
+                var (l_出力1, l_出力2) = l_出力群[l_引];
                 var (l_元, l_採用) = ReadThinner.V_間引き_ファイル(l_順リード, l_逆リード, l_出力1, l_出力2, l_採用割合, p_Is圧縮: l_圧縮);
                 l_元の件数 += l_元;
                 l_採用件数 += l_採用;
@@ -198,9 +198,9 @@ namespace Tsumiki.Cores.Pipeline
             var l_ペアなしを飛ばした = false;
             var l_署名 = Get_署名(p_引数);
             List<(string A_順リード, string A_逆リード)> l_出力群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                 if (string.IsNullOrWhiteSpace(l_逆リード))
                 {
                     l_出力群.Add((l_順リード, string.Empty));
@@ -208,15 +208,15 @@ namespace Tsumiki.Cores.Pipeline
                     continue;
                 }
 
-                var l_出力1 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, i, 1);
-                var l_出力2 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, i, 2);
+                var l_出力1 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, l_引, 1);
+                var l_出力2 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, l_引, 2);
                 if (p_引数.A_Is再開 && StageCheckpoint.Is再利用可能(l_署名!, l_出力1, l_出力2))
                 {
                     Logger.V_出力(メッセージID.再開_中間ファイルを再利用, l_出力1);
                 }
                 else
                 {
-                    var l_前処理統計 = Preprocessor.V_前処理_リードファイル(l_順リード, l_逆リード, l_出力1, l_出力2, p_引数.Get_Phredオフセット(i));
+                    var l_前処理統計 = Preprocessor.V_前処理_リードファイル(l_順リード, l_逆リード, l_出力1, l_出力2, p_引数.Get_Phredオフセット(l_引));
                     Preprocessor.V_出力_前処理統計(l_前処理統計);
                     V_保存_記録(l_署名, l_出力1, l_出力2);
                 }
@@ -243,11 +243,11 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.エラー訂正開始);
             var l_署名 = Get_署名(p_引数);
             List<(string A_順リード, string? A_逆リード, int A_Phredオフセット, string A_出力先1, string? A_出力先2)> l_訂正群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                 var l_Has逆リード = !string.IsNullOrWhiteSpace(l_逆リード);
-                l_訂正群.Add((l_順リード, l_Has逆リード ? l_逆リード : null, p_引数.Get_Phredオフセット(i), Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 1), l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 2) : null));
+                l_訂正群.Add((l_順リード, l_Has逆リード ? l_逆リード : null, p_引数.Get_Phredオフセット(l_引), Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, l_引, 1), l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, l_引, 2) : null));
             }
 
             if (p_引数.A_Is再開 && l_訂正群.Count > 0 && l_訂正群.TrueForAll(x => StageCheckpoint.Is再利用可能(l_署名!, x.A_出力先1, x.A_出力先2)))
@@ -352,17 +352,17 @@ namespace Tsumiki.Cores.Pipeline
             if (p_引数.A_Is前処理 && p_引数.A_Hasペア)
             {
                 List<(string A_順リード, string A_逆リード)> l_前処理済み群 = [];
-                for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+                for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
                 {
-                    var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[i];
+                    var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
                     if (string.IsNullOrWhiteSpace(l_逆リード))
                     {
                         l_前処理済み群.Add((l_順リード, string.Empty));
                         continue;
                     }
 
-                    var l_前処理済み1 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, i, 1);
-                    var l_前処理済み2 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, i, 2);
+                    var l_前処理済み1 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, l_引, 1);
+                    var l_前処理済み2 = Get_中間パス(p_一時ディレクトリ, C_前処理済みの幹, l_引, 2);
                     if (StageCheckpoint.Get_保存済み記録(l_前処理済み1) is null && !(File.Exists(l_前処理済み1) && File.Exists(l_前処理済み2)))
                     {
                         return null;
@@ -376,11 +376,11 @@ namespace Tsumiki.Cores.Pipeline
 
             var l_署名 = StageCheckpoint.Get_入力署名(l_訂正前設定);
             List<(string A_順リード, string A_逆リード)> l_訂正済み群 = [];
-            for (var i = 0; i < p_引数.A_ライブラリ数; i++)
+            for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
-                var l_Has逆リード = !string.IsNullOrWhiteSpace(p_引数.A_ライブラリ群[i].A_逆リード);
-                var l_訂正済み1 = Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 1);
-                var l_訂正済み2 = l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, i, 2) : null;
+                var l_Has逆リード = !string.IsNullOrWhiteSpace(p_引数.A_ライブラリ群[l_引].A_逆リード);
+                var l_訂正済み1 = Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, l_引, 1);
+                var l_訂正済み2 = l_Has逆リード ? Get_中間パス(p_一時ディレクトリ, C_訂正済みの幹, l_引, 2) : null;
                 if (!StageCheckpoint.Is再利用可能(l_署名, l_訂正済み1, l_訂正済み2))
                 {
                     return null;

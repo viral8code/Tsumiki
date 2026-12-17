@@ -76,10 +76,10 @@ namespace Tsumiki.Cores.Evaluation
             var l_Is不足 = new bool[p_環.Length];
             _ = Parallel.For(0, p_環.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, i => l_Is不足[i] = Get_本数(l_輪, i, l_下限) < l_下限);
             var (l_最長, l_最長の終わり, l_続き) = (0, 0, 0);
-            for (var i = 0; i < 2 * p_環.Length; i++)
+            for (var l_環の位置 = 0; l_環の位置 < 2 * p_環.Length; l_環の位置++)
             {
-                l_続き = l_Is不足[i % p_環.Length] ? l_続き + 1 : 0;
-                (l_最長, l_最長の終わり) = l_続き > l_最長 ? (l_続き, i) : (l_最長, l_最長の終わり);
+                l_続き = l_Is不足[l_環の位置 % p_環.Length] ? l_続き + 1 : 0;
+                (l_最長, l_最長の終わり) = l_続き > l_最長 ? (l_続き, l_環の位置) : (l_最長, l_最長の終わり);
             }
 
             return l_最長 == 0 ? null : (l_最長の終わり - ((Math.Min(l_最長, p_環.Length) - p_窓長) / 2)) % p_環.Length;

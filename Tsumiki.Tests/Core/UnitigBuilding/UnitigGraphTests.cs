@@ -196,9 +196,9 @@ namespace Tsumiki.Tests.Core
             const string l_中間配列 = C_塩基配列_TTGACCTGAATCCGGTTCA;
             var (l_unitig一覧, l_kmer辞書) = V_構築(l_k長, l_先頭配列, l_中間配列);
             var l_グラフ = UnitigGraph.Get_グラフ(l_unitig一覧, l_kmer辞書, l_k長, C_曖昧kmer番号);
-            for (var v = 2; v < l_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < l_グラフ.A_出辺.Count; l_頂点++)
             {
-                Assert.Empty(l_グラフ.A_出辺[v]);
+                Assert.Empty(l_グラフ.A_出辺[l_頂点]);
             }
         }
 
@@ -918,12 +918,12 @@ namespace Tsumiki.Tests.Core
             {
                 l_unitig一覧.Add(l_配列);
                 l_unitig一覧.Add(Util.V_逆相補(l_配列));
-                for (var i = p_kmer長; i <= l_配列.Length; i++)
+                for (var l_配列の位置 = p_kmer長; l_配列の位置 <= l_配列.Length; l_配列の位置++)
                 {
-                    var l_開始位置 = i - p_kmer長;
+                    var l_開始位置 = l_配列の位置 - p_kmer長;
                     var l_キー = new KmerKey(l_配列.AsSpan(l_開始位置, p_kmer長));
                     var l_逆相補キー = l_キー.Get_逆相補();
-                    var l_逆鎖開始位置 = l_配列.Length - i;
+                    var l_逆鎖開始位置 = l_配列.Length - l_配列の位置;
                     V_登録_kmer(l_kmer辞書, l_キー, l_ID, l_開始位置);
                     V_登録_kmer(l_kmer辞書, l_逆相補キー, -l_ID, l_逆鎖開始位置);
                 }

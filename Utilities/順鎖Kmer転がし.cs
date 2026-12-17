@@ -48,9 +48,9 @@ namespace Tsumiki.Utilities
             }
 
             var l_末尾 = this._語.Length - 1;
-            for (var j = 0; j < l_末尾; j++)
+            for (var l_インデックス = 0; l_インデックス < l_末尾; l_インデックス++)
             {
-                this._語[j] = (this._語[j] << 2) | (this._語[j + 1] >> 62);
+                this._語[l_インデックス] = (this._語[l_インデックス] << 2) | (this._語[l_インデックス + 1] >> 62);
             }
 
             this._語[l_末尾] = (this._語[l_末尾] << 2) | ((ulong)(l_ID - 1) << this._末尾のシフト量);

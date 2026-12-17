@@ -176,9 +176,9 @@ namespace Tsumiki.Tests.Core
             var l_ID = 0;
             foreach (var l_配列 in p_元)
             {
-                for (var i = 0; i + 100 <= l_配列.Length; i += 10)
+                for (var l_配列の位置 = 0; l_配列の位置 + 100 <= l_配列.Length; l_配列の位置 += 10)
                 {
-                    l_書き込み.V_書き込み($"@r{l_ID++}", l_配列.Substring(i, 100), new string('I', 100));
+                    l_書き込み.V_書き込み($"@r{l_ID++}", l_配列.Substring(l_配列の位置, 100), new string('I', 100));
                 }
             }
 

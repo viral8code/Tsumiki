@@ -309,15 +309,15 @@ namespace Tsumiki.Core
         private static ulong[]? Get_詰めた写し(string p_配列)
         {
             var l_写し = new ulong[(p_配列.Length / C_語の塩基数) + 2];
-            for (var i = 0; i < p_配列.Length; i++)
+            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[i]);
+                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     return null;
                 }
 
-                l_写し[i / C_語の塩基数] |= (l_塩基ID - 1UL) << ((C_語の塩基数 - 1 - (i % C_語の塩基数)) * 2);
+                l_写し[l_配列の位置 / C_語の塩基数] |= (l_塩基ID - 1UL) << ((C_語の塩基数 - 1 - (l_配列の位置 % C_語の塩基数)) * 2);
             }
 
             return l_写し;
@@ -409,9 +409,9 @@ namespace Tsumiki.Core
         {
             var l_配列番号 = Get_配列番号(this._番号[p_番地]);
             var l_位置 = this._位置[p_番地] & int.MaxValue;
-            for (var w = 0; w < this._語数; w++)
+            for (var l_窓 = 0; l_窓 < this._語数; l_窓++)
             {
-                if (this.Get_語(l_配列番号, l_位置, w) != this.Get_語(p_配列番号, p_位置, w))
+                if (this.Get_語(l_配列番号, l_位置, l_窓) != this.Get_語(p_配列番号, p_位置, l_窓))
                 {
                     return false;
                 }
@@ -430,9 +430,9 @@ namespace Tsumiki.Core
         {
             var l_配列番号 = Get_配列番号(this._番号[p_番地]);
             var l_位置 = this._位置[p_番地] & int.MaxValue;
-            for (var w = 0; w < this._語数; w++)
+            for (var l_窓 = 0; l_窓 < this._語数; l_窓++)
             {
-                if (this.Get_語(l_配列番号, l_位置, w) != p_キー.Get_語(w))
+                if (this.Get_語(l_配列番号, l_位置, l_窓) != p_キー.Get_語(l_窓))
                 {
                     return false;
                 }
@@ -456,9 +456,9 @@ namespace Tsumiki.Core
             {
                 var l_配列 = this._配列群[p_配列番号];
                 var l_語 = 0UL;
-                for (var i = 0; i < l_塩基数; i++)
+                for (var l_塩基 = 0; l_塩基 < l_塩基数; l_塩基++)
                 {
-                    l_語 |= (Util.Get_塩基ID(l_配列[l_開始 + i]) - 1UL) << ((C_語の塩基数 - 1 - i) * 2);
+                    l_語 |= (Util.Get_塩基ID(l_配列[l_開始 + l_塩基]) - 1UL) << ((C_語の塩基数 - 1 - l_塩基) * 2);
                 }
 
                 return l_語;
@@ -479,9 +479,9 @@ namespace Tsumiki.Core
         private int Get_ハッシュ(int p_配列番号, int p_位置)
         {
             var l_ハッシュ = KmerKey.C_ハッシュの初期値 ^ (ulong)this._k長;
-            for (var w = 0; w < this._語数; w++)
+            for (var l_窓 = 0; l_窓 < this._語数; l_窓++)
             {
-                l_ハッシュ ^= this.Get_語(p_配列番号, p_位置, w);
+                l_ハッシュ ^= this.Get_語(p_配列番号, p_位置, l_窓);
                 l_ハッシュ *= KmerKey.C_ハッシュの乗数;
             }
 

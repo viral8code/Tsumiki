@@ -55,9 +55,9 @@ namespace Tsumiki.Tests.Utility
             var l_μ = Math.Log(p_中央値);
             for (var l_出現回数 = 1UL; l_出現回数 <= 2_000UL; l_出現回数++)
             {
-                var c = (double)l_出現回数;
-                var l_エラー = (long)(p_エラー係数 / (c * c));
-                var l_ゲノム = (long)(p_ゲノムサイズ * Math.Exp(-Math.Pow(Math.Log(c) - l_μ, 2D) / (2D * p_σ * p_σ)) / (c * p_σ * Math.Sqrt(2D * Math.PI)));
+                var l_回数 = (double)l_出現回数;
+                var l_エラー = (long)(p_エラー係数 / (l_回数 * l_回数));
+                var l_ゲノム = (long)(p_ゲノムサイズ * Math.Exp(-Math.Pow(Math.Log(l_回数) - l_μ, 2D) / (2D * p_σ * p_σ)) / (l_回数 * p_σ * Math.Sqrt(2D * Math.PI)));
                 l_ヒストグラム[l_出現回数] = l_エラー + l_ゲノム;
             }
 

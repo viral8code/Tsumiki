@@ -356,9 +356,9 @@ namespace Tsumiki.Tests.Utility
             var l_塩基 = l_ゲノム.Select(Util.Get_塩基ID).ToArray();
             for (var l_回 = 0; l_回 < 3; l_回++)
             {
-                for (var i = 0; i + 21 <= l_塩基.Length; i++)
+                for (var l_塩基の位置 = 0; l_塩基の位置 + 21 <= l_塩基.Length; l_塩基の位置++)
                 {
-                    l_索引.V_登録(l_塩基.AsSpan(i, 21));
+                    l_索引.V_登録(l_塩基.AsSpan(l_塩基の位置, 21));
                 }
             }
 

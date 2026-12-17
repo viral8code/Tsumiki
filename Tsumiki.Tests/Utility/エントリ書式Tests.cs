@@ -55,11 +55,11 @@ namespace Tsumiki.Tests.Utility
             var l_乱数 = new Random(p_パック長);
             var l_件群 = new List<(byte[] A_キー, ulong A_出現回数)>();
             using var l_流れ = new MemoryStream();
-            for (var i = 0; i < 20_000; i++)
+            for (var l_インデックス = 0; l_インデックス < 20_000; l_インデックス++)
             {
                 var l_キー = new byte[p_パック長];
                 l_乱数.NextBytes(l_キー);
-                var l_出現回数 = (i % 4) switch
+                var l_出現回数 = (l_インデックス % 4) switch
                 {
                     0 => 1UL,
                     1 => (ulong)l_乱数.Next(2, 128),

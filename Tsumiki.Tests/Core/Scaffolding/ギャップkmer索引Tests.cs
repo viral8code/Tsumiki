@@ -37,18 +37,18 @@ namespace Tsumiki.Tests.Core
             var l_乱数 = new Random(p_k長);
             var l_共有 = Get_乱数配列(p_k長 + 10, l_乱数);
             List<string> l_端群 = [];
-            for (var g = 0; g < 40; g++)
+            for (var l_ギャップ = 0; l_ギャップ < 40; l_ギャップ++)
             {
                 var l_端 = Get_乱数配列(l_乱数.Next(p_k長 - 3, (2 * p_k長) + 30), l_乱数);
-                if (g % 7 == 0)
+                if (l_ギャップ % 7 == 0)
                 {
                     l_端 += l_共有;
                 }
-                else if (g % 7 == 1)
+                else if (l_ギャップ % 7 == 1)
                 {
                     l_端 = Util.V_逆相補(l_共有) + l_端;
                 }
-                else if (g % 7 == 2 && l_端.Length > 10)
+                else if (l_ギャップ % 7 == 2 && l_端.Length > 10)
                 {
                     l_端 = l_端[..5] + C_曖昧な塩基 + l_端[6..];
                 }
@@ -58,12 +58,12 @@ namespace Tsumiki.Tests.Core
 
             var l_前 = new Dictionary<KmerKey, List<int>>();
             var l_新 = new ギャップkmer索引(p_k長);
-            for (var g = 0; g < l_端群.Count; g++)
+            for (var l_ギャップ = 0; l_ギャップ < l_端群.Count; l_ギャップ++)
             {
-                foreach (var l_配列 in new[] { l_端群[g], l_端群[(g * 3) % l_端群.Count], l_端群[g] })
+                foreach (var l_配列 in new[] { l_端群[l_ギャップ], l_端群[(l_ギャップ * 3) % l_端群.Count], l_端群[l_ギャップ] })
                 {
-                    V_登録_前の作り(l_前, l_配列, p_k長, g);
-                    l_新.V_登録_配列(l_配列, g);
+                    V_登録_前の作り(l_前, l_配列, p_k長, l_ギャップ);
+                    l_新.V_登録_配列(l_配列, l_ギャップ);
                 }
             }
 
@@ -72,9 +72,9 @@ namespace Tsumiki.Tests.Core
             List<string> l_リード群 = [];
             foreach (var l_端 in l_端群)
             {
-                for (var i = 0; i + p_k長 + 20 <= l_端.Length; i += 7)
+                for (var l_端の位置 = 0; l_端の位置 + p_k長 + 20 <= l_端.Length; l_端の位置 += 7)
                 {
-                    var l_断片 = l_端.Substring(i, p_k長 + 20);
+                    var l_断片 = l_端.Substring(l_端の位置, p_k長 + 20);
                     l_リード群.Add(l_断片);
                     if (!l_断片.Contains(C_曖昧な塩基))
                     {

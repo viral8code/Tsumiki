@@ -56,12 +56,12 @@ namespace Tsumiki.Tests.Utility
         {
             var l_パック = new byte[(p_塩基ID列.Length + 3) / 4];
             var l_位置 = 0;
-            for (var i = 0; i < p_塩基ID列.Length; i += 4)
+            for (var l_塩基ID列の位置 = 0; l_塩基ID列の位置 < p_塩基ID列.Length; l_塩基ID列の位置 += 4)
             {
                 var l_バイト = 0;
-                for (var j = 0; j < 4; j++)
+                for (var l_インデックス = 0; l_インデックス < 4; l_インデックス++)
                 {
-                    var l_塩基ID = i + j < p_塩基ID列.Length ? p_塩基ID列[i + j] : Consts.塩基ID.A;
+                    var l_塩基ID = l_塩基ID列の位置 + l_インデックス < p_塩基ID列.Length ? p_塩基ID列[l_塩基ID列の位置 + l_インデックス] : Consts.塩基ID.A;
                     l_バイト <<= 2;
                     l_バイト |= l_塩基ID - 1;
                 }

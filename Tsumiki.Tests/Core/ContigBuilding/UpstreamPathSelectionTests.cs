@@ -166,11 +166,11 @@ namespace Tsumiki.Tests.Core
         private static List<string> Get_窓群(string p_配列, int p_長さ, int p_開始の上限, int p_終了の下限)
         {
             List<string> l_窓群 = [];
-            for (var s = 0; s + p_長さ <= p_配列.Length; s++)
+            for (var l_配列の位置 = 0; l_配列の位置 + p_長さ <= p_配列.Length; l_配列の位置++)
             {
-                if (s <= p_開始の上限 && s + p_長さ >= p_終了の下限)
+                if (l_配列の位置 <= p_開始の上限 && l_配列の位置 + p_長さ >= p_終了の下限)
                 {
-                    l_窓群.Add(p_配列.Substring(s, p_長さ));
+                    l_窓群.Add(p_配列.Substring(l_配列の位置, p_長さ));
                 }
             }
 
@@ -196,9 +196,9 @@ namespace Tsumiki.Tests.Core
             var l_リードパス = Path.Combine(this._作業ディレクトリ, C_ファイル名_reads_fq);
             using (var l_書き込み = new StreamWriter(l_リードパス))
             {
-                for (var i = 0; i < p_リード群.Count; i++)
+                for (var l_リード群の番号 = 0; l_リード群の番号 < p_リード群.Count; l_リード群の番号++)
                 {
-                    l_書き込み.WriteLine($"@r{i}\n{p_リード群[i]}\n+\n{new string('I', p_リード群[i].Length)}");
+                    l_書き込み.WriteLine($"@r{l_リード群の番号}\n{p_リード群[l_リード群の番号]}\n+\n{new string('I', p_リード群[l_リード群の番号].Length)}");
                 }
             }
 

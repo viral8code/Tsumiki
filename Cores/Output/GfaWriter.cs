@@ -50,20 +50,20 @@ namespace Tsumiki.Cores.Output
             }
 
             HashSet<(int, int)> l_出力済み = [];
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                foreach (var w in p_グラフ.A_出辺[v])
+                foreach (var l_窓 in p_グラフ.A_出辺[l_頂点])
                 {
-                    if (l_出力済み.Contains((w ^ 1, v ^ 1)))
+                    if (l_出力済み.Contains((l_窓 ^ 1, l_頂点 ^ 1)))
                     {
                         continue;
                     }
 
-                    _ = l_出力済み.Add((v, w));
-                    var l_始点ID = v >> 1;
-                    var l_始点向き = (v & 1) == 0 ? C_FASTQ品質区切り : C_未指定表示;
-                    var l_終点ID = w >> 1;
-                    var l_終点向き = (w & 1) == 0 ? C_FASTQ品質区切り : C_未指定表示;
+                    _ = l_出力済み.Add((l_頂点, l_窓));
+                    var l_始点ID = l_頂点 >> 1;
+                    var l_始点向き = (l_頂点 & 1) == 0 ? C_FASTQ品質区切り : C_未指定表示;
+                    var l_終点ID = l_窓 >> 1;
+                    var l_終点向き = (l_窓 & 1) == 0 ? C_FASTQ品質区切り : C_未指定表示;
                     l_書き込み.WriteLine($"L\t{l_始点ID}\t{l_始点向き}\t{l_終点ID}\t{l_終点向き}\t{l_重なり長}M");
                 }
             }

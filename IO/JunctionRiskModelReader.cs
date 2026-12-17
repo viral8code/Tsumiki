@@ -74,9 +74,9 @@ namespace Tsumiki.IO
             string? l_名前 = null;
             Dictionary<string, double[]> l_値群 = [];
             var l_行群 = p_本文.TrimStart('﻿').ReplaceLineEndings("\n").Split('\n');
-            for (var i = 0; i < l_行群.Length; i++)
+            for (var l_行群の番号 = 0; l_行群の番号 < l_行群.Length; l_行群の番号++)
             {
-                var l_行 = l_行群[i].Trim();
+                var l_行 = l_行群[l_行群の番号].Trim();
                 if (l_行.Length == 0 || l_行[0] == C_注釈の印)
                 {
                     continue;
@@ -88,12 +88,12 @@ namespace Tsumiki.IO
                 {
                     if (l_名前 is not null)
                     {
-                        throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"\"{継ぎ目モデル.C_項目_名前}\" appears more than once"));
+                        throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"\"{継ぎ目モデル.C_項目_名前}\" appears more than once"));
                     }
 
                     if (l_欄.Length != 2)
                     {
-                        throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"\"{継ぎ目モデル.C_項目_名前}\" needs exactly one word"));
+                        throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"\"{継ぎ目モデル.C_項目_名前}\" needs exactly one word"));
                     }
 
                     l_名前 = l_欄[1];
@@ -102,31 +102,31 @@ namespace Tsumiki.IO
 
                 if (!C_値の数.TryGetValue(l_項目, out var l_数))
                 {
-                    throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"unknown item \"{l_項目}\"; expected one of {継ぎ目モデル.C_項目_名前}{C_一覧の区切り}{string.Join(C_一覧の区切り, C_値の数.Keys)}"));
+                    throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"unknown item \"{l_項目}\"; expected one of {継ぎ目モデル.C_項目_名前}{C_一覧の区切り}{string.Join(C_一覧の区切り, C_値の数.Keys)}"));
                 }
 
                 if (l_値群.ContainsKey(l_項目))
                 {
-                    throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"\"{l_項目}\" appears more than once"));
+                    throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"\"{l_項目}\" appears more than once"));
                 }
 
                 if (l_欄.Length - 1 != l_数)
                 {
-                    throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"\"{l_項目}\" needs {l_数} values, found {l_欄.Length - 1}"));
+                    throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"\"{l_項目}\" needs {l_数} values, found {l_欄.Length - 1}"));
                 }
 
                 var l_値 = new double[l_数];
-                for (var j = 0; j < l_数; j++)
+                for (var l_インデックス = 0; l_インデックス < l_数; l_インデックス++)
                 {
-                    if (!double.TryParse(l_欄[j + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out l_値[j]) || !double.IsFinite(l_値[j]))
+                    if (!double.TryParse(l_欄[l_インデックス + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out l_値[l_インデックス]) || !double.IsFinite(l_値[l_インデックス]))
                     {
-                        throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"\"{l_欄[j + 1]}\" in \"{l_項目}\" is not a finite number"));
+                        throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"\"{l_欄[l_インデックス + 1]}\" in \"{l_項目}\" is not a finite number"));
                     }
                 }
 
                 if (l_項目 == 継ぎ目モデル.C_項目_得点の幅 && l_値.Any(static x => x <= 0D))
                 {
-                    throw new InvalidDataException(Get_行のメッセージ(p_出所, i, $"every value in \"{継ぎ目モデル.C_項目_得点の幅}\" must be positive"));
+                    throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"every value in \"{継ぎ目モデル.C_項目_得点の幅}\" must be positive"));
                 }
 
                 l_値群[l_項目] = l_値;

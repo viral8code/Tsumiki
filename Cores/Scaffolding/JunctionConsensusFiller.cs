@@ -159,11 +159,11 @@ namespace Tsumiki.Cores.Scaffolding
                 l_判定群[j] = l_判定;
                 l_内訳群[j] = l_内訳;
             });
-            for (var j = 0; j < l_継ぎ目群.Count; j++)
+            for (var l_継ぎ目群の番号 = 0; l_継ぎ目群の番号 < l_継ぎ目群.Count; l_継ぎ目群の番号++)
             {
-                var l_継ぎ目 = l_継ぎ目群[j];
-                var l_内訳 = l_内訳群[j];
-                Logger.V_出力(メッセージID.継ぎ目の合意の内訳, p_配列群[l_継ぎ目.A_配列番号].A_ID, l_継ぎ目.A_開始, l_継ぎ目.A_左の片.Length, l_継ぎ目.A_右の片.Length, l_候補群[j].Count, l_内訳.A_跨ぐ数, l_内訳.A_間, l_内訳.A_食い違う数, l_内訳.A_合う数, l_判定群[j]);
+                var l_継ぎ目 = l_継ぎ目群[l_継ぎ目群の番号];
+                var l_内訳 = l_内訳群[l_継ぎ目群の番号];
+                Logger.V_出力(メッセージID.継ぎ目の合意の内訳, p_配列群[l_継ぎ目.A_配列番号].A_ID, l_継ぎ目.A_開始, l_継ぎ目.A_左の片.Length, l_継ぎ目.A_右の片.Length, l_候補群[l_継ぎ目群の番号].Count, l_内訳.A_跨ぐ数, l_内訳.A_間, l_内訳.A_食い違う数, l_内訳.A_合う数, l_判定群[l_継ぎ目群の番号]);
             }
 
             var l_結果 = Get_書き換えた配列群(p_配列群, l_継ぎ目群, l_埋め方群, l_判定群, out var l_埋めた数, out var l_長さを決めた数);
@@ -183,36 +183,36 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<合意の継ぎ目> Get_継ぎ目群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
         {
             List<合意の継ぎ目> l_結果 = [];
-            for (var s = 0; s < p_配列群.Count; s++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var l_配列 = p_配列群[s].A_配列;
+                var l_配列 = p_配列群[l_配列群の番号].A_配列;
                 var l_前の終わり = 0;
-                var i = 0;
-                while (i < l_配列.Length)
+                var l_位置 = 0;
+                while (l_位置 < l_配列.Length)
                 {
-                    if (!Util.Isギャップ文字(l_配列[i]))
+                    if (!Util.Isギャップ文字(l_配列[l_位置]))
                     {
-                        i++;
+                        l_位置++;
                         continue;
                     }
 
-                    var l_終わり = Util.Get_ギャップの終わり(l_配列, i);
+                    var l_終わり = Util.Get_ギャップの終わり(l_配列, l_位置);
                     var l_次の始まり = l_終わり;
                     while (l_次の始まり < l_配列.Length && !Util.Isギャップ文字(l_配列[l_次の始まり]))
                     {
                         l_次の始まり++;
                     }
 
-                    var l_左の長さ = Math.Min(C_片の長さ, i - l_前の終わり);
+                    var l_左の長さ = Math.Min(C_片の長さ, l_位置 - l_前の終わり);
                     var l_右の長さ = Math.Min(C_片の長さ, l_次の始まり - l_終わり);
-                    var l_Is対象の長さ = l_配列[i] == Consts.未確認の繋ぎ目 || l_終わり - i <= C_対象のNの長さ上限;
+                    var l_Is対象の長さ = l_配列[l_位置] == Consts.未確認の繋ぎ目 || l_終わり - l_位置 <= C_対象のNの長さ上限;
                     if (l_Is対象の長さ && l_左の長さ >= C_片の最短長 && l_右の長さ >= C_片の最短長)
                     {
-                        l_結果.Add(new 合意の継ぎ目(s, i, l_終わり, l_配列.Substring(i - l_左の長さ, l_左の長さ), l_配列.Substring(l_終わり, l_右の長さ), l_配列[i] == Consts.未確認の繋ぎ目));
+                        l_結果.Add(new 合意の継ぎ目(l_配列群の番号, l_位置, l_終わり, l_配列.Substring(l_位置 - l_左の長さ, l_左の長さ), l_配列.Substring(l_終わり, l_右の長さ), l_配列[l_位置] == Consts.未確認の繋ぎ目));
                     }
 
                     l_前の終わり = l_終わり;
-                    i = l_終わり;
+                    l_位置 = l_終わり;
                 }
             }
 
@@ -256,10 +256,10 @@ namespace Tsumiki.Cores.Scaffolding
         private static Dictionary<UInt128, List<int>> Get_集める種表(IReadOnlyList<合意の継ぎ目> p_継ぎ目群)
         {
             Dictionary<UInt128, List<int>> l_表 = [];
-            for (var j = 0; j < p_継ぎ目群.Count; j++)
+            for (var l_継ぎ目群の番号 = 0; l_継ぎ目群の番号 < p_継ぎ目群.Count; l_継ぎ目群の番号++)
             {
-                var l_左 = p_継ぎ目群[j].A_左の片;
-                var l_右 = p_継ぎ目群[j].A_右の片;
+                var l_左 = p_継ぎ目群[l_継ぎ目群の番号].A_左の片;
+                var l_右 = p_継ぎ目群[l_継ぎ目群の番号].A_右の片;
                 foreach (var l_窓 in new[] { l_左[Math.Max(0, l_左.Length - C_種を取る長さ)..], l_右[..Math.Min(l_右.Length, C_種を取る長さ)], })
                 {
                     var l_転がし = new RollingKmer(C_種長);
@@ -276,9 +276,9 @@ namespace Tsumiki.Cores.Scaffolding
                             l_表[l_キー.A_下位] = l_番号群;
                         }
 
-                        if (l_番号群.Count == 0 || l_番号群[^1] != j)
+                        if (l_番号群.Count == 0 || l_番号群[^1] != l_継ぎ目群の番号)
                         {
-                            l_番号群.Add(j);
+                            l_番号群.Add(l_継ぎ目群の番号);
                         }
                     }
                 }
@@ -298,23 +298,23 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_当たり群 = new List<int>?[p_バッチ.Count];
             _ = Parallel.For(0, p_バッチ.Count, p_並列設定, i => l_当たり群[i] = Get_当たる継ぎ目群(p_バッチ[i].A_配列, p_種表));
-            for (var i = 0; i < p_バッチ.Count; i++)
+            for (var l_バッチの番号 = 0; l_バッチの番号 < p_バッチ.Count; l_バッチの番号++)
             {
-                if (l_当たり群[i] is not { } l_番号群)
+                if (l_当たり群[l_バッチの番号] is not { } l_番号群)
                 {
                     continue;
                 }
 
                 byte[]? l_品質 = null;
-                foreach (var j in l_番号群)
+                foreach (var l_配列の位置 in l_番号群)
                 {
-                    if (p_候補群[j].Count >= C_集めるリードの上限)
+                    if (p_候補群[l_配列の位置].Count >= C_集めるリードの上限)
                     {
                         continue;
                     }
 
-                    l_品質 ??= Get_Phred値(p_バッチ[i].A_品質, p_バッチ[i].A_Phredオフセット, p_バッチ[i].A_配列.Length);
-                    p_候補群[j].Add((p_バッチ[i].A_配列, l_品質));
+                    l_品質 ??= Get_Phred値(p_バッチ[l_バッチの番号].A_品質, p_バッチ[l_バッチの番号].A_Phredオフセット, p_バッチ[l_バッチの番号].A_配列.Length);
+                    p_候補群[l_配列の位置].Add((p_バッチ[l_バッチの番号].A_配列, l_品質));
                 }
             }
         }
@@ -337,11 +337,11 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 l_結果 ??= [];
-                foreach (var j in l_番号群)
+                foreach (var l_番号 in l_番号群)
                 {
-                    if (!l_結果.Contains(j))
+                    if (!l_結果.Contains(l_番号))
                     {
-                        l_結果.Add(j);
+                        l_結果.Add(l_番号);
                     }
                 }
             }
@@ -359,9 +359,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static byte[] Get_Phred値(string p_品質, int p_オフセット, int p_長さ)
         {
             var l_値 = new byte[p_長さ];
-            for (var i = 0; i < p_長さ && i < p_品質.Length; i++)
+            for (var l_品質の位置 = 0; l_品質の位置 < p_長さ && l_品質の位置 < p_品質.Length; l_品質の位置++)
             {
-                l_値[i] = (byte)Math.Clamp(p_品質[i] - p_オフセット, 0, byte.MaxValue);
+                l_値[l_品質の位置] = (byte)Math.Clamp(p_品質[l_品質の位置] - p_オフセット, 0, byte.MaxValue);
             }
 
             return l_値;
@@ -551,15 +551,15 @@ namespace Tsumiki.Cores.Scaffolding
         {
             Dictionary<string, int> l_表 = new(StringComparer.Ordinal);
             HashSet<string> l_重複 = new(StringComparer.Ordinal);
-            for (var i = p_始め; i + C_種長 <= p_終わり; i++)
+            for (var l_位置 = p_始め; l_位置 + C_種長 <= p_終わり; l_位置++)
             {
-                var l_種 = p_片.Substring(i, C_種長);
+                var l_種 = p_片.Substring(l_位置, C_種長);
                 if (l_種.AsSpan().IndexOfAnyExcept(Consts.塩基文字) >= 0)
                 {
                     continue;
                 }
 
-                if (!l_表.TryAdd(l_種, i))
+                if (!l_表.TryAdd(l_種, l_位置))
                 {
                     _ = l_重複.Add(l_種);
                 }
@@ -584,11 +584,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static int? Get_置き方(string p_リード, byte[] p_品質, string p_片, Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> p_種表)
         {
             Dictionary<int, int> l_差の票 = [];
-            for (var i = 0; i + C_種長 <= p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 + C_種長 <= p_リード.Length; l_リードの位置++)
             {
-                if (p_種表.TryGetValue(p_リード.AsSpan(i, C_種長), out var l_位置))
+                if (p_種表.TryGetValue(p_リード.AsSpan(l_リードの位置, C_種長), out var l_位置))
                 {
-                    l_差の票[l_位置 - i] = l_差の票.GetValueOrDefault(l_位置 - i) + 1;
+                    l_差の票[l_位置 - l_リードの位置] = l_差の票.GetValueOrDefault(l_位置 - l_リードの位置) + 1;
                 }
             }
 
@@ -621,10 +621,10 @@ namespace Tsumiki.Cores.Scaffolding
         {
             p_重なり = 0;
             var l_不一致 = 0;
-            for (var i = Math.Max(0, -p_差); i < p_リード.Length && i + p_差 < p_片.Length; i++)
+            for (var l_リードの位置 = Math.Max(0, -p_差); l_リードの位置 < p_リード.Length && l_リードの位置 + p_差 < p_片.Length; l_リードの位置++)
             {
                 p_重なり++;
-                if (p_リード[i] != p_片[i + p_差] && p_品質[i] >= C_確かな品質)
+                if (p_リード[l_リードの位置] != p_片[l_リードの位置 + p_差] && p_品質[l_リードの位置] >= C_確かな品質)
                 {
                     l_不一致++;
                 }
@@ -652,32 +652,32 @@ namespace Tsumiki.Cores.Scaffolding
             var l_品質の合計 = new int[p_長さ, Consts.塩基文字.Length];
             foreach (var (_, l_配列, l_品質, l_左の終わり) in p_リード群)
             {
-                for (var t = 0; t < p_長さ; t++)
+                for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
                 {
-                    var i = l_左の終わり - p_余白 + t;
-                    if (i < 0 || i >= l_配列.Length || l_品質[i] < C_低い品質の下限)
+                    var l_リード上の位置 = l_左の終わり - p_余白 + l_位置;
+                    if (l_リード上の位置 < 0 || l_リード上の位置 >= l_配列.Length || l_品質[l_リード上の位置] < C_低い品質の下限)
                     {
                         continue;
                     }
 
-                    var l_番号 = Consts.塩基文字.IndexOf(l_配列[i]);
+                    var l_番号 = Consts.塩基文字.IndexOf(l_配列[l_リード上の位置]);
                     if (l_番号 < 0)
                     {
                         continue;
                     }
 
-                    l_品質の合計[t, l_番号] += l_品質[i];
-                    if (l_品質[i] >= C_確かな品質)
+                    l_品質の合計[l_位置, l_番号] += l_品質[l_リード上の位置];
+                    if (l_品質[l_リード上の位置] >= C_確かな品質)
                     {
-                        l_票[t, l_番号]++;
+                        l_票[l_位置, l_番号]++;
                     }
                 }
             }
 
             var l_合意 = new StringBuilder(p_長さ);
-            for (var t = 0; t < p_長さ; t++)
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                if (Get_列の塩基(l_票, l_品質の合計, t) is not { } l_番号)
+                if (Get_列の塩基(l_票, l_品質の合計, l_位置) is not { } l_番号)
                 {
                     return null;
                 }
@@ -720,12 +720,12 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_最多 = 0;
             p_合計 = 0;
-            for (var b = 0; b < Consts.塩基文字.Length; b++)
+            for (var l_塩基文字の位置 = 0; l_塩基文字の位置 < Consts.塩基文字.Length; l_塩基文字の位置++)
             {
-                p_合計 += p_表[p_列, b];
-                if (p_表[p_列, b] > p_表[p_列, l_最多])
+                p_合計 += p_表[p_列, l_塩基文字の位置];
+                if (p_表[p_列, l_塩基文字の位置] > p_表[p_列, l_最多])
                 {
-                    l_最多 = b;
+                    l_最多 = l_塩基文字の位置;
                 }
             }
 
@@ -748,10 +748,10 @@ namespace Tsumiki.Cores.Scaffolding
             p_長さを決めた数 = 0;
             var l_配列ごと = Enumerable.Range(0, p_継ぎ目群.Count).Where(x => p_埋め方群[x] is not null).GroupBy(x => p_継ぎ目群[x].A_配列番号).ToDictionary(static x => x.Key, static x => x.ToList());
             List<(string A_ID, string A_配列)> l_結果 = [];
-            for (var s = 0; s < p_配列群.Count; s++)
+            for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                var (l_ID, l_配列) = p_配列群[s];
-                if (!l_配列ごと.TryGetValue(s, out var l_番号群))
+                var (l_ID, l_配列) = p_配列群[l_配列群の番号];
+                if (!l_配列ごと.TryGetValue(l_配列群の番号, out var l_番号群))
                 {
                     l_結果.Add((l_ID, l_配列));
                     continue;
@@ -759,10 +759,10 @@ namespace Tsumiki.Cores.Scaffolding
 
                 var l_出力 = new StringBuilder(l_配列.Length);
                 var l_読んだ位置 = 0;
-                foreach (var j in l_番号群)
+                foreach (var l_埋めた in l_番号群)
                 {
-                    var l_継ぎ目 = p_継ぎ目群[j];
-                    var l_埋め方 = p_埋め方群[j]!.Value;
+                    var l_継ぎ目 = p_継ぎ目群[l_埋めた];
+                    var l_埋め方 = p_埋め方群[l_埋めた]!.Value;
                     var l_左の端 = l_継ぎ目.A_開始 - l_埋め方.A_左から削る長さ;
                     if (l_左の端 < l_読んだ位置)
                     {
@@ -771,7 +771,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                     _ = l_出力.Append(l_配列, l_読んだ位置, l_左の端 - l_読んだ位置).Append(l_埋め方.A_埋める配列);
                     l_読んだ位置 = l_継ぎ目.A_終わり + l_埋め方.A_右から削る長さ;
-                    if (p_判定群[j] == 継ぎ目合意判定.埋めた)
+                    if (p_判定群[l_埋めた] == 継ぎ目合意判定.埋めた)
                     {
                         p_埋めた数++;
                     }

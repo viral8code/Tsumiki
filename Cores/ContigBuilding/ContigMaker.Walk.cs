@@ -28,18 +28,18 @@ namespace Tsumiki.Core
         /// <returns></returns>
         public static IEnumerable<string> Get_分岐の継ぎ目(UnitigGraph p_グラフ, IReadOnlyList<string> p_unitig配列, int p_k長)
         {
-            for (var v = 2; v < p_グラフ.A_出辺.Count; v++)
+            for (var l_頂点 = 2; l_頂点 < p_グラフ.A_出辺.Count; l_頂点++)
             {
-                var l_前の配列 = p_unitig配列[v];
+                var l_前の配列 = p_unitig配列[l_頂点];
                 if (l_前の配列.Length < p_k長)
                 {
                     continue;
                 }
 
-                foreach (var l_次 in p_グラフ.A_出辺[v])
+                foreach (var l_次 in p_グラフ.A_出辺[l_頂点])
                 {
                     var l_次の配列 = p_unitig配列[l_次];
-                    if (l_次の配列.Length >= p_k長 && (p_グラフ.A_出辺[v].Count >= 2 || p_グラフ.Get_入次数(l_次) >= 2))
+                    if (l_次の配列.Length >= p_k長 && (p_グラフ.A_出辺[l_頂点].Count >= 2 || p_グラフ.Get_入次数(l_次) >= 2))
                     {
                         yield return string.Concat(l_前の配列.AsSpan(l_前の配列.Length - p_k長), l_次の配列.AsSpan(p_k長 - 1, 1));
                     }
@@ -147,9 +147,9 @@ namespace Tsumiki.Core
         private static bool Is重なり一致(StringBuilder p_出力, string p_unitig, int p_重なり長)
         {
             var l_開始位置 = p_出力.Length - p_重なり長;
-            for (var j = 0; j < p_重なり長; j++)
+            for (var l_位置 = 0; l_位置 < p_重なり長; l_位置++)
             {
-                if (p_出力[l_開始位置 + j] != p_unitig[j])
+                if (p_出力[l_開始位置 + l_位置] != p_unitig[l_位置])
                 {
                     return false;
                 }

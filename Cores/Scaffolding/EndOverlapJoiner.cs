@@ -65,13 +65,13 @@ namespace Tsumiki.Cores.Scaffolding
             var l_配列数 = p_配列群.Count;
             var l_頂点 = new string[2 * l_配列数];
             var l_片長 = new int[2 * l_配列数];
-            for (var i = 0; i < l_配列数; i++)
+            for (var l_配列 = 0; l_配列 < l_配列数; l_配列++)
             {
-                l_頂点[2 * i] = p_配列群[i].A_配列;
-                l_頂点[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[i].A_配列);
-                var Is対象 = p_配列群[i].A_配列.Length >= C_対象の最短長 && !p_配列群[i].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
-                l_片長[2 * i] = Is対象 ? Get_右端の片長(l_頂点[2 * i]) : 0;
-                l_片長[(2 * i) + 1] = Is対象 ? Get_右端の片長(l_頂点[(2 * i) + 1]) : 0;
+                l_頂点[2 * l_配列] = p_配列群[l_配列].A_配列;
+                l_頂点[(2 * l_配列) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[l_配列].A_配列);
+                var l_Is対象 = p_配列群[l_配列].A_配列.Length >= C_対象の最短長 && !p_配列群[l_配列].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                l_片長[2 * l_配列] = l_Is対象 ? Get_右端の片長(l_頂点[2 * l_配列]) : 0;
+                l_片長[(2 * l_配列) + 1] = l_Is対象 ? Get_右端の片長(l_頂点[(2 * l_配列) + 1]) : 0;
             }
 
             var l_相手 = Get_重なる相手(l_頂点, l_片長);
@@ -90,36 +90,36 @@ namespace Tsumiki.Cores.Scaffolding
             p_候補数 = 0;
             p_長くて調べない数 = 0;
             p_続くリードで除いた数 = 0;
-            for (var u = 0; u < l_頂点.Length; u++)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < l_頂点.Length; l_頂点の番号++)
             {
-                if (l_相手[u].Count != 1)
+                if (l_相手[l_頂点の番号].Count != 1)
                 {
                     continue;
                 }
 
-                var (l_x, l_重なり) = l_相手[u].First();
-                if (l_元の数[l_x] != 1 || u >= (l_x ^ 1))
+                var (l_x, l_重なり) = l_相手[l_頂点の番号].First();
+                if (l_元の数[l_x] != 1 || l_頂点の番号 >= (l_x ^ 1))
                 {
                     continue;
                 }
 
                 p_候補数++;
-                if (l_重なり > C_畳む重なりの最長 || l_片長[u] < l_重なり + C_錨長 || l_片長[l_x ^ 1] < l_重なり + C_錨長)
+                if (l_重なり > C_畳む重なりの最長 || l_片長[l_頂点の番号] < l_重なり + C_錨長 || l_片長[l_x ^ 1] < l_重なり + C_錨長)
                 {
                     p_長くて調べない数++;
                     continue;
                 }
 
-                if (Has重なりを越えて別へ続くリード(p_索引, l_頂点[u], l_頂点[l_x], l_重なり))
+                if (Has重なりを越えて別へ続くリード(p_索引, l_頂点[l_頂点の番号], l_頂点[l_x], l_重なり))
                 {
                     p_続くリードで除いた数++;
                     continue;
                 }
 
-                l_出る[u] = (l_x, 0, "", l_重なり);
-                l_出る[l_x ^ 1] = (u ^ 1, l_重なり, "", 0);
-                l_入る[l_x] = u;
-                l_入る[u ^ 1] = l_x ^ 1;
+                l_出る[l_頂点の番号] = (l_x, 0, "", l_重なり);
+                l_出る[l_x ^ 1] = (l_頂点の番号 ^ 1, l_重なり, "", 0);
+                l_入る[l_x] = l_頂点の番号;
+                l_入る[l_頂点の番号 ^ 1] = l_x ^ 1;
             }
 
             return ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out p_繋いだ数);
@@ -171,38 +171,38 @@ namespace Tsumiki.Cores.Scaffolding
         private static Dictionary<int, int>[] Get_重なる相手(string[] p_頂点, int[] p_片長)
         {
             var l_先頭 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            for (var x = 0; x < p_頂点.Length; x++)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < p_頂点.Length; l_頂点の番号++)
             {
-                if (p_片長[x ^ 1] >= C_重なりの最短長)
+                if (p_片長[l_頂点の番号 ^ 1] >= C_重なりの最短長)
                 {
-                    var l_鍵 = p_頂点[x][..C_重なりの最短長];
+                    var l_鍵 = p_頂点[l_頂点の番号][..C_重なりの最短長];
                     if (!l_先頭.TryGetValue(l_鍵, out var l_一覧))
                     {
                         l_一覧 = [];
                         l_先頭[l_鍵] = l_一覧;
                     }
 
-                    l_一覧.Add(x);
+                    l_一覧.Add(l_頂点の番号);
                 }
             }
 
             var l_相手 = new Dictionary<int, int>[p_頂点.Length];
-            for (var u = 0; u < p_頂点.Length; u++)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < p_頂点.Length; l_頂点の番号++)
             {
-                l_相手[u] = [];
-                var l_u = p_頂点[u];
-                for (var l_長さ = C_重なりの最短長; l_長さ <= Math.Min(C_相手を探す重なりの最長, p_片長[u]); l_長さ++)
+                l_相手[l_頂点の番号] = [];
+                var l_u = p_頂点[l_頂点の番号];
+                for (var l_長さ = C_重なりの最短長; l_長さ <= Math.Min(C_相手を探す重なりの最長, p_片長[l_頂点の番号]); l_長さ++)
                 {
                     if (!l_先頭.TryGetValue(l_u.Substring(l_u.Length - l_長さ, C_重なりの最短長), out var l_一覧))
                     {
                         continue;
                     }
 
-                    foreach (var x in l_一覧)
+                    foreach (var l_uの位置 in l_一覧)
                     {
-                        if (x >> 1 != u >> 1 && p_片長[x ^ 1] >= l_長さ && string.CompareOrdinal(l_u, l_u.Length - l_長さ, p_頂点[x], 0, l_長さ) == 0)
+                        if (l_uの位置 >> 1 != l_頂点の番号 >> 1 && p_片長[l_uの位置 ^ 1] >= l_長さ && string.CompareOrdinal(l_u, l_u.Length - l_長さ, p_頂点[l_uの位置], 0, l_長さ) == 0)
                         {
-                            l_相手[u][x] = l_長さ;
+                            l_相手[l_頂点の番号][l_uの位置] = l_長さ;
                         }
                     }
                 }

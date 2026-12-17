@@ -315,8 +315,8 @@ namespace Tsumiki.Cores.Scaffolding
             var l_見込みの下限 = l_挿入長 - StatsUtil.Get_分位点([.. l_標本.Order()], PairedDistanceModel.C_最長のフラグメント長の分位) - (2 * C_N列の両側で削る長さ);
             var l_候補全体 = p_Is票の少ない辺だけ ? [.. Get_候補の辺(l_票, l_挿入長, C_票の少ない辺に要るペア数).Where(x => Is票の少ない辺だけの橋渡しで扱う辺(x, l_頂点[x.A_u], l_頂点[x.A_x]))] : Get_候補の辺(l_票, l_挿入長, C_要るペア数);
             var l_多コピーの基準 = Get_多コピーの基準密度(l_当たり数, l_頂点);
-            var Is反復を越える辺がある = !p_Is票の少ない辺だけ && Get_反復を越える辺群(l_頂点, l_当たり数, l_多コピーの基準, l_票, new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length], Enumerable.Repeat(-1, l_頂点.Length).ToArray()).Count > 0;
-            if (l_候補全体.Count == 0 && !Is反復を越える辺がある)
+            var l_Is反復を越える辺がある = !p_Is票の少ない辺だけ && Get_反復を越える辺群(l_頂点, l_当たり数, l_多コピーの基準, l_票, new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length], Enumerable.Repeat(-1, l_頂点.Length).ToArray()).Count > 0;
+            if (l_候補全体.Count == 0 && !l_Is反復を越える辺がある)
             {
                 p_統計 = new 橋渡し統計(l_挿入長, 0, 0, 0, 0, 0, 0, 0, 0);
                 return [.. p_配列群];
@@ -420,8 +420,8 @@ namespace Tsumiki.Cores.Scaffolding
                 l_削り群.Add(null);
             }
 
-            var Isほかのkを使う = !p_Is票の少ない辺だけ && p_ほかのkの配列群 is { Count: > 0 } && p_リード索引 is not null && p_リード長 > 0;
-            if (l_候補.Count == 0 && l_短い反復の辺.Count == 0 && (l_反復の端の辺.Count == 0 || !Isほかのkを使う) && !Is反復を越える辺がある && l_入り組んだ反復の端の辺.Count == 0 && l_票の少ない短い反復の辺.Count == 0 && l_競う相手の無い反復の端の辺.Count == 0)
+            var l_Isほかのkを使う = !p_Is票の少ない辺だけ && p_ほかのkの配列群 is { Count: > 0 } && p_リード索引 is not null && p_リード長 > 0;
+            if (l_候補.Count == 0 && l_短い反復の辺.Count == 0 && (l_反復の端の辺.Count == 0 || !l_Isほかのkを使う) && !l_Is反復を越える辺がある && l_入り組んだ反復の端の辺.Count == 0 && l_票の少ない短い反復の辺.Count == 0 && l_競う相手の無い反復の端の辺.Count == 0)
             {
                 p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, 0, 0, 0, 0, l_多コピーの反復の端の数 + l_反復の端の辺.Count, 0, l_多コピーの端で除いた数, A_片端だけ濃い端を多コピーとしなかった数: l_片端だけ濃い数);
                 return [.. p_配列群];
@@ -444,17 +444,17 @@ namespace Tsumiki.Cores.Scaffolding
             var l_写しで繋いだ数 = 0;
             var l_未確認の印 = Consts.未確認の繋ぎ目.ToString();
 
-            for (var i = 0; i < l_候補.Count; i++)
+            for (var l_候補の番号 = 0; l_候補の番号 < l_候補.Count; l_候補の番号++)
             {
-                var l_u = l_候補[i].A_u;
-                var l_x = l_候補[i].A_x;
-                var l_埋める配列 = l_結果[i];
-                if (l_削り群[i] is { } l_削る長さ群)
+                var l_u = l_候補[l_候補の番号].A_u;
+                var l_x = l_候補[l_候補の番号].A_x;
+                var l_埋める配列 = l_結果[l_候補の番号];
+                if (l_削り群[l_候補の番号] is { } l_削る長さ群)
                 {
                     var l_Is埋めた = l_埋める配列 is not null
                         && !(Get_索引() is { } l_削りを確かめる索引 && Is削って埋めた形がリードに無い(l_削りを確かめる索引, l_頂点[l_u][..^l_削る長さ群.A_u側], l_埋める配列, l_頂点[l_x][l_削る長さ群.A_x側..], p_リード長))
-                        && (!l_長い道[i] || Is長い道もある埋め方がリードにある(Get_索引(), l_頂点[l_u][..^l_削る長さ群.A_u側], l_埋める配列, l_頂点[l_x][l_削る長さ群.A_x側..], p_リード長));
-                    var l_繋ぐ配列 = l_Is埋めた ? l_埋める配列 : l_埋める配列 is null && !l_短い反復の辺.Contains(l_候補[i]) && Get_索引() is { } l_写しの索引 ? Get_リードで選んだ写し(l_写しの索引, l_頂点[l_u], l_頂点[l_x], l_削る長さ群, p_リード長) : null;
+                        && (!l_長い道[l_候補の番号] || Is長い道もある埋め方がリードにある(Get_索引(), l_頂点[l_u][..^l_削る長さ群.A_u側], l_埋める配列, l_頂点[l_x][l_削る長さ群.A_x側..], p_リード長));
+                    var l_繋ぐ配列 = l_Is埋めた ? l_埋める配列 : l_埋める配列 is null && !l_短い反復の辺.Contains(l_候補[l_候補の番号]) && Get_索引() is { } l_写しの索引 ? Get_リードで選んだ写し(l_写しの索引, l_頂点[l_u], l_頂点[l_x], l_削る長さ群, p_リード長) : null;
                     if (l_繋ぐ配列 is not null)
                     {
                         if (l_Is埋めた)
@@ -471,23 +471,23 @@ namespace Tsumiki.Cores.Scaffolding
                         l_入る[l_x] = l_u;
                         l_入る[l_u ^ 1] = l_x ^ 1;
                     }
-                    else if (!l_短い反復の辺.Contains(l_候補[i]))
+                    else if (!l_短い反復の辺.Contains(l_候補[l_候補の番号]))
                     {
                         l_反復の端の辺.Add((l_u, l_x));
-                        if (p_Is票の少ない辺だけ && Is票の少ない反復の端を繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票, l_候補[i].A_間の長さ) && Is短い反復の端(l_頂点[l_u], l_頂点[l_x], Get_重なりの長さ(l_頂点[l_u], l_頂点[l_x])))
+                        if (p_Is票の少ない辺だけ && Is票の少ない反復の端を繋ぐ(l_候補[l_候補の番号].A_票数, l_候補[l_候補の番号].A_次点の票, l_候補[l_候補の番号].A_間の長さ) && Is短い反復の端(l_頂点[l_u], l_頂点[l_x], Get_重なりの長さ(l_頂点[l_u], l_頂点[l_x])))
                         {
-                            l_票の少ない短い反復の辺.Add(l_候補[i]);
+                            l_票の少ない短い反復の辺.Add(l_候補[l_候補の番号]);
                         }
-                        else if (p_Is票の少ない辺だけ && Is競う相手の無い辺(l_候補[i].A_票数, l_候補[i].A_次点の票))
+                        else if (p_Is票の少ない辺だけ && Is競う相手の無い辺(l_候補[l_候補の番号].A_票数, l_候補[l_候補の番号].A_次点の票))
                         {
-                            l_競う相手の無い反復の端の辺.Add(l_候補[i]);
+                            l_競う相手の無い反復の端の辺.Add(l_候補[l_候補の番号]);
                         }
                     }
 
                     continue;
                 }
 
-                if (l_埋める配列 is not null && !(l_重なり群[i] is { } l_一致の長さ && Get_索引() is { } l_確かめる索引 && Is重なりと食い違う埋め方(l_確かめる索引, l_頂点[l_u], l_埋める配列, l_頂点[l_x], l_一致の長さ, p_リード長)))
+                if (l_埋める配列 is not null && !(l_重なり群[l_候補の番号] is { } l_一致の長さ && Get_索引() is { } l_確かめる索引 && Is重なりと食い違う埋め方(l_確かめる索引, l_頂点[l_u], l_埋める配列, l_頂点[l_x], l_一致の長さ, p_リード長)))
                 {
                     l_埋めた数++;
                     l_出る[l_u] = (l_x, 0, l_埋める配列, 0);
@@ -501,7 +501,7 @@ namespace Tsumiki.Cores.Scaffolding
                 {
                     l_重なりと食い違う埋め方の数++;
                 }
-                else if (l_判定[i] == ギャップ充填判定.一意でない)
+                else if (l_判定[l_候補の番号] == ギャップ充填判定.一意でない)
                 {
                     l_一意でない数++;
                 }
@@ -510,7 +510,7 @@ namespace Tsumiki.Cores.Scaffolding
                     l_届かない数++;
                 }
 
-                if (l_重なり群[i] is { } l_重なり長)
+                if (l_重なり群[l_候補の番号] is { } l_重なり長)
                 {
                     if (Get_索引() is { } l_重なりを確かめる索引 && Scaffolder.Isリードに無い一致の重なり(l_重なりを確かめる索引, new StringBuilder(l_頂点[l_u][Math.Max(0, l_頂点[l_u].Length - C_窓長)..]), l_頂点[l_x], l_重なり長, p_リード長))
                     {
@@ -530,11 +530,11 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                var l_Is票の少ない辺 = p_Is票の少ない辺だけ && Is票の少ない辺を印で繋ぐ(l_候補[i].A_票数, l_候補[i].A_次点の票);
-                if (l_候補[i].A_間の長さ >= l_見込みの下限 && (l_候補[i].A_票数 >= C_印で繋ぐのに要るペア数 || l_Is票の少ない辺))
+                var l_Is票の少ない辺 = p_Is票の少ない辺だけ && Is票の少ない辺を印で繋ぐ(l_候補[l_候補の番号].A_票数, l_候補[l_候補の番号].A_次点の票);
+                if (l_候補[l_候補の番号].A_間の長さ >= l_見込みの下限 && (l_候補[l_候補の番号].A_票数 >= C_印で繋ぐのに要るペア数 || l_Is票の少ない辺))
                 {
                     var l_削る長さ = Math.Min(l_頂点[l_u].Length, l_頂点[l_x].Length) >= C_削るのに要る片の長さ ? C_N列の両側で削る長さ : 0;
-                    var l_N列 = new string('N', Math.Max(C_N列の最小数, l_候補[i].A_間の長さ) + (2 * l_削る長さ));
+                    var l_N列 = new string('N', Math.Max(C_N列の最小数, l_候補[l_候補の番号].A_間の長さ) + (2 * l_削る長さ));
                     l_印の数++;
                     l_票の少ない辺を印で繋いだ数 += l_Is票の少ない辺 ? 1 : 0;
                     l_出る[l_u] = (l_x, l_削る長さ, l_N列, l_削る長さ);
@@ -545,7 +545,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_短い反復で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_短い反復の辺, l_出る, l_入る);
-            var l_ほかのkで繋いだ数 = Isほかのkを使う && l_反復の端の辺.Count > 0 && Get_索引() is { } l_ほかのkの索引 ? V_繋ぐ_ほかのkで反復の端(p_配列群, l_頂点, l_反復の端の辺, p_ほかのkの配列群!, l_ほかのkの索引, p_リード長, l_出る, l_入る) : 0;
+            var l_ほかのkで繋いだ数 = l_Isほかのkを使う && l_反復の端の辺.Count > 0 && Get_索引() is { } l_ほかのkの索引 ? V_繋ぐ_ほかのkで反復の端(p_配列群, l_頂点, l_反復の端の辺, p_ほかのkの配列群!, l_ほかのkの索引, p_リード長, l_出る, l_入る) : 0;
             var l_反復の端から繋いだ数 = 0;
             var l_縦の反復の片で繋いだ数 = p_Is票の少ない辺だけ ? 0 : V_繋ぐ_縦の反復の片(l_頂点, l_当たり数, l_多コピーの基準, l_多コピーの辺, l_出る, l_入る, out l_反復の端から繋いだ数);
             var l_反復を越えて繋いだ数 = p_Is票の少ない辺だけ ? 0 : V_繋ぐ_反復を越えて(l_頂点, l_当たり数, l_多コピーの基準, l_票, l_出る, l_入る);
@@ -678,12 +678,12 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>N 列の長さ、繋がないなら null</returns>
         internal static int? Get_縦の反復の片で繋ぐN列の長さ(string p_片, double p_片の比, double p_相手の比, int p_票数)
         {
-            var Is繋ぐ = p_票数 >= C_印で繋ぐのに要るペア数
+            var l_Is繋ぐ = p_票数 >= C_印で繋ぐのに要るペア数
                 && p_片.Length <= C_窓長
                 && p_片の比 <= C_縦の反復の片の密度の比の上限
                 && p_相手の比 <= C_多コピーとみなす密度の比
                 && Is縦の反復の片(p_片);
-            return Is繋ぐ ? Math.Max(C_縦の反復のN列の最小数, (int)Math.Round((p_片の比 - 1D) * p_片.Length, MidpointRounding.AwayFromZero)) : null;
+            return l_Is繋ぐ ? Math.Max(C_縦の反復のN列の最小数, (int)Math.Round((p_片の比 - 1D) * p_片.Length, MidpointRounding.AwayFromZero)) : null;
         }
 
         /// <summary>
@@ -700,9 +700,9 @@ namespace Tsumiki.Cores.Scaffolding
                 var l_重なり = p_片.Length - l_ずらし;
                 var l_許す不一致 = l_重なり - (((C_縦の反復の一致の百分率 * l_重なり) + C_百分率の分母 - 1) / C_百分率の分母);
                 var l_不一致 = 0;
-                for (var i = 0; i < l_重なり && l_不一致 <= l_許す不一致; i++)
+                for (var l_インデックス = 0; l_インデックス < l_重なり && l_不一致 <= l_許す不一致; l_インデックス++)
                 {
-                    if (ReadEndJoiner.Get_塩基値(p_片[i]) < 0 || p_片[i] != p_片[i + l_ずらし])
+                    if (ReadEndJoiner.Get_塩基値(p_片[l_インデックス]) < 0 || p_片[l_インデックス] != p_片[l_インデックス + l_ずらし])
                     {
                         l_不一致++;
                     }
@@ -892,8 +892,8 @@ namespace Tsumiki.Cores.Scaffolding
 
             var (l_x, l_票数) = l_相手群[0];
             var l_次の票数 = l_相手群.Count > 1 ? l_相手群[1].A_票数 : 0;
-            var Is選ぶ = l_票数 >= C_越える票の下限 && l_票数 >= C_首位の優勢比 * l_次の票数 && p_長さ[l_x] >= C_窓長 && p_比[l_x ^ 1] <= C_多コピーとみなす密度の比;
-            return Is選ぶ ? (l_x, p_長さ[l_票[0].A_先]) : null;
+            var l_Is選ぶ = l_票数 >= C_越える票の下限 && l_票数 >= C_首位の優勢比 * l_次の票数 && p_長さ[l_x] >= C_窓長 && p_比[l_x ^ 1] <= C_多コピーとみなす密度の比;
+            return l_Is選ぶ ? (l_x, p_長さ[l_票[0].A_先]) : null;
         }
 
         /// <summary>
@@ -919,11 +919,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_配列数 = p_配列群.Count;
             var l_頂点 = new string[2 * l_配列数];
             p_対象 = new bool[l_配列数];
-            for (var i = 0; i < l_配列数; i++)
+            for (var l_配列 = 0; l_配列 < l_配列数; l_配列++)
             {
-                l_頂点[2 * i] = p_配列群[i].A_配列;
-                l_頂点[(2 * i) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[i].A_配列);
-                p_対象[i] = p_配列群[i].A_配列.Length >= C_対象の最短長 && !p_配列群[i].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                l_頂点[2 * l_配列] = p_配列群[l_配列].A_配列;
+                l_頂点[(2 * l_配列) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[l_配列].A_配列);
+                p_対象[l_配列] = p_配列群[l_配列].A_配列.Length >= C_対象の最短長 && !p_配列群[l_配列].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
             }
 
             return l_頂点;
@@ -939,20 +939,20 @@ namespace Tsumiki.Cores.Scaffolding
         internal static Dictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)> Get_種の索引(string[] p_頂点, bool[] p_対象)
         {
             var l_表 = new Dictionary<ulong, (int A_頂点, int A_位置, bool A_順向き)>();
-            for (var v = 0; v < p_頂点.Length; v++)
+            for (var l_頂点 = 0; l_頂点 < p_頂点.Length; l_頂点++)
             {
-                if (!p_対象[v / 2])
+                if (!p_対象[l_頂点 / 2])
                 {
                     continue;
                 }
 
-                var l_配列 = p_頂点[v];
+                var l_配列 = p_頂点[l_頂点];
                 var l_始め = Math.Max(0, l_配列.Length - C_窓長);
-                for (var p = l_始め; p + C_種長 <= l_配列.Length; p++)
+                for (var l_配列の位置 = l_始め; l_配列の位置 + C_種長 <= l_配列.Length; l_配列の位置++)
                 {
-                    if (Is成功_キー(l_配列.AsSpan(p, C_種長), out var l_キー, out var l_順向き))
+                    if (Is成功_キー(l_配列.AsSpan(l_配列の位置, C_種長), out var l_キー, out var l_順向き))
                     {
-                        _ = l_表.TryAdd(l_キー, (v, p, l_順向き));
+                        _ = l_表.TryAdd(l_キー, (l_頂点, l_配列の位置, l_順向き));
                     }
                 }
             }
@@ -963,9 +963,9 @@ namespace Tsumiki.Cores.Scaffolding
                 l_数[l_キー] = 0;
             }
 
-            for (var i = 0; i < p_頂点.Length; i += 2)
+            for (var l_頂点の番号 = 0; l_頂点の番号 < p_頂点.Length; l_頂点の番号 += 2)
             {
-                V_数える(p_頂点[i], l_数);
+                V_数える(p_頂点[l_頂点の番号], l_数);
             }
 
             foreach (var l_キー in l_数.Where(x => x.Value >= 2).Select(x => x.Key).ToList())
@@ -992,9 +992,9 @@ namespace Tsumiki.Cores.Scaffolding
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_連続 = 0;
-            for (var i = 0; i < p_リード.Length; i++)
+            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
             {
-                var l_値 = ReadEndJoiner.Get_塩基値(p_リード[i]);
+                var l_値 = ReadEndJoiner.Get_塩基値(p_リード[l_リードの位置]);
                 if (l_値 < 0)
                 {
                     l_連続 = 0;
@@ -1017,7 +1017,7 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                var l_r = i - C_種長 + 1;
+                var l_r = l_リードの位置 - C_種長 + 1;
                 var l_読みの向き = l_順 == l_正準;
                 if (l_読みの向き == l_当たり.A_順向き)
                 {
@@ -1191,11 +1191,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static double? Get_多コピーの基準密度(int[] p_当たり数, string[] p_頂点)
         {
             var l_密度群 = new List<double>();
-            for (var v = 0; v < p_頂点.Length; v++)
+            for (var l_頂点 = 0; l_頂点 < p_頂点.Length; l_頂点++)
             {
-                if (p_頂点[v].Length >= C_窓長 && p_当たり数[v] > 0)
+                if (p_頂点[l_頂点].Length >= C_窓長 && p_当たり数[l_頂点] > 0)
                 {
-                    l_密度群.Add(Get_密度(p_当たり数, p_頂点, v));
+                    l_密度群.Add(Get_密度(p_当たり数, p_頂点, l_頂点));
                 }
             }
 
@@ -1396,22 +1396,22 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_候補の鍵 = new Dictionary<(int A_始, int A_終), int>();
             var l_片側の鍵 = new Dictionary<int, (int A_候補, bool A_Isu)>();
-            for (var i = 0; i < p_候補.Count; i++)
+            for (var l_候補の番号 = 0; l_候補の番号 < p_候補.Count; l_候補の番号++)
             {
-                l_候補の鍵[(p_候補[i].A_u, p_候補[i].A_x ^ 1)] = i;
-                if (p_削り群[i] is not null)
+                l_候補の鍵[(p_候補[l_候補の番号].A_u, p_候補[l_候補の番号].A_x ^ 1)] = l_候補の番号;
+                if (p_削り群[l_候補の番号] is not null)
                 {
-                    l_片側の鍵[p_候補[i].A_u] = (i, true);
-                    l_片側の鍵[p_候補[i].A_x ^ 1] = (i, false);
+                    l_片側の鍵[p_候補[l_候補の番号].A_u] = (l_候補の番号, true);
+                    l_片側の鍵[p_候補[l_候補の番号].A_x ^ 1] = (l_候補の番号, false);
                 }
             }
 
             var l_読み = new List<読取証拠>[p_候補.Count];
             var l_片側の読み = new List<読取証拠>[p_候補.Count];
-            for (var i = 0; i < l_読み.Length; i++)
+            for (var l_読みの番号 = 0; l_読みの番号 < l_読み.Length; l_読みの番号++)
             {
-                l_読み[i] = [];
-                l_片側の読み[i] = [];
+                l_読み[l_読みの番号] = [];
+                l_片側の読み[l_読みの番号] = [];
             }
 
             var l_結果群 = Get_全ペア(p_ライブラリ群)
@@ -1685,9 +1685,9 @@ namespace Tsumiki.Cores.Scaffolding
                 return null;
             }
 
-            for (var i = 1; i < l_組.Count; i++)
+            for (var l_組の番号 = 1; l_組の番号 < l_組.Count; l_組の番号++)
             {
-                if (l_組[i].A_u距離 >= l_組[i - 1].A_u距離)
+                if (l_組[l_組の番号].A_u距離 >= l_組[l_組の番号 - 1].A_u距離)
                 {
                     return null;
                 }
@@ -1700,8 +1700,8 @@ namespace Tsumiki.Cores.Scaffolding
                 return null;
             }
 
-            var Is窓の端に届く = l_u側 > l_u末尾.Length - C_種長 || l_x側 > l_x先頭.Length - C_種長;
-            return Is窓の端に届く || p_u文字列.Length - l_u側 < C_アンカー長 || p_x文字列.Length - l_x側 < C_アンカー長 || Is反復の端(p_u文字列[..^l_u側], p_x文字列[l_x側..], null) ? null : (l_u側, l_x側, l_組[0].A_x位置, l_組[^1].A_u距離 - C_種長);
+            var l_Is窓の端に届く = l_u側 > l_u末尾.Length - C_種長 || l_x側 > l_x先頭.Length - C_種長;
+            return l_Is窓の端に届く || p_u文字列.Length - l_u側 < C_アンカー長 || p_x文字列.Length - l_x側 < C_アンカー長 || Is反復の端(p_u文字列[..^l_u側], p_x文字列[l_x側..], null) ? null : (l_u側, l_x側, l_組[0].A_x位置, l_組[^1].A_u距離 - C_種長);
         }
 
         /// <summary>
@@ -1814,9 +1814,9 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_繋いだ配列 = string.Concat(p_左.AsSpan(p_左.Length - l_余白), p_写し, p_右.AsSpan(0, l_余白));
-            for (var i = 0; i + p_窓長 <= l_繋いだ配列.Length; i++)
+            for (var l_繋いだ配列の位置 = 0; l_繋いだ配列の位置 + p_窓長 <= l_繋いだ配列.Length; l_繋いだ配列の位置++)
             {
-                var l_窓 = l_繋いだ配列.AsSpan(i, p_窓長);
+                var l_窓 = l_繋いだ配列.AsSpan(l_繋いだ配列の位置, p_窓長);
                 if (l_窓.IndexOfAnyExcept(Consts.塩基文字) >= 0 || p_索引.Get_出現数(l_窓, C_埋め方の支持数の下限) < C_埋め方の支持数の下限)
                 {
                     return false;
@@ -1882,11 +1882,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static Dictionary<ulong, int> Get_一度だけの種の位置(string p_配列)
         {
             var l_表 = new Dictionary<ulong, int>();
-            for (var p = 0; p + C_種長 <= p_配列.Length; p++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_種長 <= p_配列.Length; l_配列の位置++)
             {
-                if (Is成功_キー(p_配列.AsSpan(p, C_種長), out var l_キー, out _))
+                if (Is成功_キー(p_配列.AsSpan(l_配列の位置, C_種長), out var l_キー, out _))
                 {
-                    l_表[l_キー] = l_表.ContainsKey(l_キー) ? -1 : p;
+                    l_表[l_キー] = l_表.ContainsKey(l_キー) ? -1 : l_配列の位置;
                 }
             }
 
@@ -1996,11 +1996,11 @@ namespace Tsumiki.Cores.Scaffolding
         private static Dictionary<ulong, int> Get_種の位置(string p_配列, bool p_Is最初)
         {
             var l_表 = new Dictionary<ulong, int>();
-            for (var p = 0; p + C_種長 <= p_配列.Length; p++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_種長 <= p_配列.Length; l_配列の位置++)
             {
-                if (Is成功_キー(p_配列.AsSpan(p, C_種長), out var l_キー, out _) && (!p_Is最初 || !l_表.ContainsKey(l_キー)))
+                if (Is成功_キー(p_配列.AsSpan(l_配列の位置, C_種長), out var l_キー, out _) && (!p_Is最初 || !l_表.ContainsKey(l_キー)))
                 {
-                    l_表[l_キー] = p;
+                    l_表[l_キー] = l_配列の位置;
                 }
             }
 
@@ -2015,9 +2015,9 @@ namespace Tsumiki.Cores.Scaffolding
         private static HashSet<ulong> Get_種の集合(string p_配列)
         {
             var l_集合 = new HashSet<ulong>();
-            for (var p = 0; p + C_種長 <= p_配列.Length; p++)
+            for (var l_配列の位置 = 0; l_配列の位置 + C_種長 <= p_配列.Length; l_配列の位置++)
             {
-                if (Is成功_キー(p_配列.AsSpan(p, C_種長), out var l_キー, out _))
+                if (Is成功_キー(p_配列.AsSpan(l_配列の位置, C_種長), out var l_キー, out _))
                 {
                     _ = l_集合.Add(l_キー);
                 }

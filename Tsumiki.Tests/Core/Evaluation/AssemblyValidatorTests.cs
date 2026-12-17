@@ -211,11 +211,11 @@ namespace Tsumiki.Tests.Core
             foreach (var l_配列 in p_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + C_k長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + C_k長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
                     for (var l_反復回数 = 0; l_反復回数 < p_深さ; l_反復回数++)
                     {
-                        l_インデックス.V_登録(l_バイト列.AsSpan(i, C_k長));
+                        l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
                     }
                 }
             }
@@ -252,11 +252,11 @@ namespace Tsumiki.Tests.Core
         private static void V_登録_複数(TrustedKmerIndex p_インデックス, string p_配列, int p_深さ)
         {
             var l_バイト列 = p_配列.Select(Util.Get_塩基ID).ToArray();
-            for (var i = 0; i + C_k長 <= l_バイト列.Length; i++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + C_k長 <= l_バイト列.Length; l_バイト列の位置++)
             {
                 for (var l_反復回数 = 0; l_反復回数 < p_深さ; l_反復回数++)
                 {
-                    p_インデックス.V_登録(l_バイト列.AsSpan(i, C_k長));
+                    p_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
                 }
             }
         }

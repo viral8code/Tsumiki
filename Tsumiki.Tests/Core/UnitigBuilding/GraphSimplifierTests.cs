@@ -497,12 +497,12 @@ namespace Tsumiki.Tests.Core
                 V_登録_全kmer(l_インデックス, V_変換_塩基ID列(l_主配列), l_k長, 10);
                 _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
                 List<(byte[] A_kmer, ulong A_出現回数)> l_足すkmer = [];
-                for (var i = 0; i < l_枝群.Length; i++)
+                for (var l_枝群の番号 = 0; l_枝群の番号 < l_枝群.Length; l_枝群の番号++)
                 {
-                    var l_塩基列 = V_変換_塩基ID列(l_枝群[i]);
-                    for (var j = 0; j + l_k長 <= l_塩基列.Length; j++)
+                    var l_塩基列 = V_変換_塩基ID列(l_枝群[l_枝群の番号]);
+                    for (var l_塩基列の位置 = 0; l_塩基列の位置 + l_k長 <= l_塩基列.Length; l_塩基列の位置++)
                     {
-                        l_足すkmer.Add((l_塩基列[j..(j + l_k長)], (ulong)(2 + i)));
+                        l_足すkmer.Add((l_塩基列[l_塩基列の位置..(l_塩基列の位置 + l_k長)], (ulong)(2 + l_枝群の番号)));
                     }
                 }
 
@@ -546,11 +546,11 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_反復回数">各 k-mer を登録する回数</param>
         private static void V_登録_全kmer(TrustedKmerIndex p_インデックス, byte[] p_バイト列, int p_k長, int p_反復回数)
         {
-            for (var i = 0; i + p_k長 <= p_バイト列.Length; i++)
+            for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_k長 <= p_バイト列.Length; l_バイト列の位置++)
             {
                 for (var l_反復回数 = 0; l_反復回数 < p_反復回数; l_反復回数++)
                 {
-                    p_インデックス.V_登録(p_バイト列.AsSpan(i, p_k長));
+                    p_インデックス.V_登録(p_バイト列.AsSpan(l_バイト列の位置, p_k長));
                 }
             }
         }
@@ -603,9 +603,9 @@ namespace Tsumiki.Tests.Core
         private static int Get_出現回数(string p_検索対象, string p_検索配列)
         {
             var l_count = 0;
-            for (var i = 0; i + p_検索配列.Length <= p_検索対象.Length; i++)
+            for (var l_検索配列の位置 = 0; l_検索配列の位置 + p_検索配列.Length <= p_検索対象.Length; l_検索配列の位置++)
             {
-                if (string.CompareOrdinal(p_検索対象, i, p_検索配列, 0, p_検索配列.Length) == 0)
+                if (string.CompareOrdinal(p_検索対象, l_検索配列の位置, p_検索配列, 0, p_検索配列.Length) == 0)
                 {
                     l_count++;
                 }

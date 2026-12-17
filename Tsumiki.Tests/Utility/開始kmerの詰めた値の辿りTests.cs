@@ -102,9 +102,9 @@ namespace Tsumiki.Tests.Utility
             foreach (var l_配列 in l_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_k長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_k長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
-                    var l_鍵 = KmerKey.Get_正規形(l_バイト列.AsSpan(i, p_k長));
+                    var l_鍵 = KmerKey.Get_正規形(l_バイト列.AsSpan(l_バイト列の位置, p_k長));
                     l_回数[l_鍵] = l_回数.GetValueOrDefault(l_鍵) + C_登録回数;
                 }
             }
@@ -114,9 +114,9 @@ namespace Tsumiki.Tests.Utility
             foreach (var l_配列 in l_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_k長 <= l_バイト列.Length; i += 7)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_k長 <= l_バイト列.Length; l_バイト列の位置 += 7)
                 {
-                    var l_kmer = l_バイト列.AsSpan(i, p_k長).ToArray();
+                    var l_kmer = l_バイト列.AsSpan(l_バイト列の位置, p_k長).ToArray();
                     if (l_乱数.Next(2) == 0)
                     {
                         var l_位置 = l_乱数.Next(p_k長);
@@ -203,11 +203,11 @@ namespace Tsumiki.Tests.Utility
             foreach (var l_配列 in p_配列群)
             {
                 var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                for (var i = 0; i + p_k長 <= l_バイト列.Length; i++)
+                for (var l_バイト列の位置 = 0; l_バイト列の位置 + p_k長 <= l_バイト列.Length; l_バイト列の位置++)
                 {
                     for (var l_回 = 0; l_回 < C_登録回数; l_回++)
                     {
-                        l_索引.V_登録(l_バイト列.AsSpan(i, p_k長));
+                        l_索引.V_登録(l_バイト列.AsSpan(l_バイト列の位置, p_k長));
                     }
                 }
             }
