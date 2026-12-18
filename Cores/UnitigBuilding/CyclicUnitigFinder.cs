@@ -9,6 +9,15 @@ namespace Tsumiki.Cores.UnitigBuilding
     /// </summary>
     internal static class CyclicUnitigFinder
     {
+        #region 定数
+
+        /// <summary>
+        /// 折り返しのあとに進む歩数の上限の、覆っていない k-mer (正規形) の数に対する倍率 (向きつきの k-mer は正規形の 2 倍あるため)
+        /// </summary>
+        private const int C_歩数の上限の倍率 = 2;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -35,7 +44,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                     continue;
                 }
 
-                if (Is成功_走査_閉路(p_kmerインデックス, l_kmer, p_k長, l_覆済み))
+                if (Is成功_走査_閉路(p_kmerインデックス, l_kmer, p_k長, l_覆済み, C_歩数の上限の倍率 * l_未覆.Count))
                 {
                     l_開始kmer.Add(l_kmer);
                 }
@@ -98,42 +107,97 @@ namespace Tsumiki.Cores.UnitigBuilding
         }
 
         /// <summary>
-        /// 開始 k-mer から前進し、元へ戻ってくれば閉路として true を返す
+        /// 開始 k-mer から前進し、元へ戻ってくれば閉路として true を返す (自分の逆相補と同じになる環は、折り返しに当たったら残りを覆って true を返す)
         /// </summary>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_開始kmer"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_覆済み"></param>
+        /// <param name="p_歩数の上限">折り返しのあとに進む歩数の上限</param>
         /// <returns>閉路であれば true</returns>
-        private static bool Is成功_走査_閉路(TrustedKmerIndex p_kmerインデックス, byte[] p_開始kmer, int p_k長, 正規形集合 p_覆済み)
+        private static bool Is成功_走査_閉路(TrustedKmerIndex p_kmerインデックス, byte[] p_開始kmer, int p_k長, 正規形集合 p_覆済み, int p_歩数の上限)
         {
             var l_現在 = (byte[])p_開始kmer.Clone();
             var l_次 = new byte[p_k長];
             while (true)
             {
                 p_覆済み.V_追加(l_現在);
-                l_現在.AsSpan(1).CopyTo(l_次);
-                var l_候補数 = 0;
-                byte l_次の塩基 = 0;
-                for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
-                {
-                    l_次[^1] = l_塩基;
-                    if (p_kmerインデックス.Haskmer(l_次))
-                    {
-                        l_候補数++;
-                        l_次の塩基 = l_塩基;
-                    }
-                }
-
-                if (l_候補数 != 1)
+                if (!Is一本道_次(p_kmerインデックス, l_現在, l_次))
                 {
                     return false;
                 }
 
-                l_次[^1] = l_次の塩基;
                 if (p_覆済み.Haskmer(l_次))
                 {
-                    return 正規形集合.Is同一座位(l_次, p_開始kmer, p_k長);
+                    if (!Is折り返し(l_現在, l_次, p_k長))
+                    {
+                        return 正規形集合.Is同一座位(l_次, p_開始kmer, p_k長);
+                    }
+
+                    V_追加_開始まで(p_kmerインデックス, l_次, p_開始kmer, p_覆済み, p_歩数の上限);
+                    return true;
+                }
+
+                l_次.CopyTo(l_現在, 0);
+            }
+        }
+
+        /// <summary>
+        /// 今の k-mer の次の k-mer が 1 つだけなら、それを p_次 に書いて true を返す
+        /// </summary>
+        /// <param name="p_kmerインデックス"></param>
+        /// <param name="p_現在">今の k-mer</param>
+        /// <param name="p_次">次の k-mer の書き込み先</param>
+        /// <returns>次が 1 つだけなら true</returns>
+        private static bool Is一本道_次(TrustedKmerIndex p_kmerインデックス, byte[] p_現在, byte[] p_次)
+        {
+            p_現在.AsSpan(1).CopyTo(p_次);
+            var l_候補数 = 0;
+            byte l_次の塩基 = 0;
+            for (var l_塩基 = Consts.塩基ID.A; l_塩基 <= Consts.塩基ID.T; l_塩基++)
+            {
+                p_次[^1] = l_塩基;
+                if (p_kmerインデックス.Haskmer(p_次))
+                {
+                    l_候補数++;
+                    l_次の塩基 = l_塩基;
+                }
+            }
+
+            p_次[^1] = l_次の塩基;
+            return l_候補数 == 1;
+        }
+
+        /// <summary>
+        /// 次の k-mer が今の k-mer の逆相補か (自分の逆相補と同じになる環の折り返し)
+        /// </summary>
+        /// <param name="p_現在">今の k-mer</param>
+        /// <param name="p_次">次の k-mer</param>
+        /// <param name="p_k長"></param>
+        /// <returns>折り返しなら true</returns>
+        private static bool Is折り返し(byte[] p_現在, byte[] p_次, int p_k長)
+        {
+            return !p_現在.AsSpan().SequenceEqual(p_次) && 正規形集合.Is同一座位(p_現在, p_次, p_k長);
+        }
+
+        /// <summary>
+        /// 折り返しから向きを保って開始 k-mer まで進み、通った k-mer を覆った印に加える
+        /// </summary>
+        /// <param name="p_kmerインデックス"></param>
+        /// <param name="p_折り返し">折り返しで当たった k-mer</param>
+        /// <param name="p_開始kmer"></param>
+        /// <param name="p_覆済み"></param>
+        /// <param name="p_歩数の上限">進む歩数の上限</param>
+        private static void V_追加_開始まで(TrustedKmerIndex p_kmerインデックス, byte[] p_折り返し, byte[] p_開始kmer, 正規形集合 p_覆済み, int p_歩数の上限)
+        {
+            var l_現在 = (byte[])p_折り返し.Clone();
+            var l_次 = new byte[l_現在.Length];
+            for (var l_歩数 = 0; l_歩数 < p_歩数の上限 && !l_現在.AsSpan().SequenceEqual(p_開始kmer); l_歩数++)
+            {
+                p_覆済み.V_追加(l_現在);
+                if (!Is一本道_次(p_kmerインデックス, l_現在, l_次))
+                {
+                    return;
                 }
 
                 l_次.CopyTo(l_現在, 0);

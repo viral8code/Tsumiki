@@ -43,6 +43,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_塩基 = Consts.塩基文字;
 
+        /// <summary>
+        /// 自分の逆相補と同じになる環の半分の長さ
+        /// </summary>
+        private const int C_半分の長さ = 150;
+
         #endregion
 
         #region 内部変数
@@ -173,9 +178,49 @@ namespace Tsumiki.Tests.Core
             Assert.Equal([l_環状2.Length + C_k長 - 1, l_環状1.Length + C_k長 - 1], l_長さ);
         }
 
+        /// <summary>
+        /// 自分の逆相補と同じになる環 (A と A の逆相補を繋いだ環) も、開始点をちょうど 1 つ返し、その走査が環の 1 周になって環の k-mer が全部載る
+        /// </summary>
+        /// <param name="p_種">半分の配列を作る乱数の種 (直す前は 8 つのうち 6 つで環の k-mer が 1 つも載らなかった)</param>
+        [Theory]
+        [InlineData(37)]
+        [InlineData(38)]
+        [InlineData(39)]
+        [InlineData(40)]
+        [InlineData(41)]
+        [InlineData(42)]
+        [InlineData(43)]
+        [InlineData(44)]
+        public void Get_閉路開始kmer_自分の逆相補と同じ環も1周で拾う(int p_種)
+        {
+            var l_半分 = Get_乱数配列(C_半分の長さ, p_種);
+            var l_環状 = l_半分 + Util.V_逆相補(l_半分);
+            using var l_インデックス = this.Get_インデックス(l_環状, null);
+            var l_通常の走査 = UnitigMaker.Get_walk結果(l_インデックス, l_インデックス.Get_開始kmer一覧());
+            Assert.Empty(l_通常の走査);
+            var l_開始kmer = CyclicUnitigFinder.Get_閉路開始kmer(l_インデックス, l_通常の走査, C_k長);
+            _ = Assert.Single(l_開始kmer);
+            var l_配列 = Assert.Single(UnitigMaker.Get_walk結果(l_インデックス, l_開始kmer));
+            Assert.Equal(l_環状.Length + C_k長 - 1, l_配列.Length);
+            Assert.True(Is環1周(l_配列, l_環状), C_項目_環の1周になっていない);
+            var l_覆った = Enumerable.Range(0, l_配列.Length - C_k長 + 1).Select(x => Get_正規形(l_配列.Substring(x, C_k長))).ToHashSet();
+            Assert.All(l_インデックス.Get_信頼kmer一覧(), x => Assert.Contains(Get_正規形(string.Concat(x.Select(Util.Get_塩基文字))), l_覆った));
+        }
+
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 順鎖と逆鎖のうち辞書順で小さいほう
+        /// </summary>
+        /// <param name="p_kmer">k-mer</param>
+        /// <returns>正規形</returns>
+        private static string Get_正規形(string p_kmer)
+        {
+            var l_逆相補 = Util.V_逆相補(p_kmer);
+            return string.CompareOrdinal(p_kmer, l_逆相補) <= 0 ? p_kmer : l_逆相補;
+        }
 
         /// <summary>
         /// 種を決めた乱数から塩基配列を作る
