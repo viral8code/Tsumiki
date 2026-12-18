@@ -375,24 +375,13 @@ namespace Tsumiki.Cores.Scaffolding
                 }
             }
 
-            var l_候補辺 = ((int A_行き先, int A_ギャップ長)?[])l_確定辺.Clone();
-            var l_相互一意で棄却した数 = 0;
-            for (var l_頂点 = 2; l_頂点 < l_頂点数; l_頂点++)
+            var l_相互でなく外した頂点 = V_外す_相互でない辺(l_確定辺);
+            foreach (var l_外した頂点 in l_相互でなく外した頂点)
             {
-                if (l_候補辺[l_頂点] is not { } l_辺)
-                {
-                    continue;
-                }
-
-                var l_双子 = l_辺.A_行き先 ^ 1;
-                if (l_双子 >= l_頂点数 || l_候補辺[l_双子] is not { } l_戻りの辺 || l_戻りの辺.A_行き先 != (l_頂点 ^ 1))
-                {
-                    l_確定辺[l_頂点] = null;
-                    l_相互一意で棄却した数++;
-                    AmbiguityRecorder.V_記録(曖昧箇所の種別.経路が一意でない, AmbiguityRecorder.Get_場所名(l_頂点, C_項目_contig));
-                }
+                AmbiguityRecorder.V_記録(曖昧箇所の種別.経路が一意でない, AmbiguityRecorder.Get_場所名(l_外した頂点, C_項目_contig));
             }
 
+            var l_相互一意で棄却した数 = l_相互でなく外した頂点.Count;
             Logger.V_出力(メッセージID.閾値後のscaffold辺, l_確定数, l_相互一意で棄却した数, l_確定数 - l_相互一意で棄却した数);
             _ = V_外す_環状に触れる辺(l_確定辺, this.Is環状);
             var l_多コピーのcontig = Get_多コピーのcontig(l_配置, p_contig構築.A_多コピー未解決の頂点);
@@ -1160,7 +1149,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_優勢閾値">優勢とみなす比</param>
         /// <param name="p_最小証拠数">確定に要求する支持数</param>
         /// <param name="p_確定辺">確定した辺の書き留め先</param>
-        private static void V_確定_Scaffold辺(List<Scaffold候補>[] p_隣接, int p_頂点, decimal p_優勢閾値, ulong p_最小証拠数, (int A_行き先, int A_ギャップ長)?[] p_確定辺)
+        internal static void V_確定_Scaffold辺(List<Scaffold候補>[] p_隣接, int p_頂点, decimal p_優勢閾値, ulong p_最小証拠数, (int A_行き先, int A_ギャップ長)?[] p_確定辺)
         {
             var l_最良 = Get_優勢な候補(p_隣接[p_頂点], p_優勢閾値, p_最小証拠数);
             if (l_最良 is not { } l_辺)
@@ -1250,6 +1239,33 @@ namespace Tsumiki.Cores.Scaffolding
 
             this._確かめられなかった数++;
             return null;
+        }
+
+        /// <summary>
+        /// 行き先の端が選び返さない確定辺を外す (どの辺も、外す前の選びで確かめる)
+        /// </summary>
+        /// <param name="p_確定辺">頂点ごとの確定辺 (外した所は null にする)</param>
+        /// <returns>外した頂点 (番号の小さい順)</returns>
+        internal static List<int> V_外す_相互でない辺((int A_行き先, int A_ギャップ長)?[] p_確定辺)
+        {
+            var l_候補辺 = ((int A_行き先, int A_ギャップ長)?[])p_確定辺.Clone();
+            List<int> l_外した頂点 = [];
+            for (var l_頂点 = 2; l_頂点 < l_候補辺.Length; l_頂点++)
+            {
+                if (l_候補辺[l_頂点] is not { } l_辺)
+                {
+                    continue;
+                }
+
+                var l_双子 = l_辺.A_行き先 ^ 1;
+                if (l_双子 >= l_候補辺.Length || l_候補辺[l_双子] is not { } l_戻りの辺 || l_戻りの辺.A_行き先 != (l_頂点 ^ 1))
+                {
+                    p_確定辺[l_頂点] = null;
+                    l_外した頂点.Add(l_頂点);
+                }
+            }
+
+            return l_外した頂点;
         }
 
         /// <summary>
