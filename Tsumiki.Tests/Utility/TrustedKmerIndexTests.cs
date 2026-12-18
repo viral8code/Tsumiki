@@ -148,25 +148,6 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
-        /// 大量の曖昧候補を展開せず、観測済み k-mer だけを残す
-        /// </summary>
-        [Fact]
-        public void V_曖昧展開_上限超過を除外()
-        {
-            ConfigurationManager.A_実行時引数 = new Parameters
-            {
-                A_k長 = 8,
-                A_スレッド数 = 1
-            };
-            using var l_索引 = new TrustedKmerIndex(this._作業ディレクトリ, ConfigurationManager.A_実行時引数.A_k長);
-            var l_候補 = Enumerable.Range(0, 8).Select(_ => new byte[] { 1, 2, 3, 4 }).ToArray();
-            l_索引.V_登録_曖昧塩基あり(l_候補, 0);
-            l_索引.V_登録(V_変換_塩基ID列(C_塩基配列_ACGTACGT));
-            _ = l_索引.V_カットオフ(1UL);
-            Assert.Single(l_索引.Get_信頼kmer一覧());
-        }
-
-        /// <summary>
         /// 一時ディレクトリを片付ける
         /// </summary>
         public void Dispose()

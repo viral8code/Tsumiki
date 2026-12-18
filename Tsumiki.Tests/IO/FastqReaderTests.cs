@@ -160,17 +160,6 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
-        /// 曖昧塩基を扱う経路でも同様に長さの不一致を検査することを検証する
-        /// </summary>
-        [Fact]
-        public void Get_次のリード_曖昧塩基を扱う経路でも同様に検査する()
-        {
-            var l_パス = this.Get_書き出し先(C_書式_r1_ACGTACGT___IIIII);
-            using var l_読み込み = new FastqReader(l_パス);
-            _ = Assert.Throws<InvalidDataException>(() => l_読み込み.Get_次のリード());
-        }
-
-        /// <summary>
         /// ペアの 2 ファイルを同じ順に組にして流し、片方が先に尽きたら残りを相方なしで流すことを検証する
         /// </summary>
         [Fact]

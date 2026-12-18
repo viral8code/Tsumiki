@@ -289,9 +289,9 @@
             public const string インサートサイズ = "-i";
 
             /// <summary>
-            /// 曖昧塩基を許容
+            /// 外した曖昧塩基の許容 (渡されたら止める)
             /// </summary>
-            public const string 曖昧塩基を許容 = "-ab";
+            public const string 外した_曖昧塩基を許容 = "-ab";
 
             /// <summary>
             /// ヘルプ

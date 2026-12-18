@@ -502,11 +502,6 @@ namespace Tsumiki.Models.Foundation
         public 継ぎ目モデル A_継ぎ目モデル { get; set; } = JunctionRiskModel.A_既定;
 
         /// <summary>
-        /// 曖昧塩基を許容するか
-        /// </summary>
-        public bool A_Is曖昧塩基許容 { get; set; } = false;
-
-        /// <summary>
         /// エラー訂正するか
         /// </summary>
         public bool A_Isエラー訂正 { get; set; } = false;
@@ -892,7 +887,6 @@ namespace Tsumiki.Models.Foundation
                 {(this.A_Isオンメモリ ? C_オンメモリのメモリ予算の見出し : C_メモリ予算の見出し)}: {this.A_メモリ予算}
                 {C_メモリ上限の見出し}: {this.A_メモリ上限 ?? C_メモリ上限なしの表示}
                 insert size: {this.A_インサートサイズ?.ToString() ?? C_インサートサイズ未指定表示}
-                allow ambiguous bases : {this.A_Is曖昧塩基許容}
                 error correction : {this.A_Isエラー訂正}
                 error correction kmer : {this.A_エラー訂正k長}
                 preprocess (adapter trim + pair correction) : {this.A_Is前処理}

@@ -158,7 +158,6 @@ namespace Tsumiki.Cores.Preprocessing
             var l_元モデル = ConfigurationManager.A_スペクトルモデル;
             var l_設定 = p_引数.Get_複製();
             l_設定.Set_推定k長(p_引数.A_エラー訂正k長);
-            l_設定.A_Is曖昧塩基許容 = false;
             var l_作業パス = Path.Combine(p_一時ディレクトリ, C_推定の作業ディレクトリ名);
             try
             {

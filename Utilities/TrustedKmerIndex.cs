@@ -23,11 +23,6 @@ namespace Tsumiki.Utilities
         private const int C_預かりの上限 = 64;
 
         /// <summary>
-        /// 1 窓で許す曖昧塩基の組み合わせ数
-        /// </summary>
-        private const int C_曖昧塩基の展開上限 = 64;
-
-        /// <summary>
         /// パック値で扱える k の上限
         /// </summary>
         public const int C_パック値のk上限 = 128;
@@ -207,33 +202,6 @@ namespace Tsumiki.Utilities
         #endregion
 
         #region 公開メソッド
-
-        /// <summary>
-        /// 曖昧塩基を含む k-mer を、ありうる塩基の組み合わせすべてに展開して登録する
-        /// </summary>
-        /// <param name="p_塩基候補列"></param>
-        /// <param name="p_ワーカー番号"></param>
-        public void V_登録_曖昧塩基あり(Span<byte[]> p_塩基候補列, int p_ワーカー番号)
-        {
-            if (this._カウンタ群 is null)
-            {
-                return;
-            }
-
-            var l_組み合わせ数 = 1;
-            foreach (var l_候補 in p_塩基候補列)
-            {
-                if (l_候補.Length == 0 || l_候補.Length > C_曖昧塩基の展開上限 / l_組み合わせ数)
-                {
-                    return;
-                }
-
-                l_組み合わせ数 *= l_候補.Length;
-            }
-
-            var l_kmer = new byte[p_塩基候補列.Length];
-            this.V_登録_組み合わせ展開(p_塩基候補列, 0, l_kmer, p_ワーカー番号);
-        }
 
         /// <summary>
         /// k-mer を 1 件カウントする
@@ -1244,28 +1212,6 @@ namespace Tsumiki.Utilities
             }
 
             return l_Is追加;
-        }
-
-        /// <summary>
-        /// 曖昧塩基の候補をすべて展開して登録する
-        /// </summary>
-        /// <param name="p_塩基候補列">位置ごとの塩基候補</param>
-        /// <param name="p_位置">いま決めている位置</param>
-        /// <param name="p_kmer">組み立て中の k-mer</param>
-        /// <param name="p_ワーカー番号">登録先のワーカー</param>
-        private void V_登録_組み合わせ展開(Span<byte[]> p_塩基候補列, int p_位置, byte[] p_kmer, int p_ワーカー番号)
-        {
-            if (p_位置 == p_塩基候補列.Length)
-            {
-                this.V_登録(p_kmer.AsSpan());
-                return;
-            }
-
-            foreach (var l_塩基ID in p_塩基候補列[p_位置])
-            {
-                p_kmer[p_位置] = l_塩基ID;
-                this.V_登録_組み合わせ展開(p_塩基候補列, p_位置 + 1, p_kmer, p_ワーカー番号);
-            }
         }
 
         /// <summary>

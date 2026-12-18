@@ -156,6 +156,18 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
+        /// 外した -ab は、知らない引数としてではなく外したと分かる知らせで止め、ヘルプにも出さない
+        /// </summary>
+        [Fact]
+        public void V_外したabは外したと知らせて止める()
+        {
+            var l_キー = Consts.引数キー.外した_曖昧塩基を許容;
+            var l_例外 = Assert.Throws<ArgumentException>(() => ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス, l_キー]));
+            Assert.StartsWith(l_キー, l_例外.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(HelpText.Get_ヘルプ().Split('\n'), x => x.StartsWith(l_キー + ' ', StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// 偶数の -k・-eck は、k-mer がそれ自身の逆相補と一致しうるので、引数を読む段で止める
         /// </summary>
         /// <param name="p_引数">渡す引数 (空白区切り)</param>

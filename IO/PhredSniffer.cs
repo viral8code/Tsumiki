@@ -206,7 +206,7 @@ namespace Tsumiki.IO
             var l_件数 = 0;
             while (l_件数 < p_標本上限 && l_読み込み.Has続き())
             {
-                yield return l_読み込み.Get_次のリード().A_クオリティ;
+                yield return l_読み込み.Get_次のレコード().A_クオリティ;
                 l_件数++;
             }
         }

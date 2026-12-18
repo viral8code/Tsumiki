@@ -146,7 +146,7 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// 設定の全ライブラリのリードの k-mer を数えてカットオフを決めた索引を作る (-ab のときは門なしで今までどおりに数える)
+        /// 設定の全ライブラリのリードの k-mer を数えてカットオフを決めた索引を作る
         /// </summary>
         /// <param name="p_一時ディレクトリ">カウンタの置き場</param>
         /// <param name="p_k長">数える k-mer の長さ</param>
@@ -155,14 +155,6 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>カットオフを決めた (まだ掛けていない) 索引</returns>
         public static TrustedKmerIndex Get_カットオフを決めた索引_リードペア(string p_一時ディレクトリ, int p_k長, Parameters p_引数, bool p_Is進行状況出力 = false)
         {
-            if (p_引数.A_Is曖昧塩基許容)
-            {
-                var l_索引 = new TrustedKmerIndex(p_一時ディレクトリ, p_k長);
-                V_読込_リードペア(p_引数, l_索引, p_Is進行状況出力);
-                KmerCutoffSelector.V_解決_kmerカットオフ(p_引数, l_索引);
-                return l_索引;
-            }
-
             if (p_Is進行状況出力)
             {
                 foreach (var (_, l_逆リード) in p_引数.A_ライブラリ群)
@@ -202,7 +194,7 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// リード 1 (・指定があればリード 2) を、-ab の有無に応じた経路で TrustedKmerIndex へ読み込む
+        /// リード 1 (・指定があればリード 2) を、門なしで TrustedKmerIndex へ読み込む
         /// </summary>
         /// <param name="p_引数"></param>
         /// <param name="p_kmerインデックス"></param>
@@ -220,20 +212,9 @@ namespace Tsumiki.Cores.Preprocessing
                     Logger.V_出力(l_Isペアエンド ? メッセージID.リード1の読込開始 : メッセージID.単一リードの読込開始);
                 }
 
-                if (l_Isペアエンド && !p_引数.A_Is曖昧塩基許容)
-                {
-                    if (p_Is進行状況出力)
-                    {
-                        Logger.V_出力(メッセージID.リード2の読込開始);
-                    }
-
-                    Parallel.Invoke(() => V_読込_リードファイル(l_順リード, p_kmerインデックス, l_Phred), () => V_読込_リードファイル(l_逆リード!, p_kmerインデックス, l_Phred));
-                    continue;
-                }
-
-                V_読込_1ファイル(l_順リード, p_引数.A_Is曖昧塩基許容, p_kmerインデックス, l_Phred);
                 if (!l_Isペアエンド)
                 {
+                    V_読込_リードファイル(l_順リード, p_kmerインデックス, l_Phred);
                     continue;
                 }
 
@@ -242,79 +223,13 @@ namespace Tsumiki.Cores.Preprocessing
                     Logger.V_出力(メッセージID.リード2の読込開始);
                 }
 
-                V_読込_1ファイル(l_逆リード, p_引数.A_Is曖昧塩基許容, p_kmerインデックス, l_Phred);
+                Parallel.Invoke(() => V_読込_リードファイル(l_順リード, p_kmerインデックス, l_Phred), () => V_読込_リードファイル(l_逆リード!, p_kmerインデックス, l_Phred));
             }
-        }
-
-        /// <summary>
-        /// 曖昧塩基を許容する経路
-        /// </summary>
-        /// <param name="p_ファイルパス"></param>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_Phredオフセット"></param>
-        public static void V_読込_リードファイル_曖昧塩基あり(string p_ファイルパス, TrustedKmerIndex p_kmerインデックス, int p_Phredオフセット)
-        {
-            var l_件数 = 0UL;
-            var l_ログ回数 = 0UL;
-            var l_k長 = p_kmerインデックス.A_k長;
-            var l_Phredオフセット = p_Phredオフセット;
-            var l_クオリティカットオフ = ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
-            using var l_読み込み = new FastqReader(p_ファイルパス);
-            while (l_読み込み.Has続き())
-            {
-                var l_リード = l_読み込み.Get_次のリード();
-                if (l_リード.A_塩基候補列!.Count < l_k長)
-                {
-                    continue;
-                }
-
-                var l_塩基候補 = CollectionsMarshal.AsSpan(l_リード.A_塩基候補列);
-                for (var l_クオリティの位置 = 0; l_クオリティの位置 < l_リード.A_クオリティ.Length; l_クオリティの位置++)
-                {
-                    if (l_リード.A_クオリティ[l_クオリティの位置] - l_Phredオフセット - l_クオリティカットオフ < 0)
-                    {
-                        l_塩基候補[l_クオリティの位置] = [];
-                    }
-                }
-
-                p_kmerインデックス.V_登録_曖昧塩基あり(l_塩基候補[..l_k長], 0);
-                for (var l_塩基候補列の番号 = l_k長; l_塩基候補列の番号 < l_リード.A_塩基候補列.Count; l_塩基候補列の番号++)
-                {
-                    p_kmerインデックス.V_登録_曖昧塩基あり(l_塩基候補.Slice(l_塩基候補列の番号 - l_k長 + 1, l_k長), 0);
-                }
-
-                if (++l_件数 == Consts.進捗ログ間隔)
-                {
-                    Logger.V_出力(メッセージID.リード読込の進捗, ++l_ログ回数 * Consts.進捗ログ間隔);
-                    l_件数 = 0UL;
-                }
-            }
-
-            Logger.V_出力(メッセージID.リード読込完了, (l_ログ回数 * Consts.進捗ログ間隔) + l_件数, Path.GetFileName(p_ファイルパス));
         }
 
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// 1 ファイルを読み込んで k-mer を数える
-        /// </summary>
-        /// <param name="p_パス">読み込むリードのパス</param>
-        /// <param name="p_Is曖昧塩基許容">曖昧塩基を展開して数えるか</param>
-        /// <param name="p_kmerインデックス">数え上げ先</param>
-        /// <param name="p_Phredオフセット"></param>
-        private static void V_読込_1ファイル(string p_パス, bool p_Is曖昧塩基許容, TrustedKmerIndex p_kmerインデックス, int p_Phredオフセット)
-        {
-            if (p_Is曖昧塩基許容)
-            {
-                V_読込_リードファイル_曖昧塩基あり(p_パス, p_kmerインデックス, p_Phredオフセット);
-            }
-            else
-            {
-                V_読込_リードファイル(p_パス, p_kmerインデックス, p_Phredオフセット);
-            }
-        }
 
         /// <summary>
         /// 塩基列とクオリティを順に返す (品質がどれも下限以上と分かっている控えがあれば、控えの塩基列と下限より高いクオリティを返す)

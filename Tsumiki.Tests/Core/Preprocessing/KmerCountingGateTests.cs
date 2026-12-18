@@ -286,22 +286,6 @@ namespace Tsumiki.Tests.Core.Preprocessing
         }
 
         /// <summary>
-        /// 曖昧塩基を許すとき (-ab) は門を使わず、門なしの V_読込_リードペア と同じ度数分布になる
-        /// </summary>
-        [Fact]
-        public void V_曖昧塩基許容では門を使わない()
-        {
-            var (l_ファイル群, _, _) = this.Get_入力(C_k長);
-            var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_カットオフ, A_Is曖昧塩基許容 = true, A_順リードのパス = l_ファイル群[0].A_パス, A_逆リードのパス = l_ファイル群[1].A_パス };
-            ConfigurationManager.A_実行時引数 = l_設定;
-            using var l_索引 = KmerCounting.Get_カットオフを決めた索引_リードペア(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, l_設定);
-            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, C_k長);
-            KmerCounting.V_読込_リードペア(l_設定, l_門なし);
-            Assert.Equal(0L, l_索引.A_門で落とした数);
-            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_索引.Get_出現回数ヒストグラム().ToList());
-        }
-
-        /// <summary>
         /// 明示でないカットオフは門つきで数え、2 未満に決まると門なしで数え直して 1 回しか出ない k-mer も採用し、2 回目の決定でカットオフが変わらない
         /// </summary>
         /// <param name="p_推定のカットオフ">先に置く明示でないカットオフ (谷が見つからない入力なので、決定でもこの値が残る)</param>

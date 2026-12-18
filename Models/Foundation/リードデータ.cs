@@ -13,12 +13,7 @@
         public required string A_ID { get; set; }
 
         /// <summary>
-        /// 曖昧塩基を許容する経路 (Program.V_読込_リードファイル_曖昧塩基あり) 向け
-        /// </summary>
-        public List<byte[]>? A_塩基候補列 { get; set; }
-
-        /// <summary>
-        /// 曖昧塩基を無視する経路 (<see cref="KmerCounting.V_読込_リードファイル"/>) 向けの軽量表現
+        /// 塩基 ID の列 (ACGT 以外は無効な塩基の値)
         /// </summary>
         public byte[]? A_塩基列 { get; set; }
 
@@ -45,7 +40,7 @@
             return $"""
 
                 ID      : {this.A_ID}
-                read    : {this.A_塩基候補列}
+                read    : {this.A_生リード}
                 quality : {this.A_クオリティ}
 
                 """;

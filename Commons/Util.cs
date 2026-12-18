@@ -257,33 +257,6 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
-        /// リードを位置ごとの塩基候補列へ変換する
-        /// </summary>
-        /// <param name="p_リード">リードの配列</param>
-        /// <returns>位置ごとの塩基候補列</returns>
-        public static List<byte[]> V_変換_塩基候補列(string p_リード)
-        {
-            return [..p_リード.Select<char, byte[]>(x => x switch
-            {
-                Consts.塩基コード.A => [Consts.塩基ID.A],
-                Consts.塩基コード.M => [Consts.塩基ID.A, Consts.塩基ID.C],
-                Consts.塩基コード.V => [Consts.塩基ID.A, Consts.塩基ID.C, Consts.塩基ID.G],
-                Consts.塩基コード.N => [Consts.塩基ID.A, Consts.塩基ID.C, Consts.塩基ID.G, Consts.塩基ID.T],
-                Consts.塩基コード.H => [Consts.塩基ID.A, Consts.塩基ID.C, Consts.塩基ID.T],
-                Consts.塩基コード.R => [Consts.塩基ID.A, Consts.塩基ID.G],
-                Consts.塩基コード.D => [Consts.塩基ID.A, Consts.塩基ID.G, Consts.塩基ID.T],
-                Consts.塩基コード.W => [Consts.塩基ID.A, Consts.塩基ID.T],
-                Consts.塩基コード.C => [Consts.塩基ID.C],
-                Consts.塩基コード.S => [Consts.塩基ID.C, Consts.塩基ID.G],
-                Consts.塩基コード.B => [Consts.塩基ID.C, Consts.塩基ID.G, Consts.塩基ID.T],
-                Consts.塩基コード.Y => [Consts.塩基ID.C, Consts.塩基ID.T],
-                Consts.塩基コード.G => [Consts.塩基ID.G],
-                Consts.塩基コード.K => [Consts.塩基ID.G, Consts.塩基ID.T],
-                Consts.塩基コード.T => [Consts.塩基ID.T],
-                _ => throw new ArgumentException($"{x} is not nucleotide base code")})];
-        }
-
-        /// <summary>
         /// ストリームにまだ読める中身があるか
         /// </summary>
         /// <param name="p_ストリーム">読み込み中のストリーム</param>
@@ -433,29 +406,6 @@ namespace Tsumiki.Commons
             }
 
             return l_結果;
-        }
-
-        /// <summary>
-        /// 位置ごとの塩基候補列の逆相補を返す
-        /// </summary>
-        /// <param name="p_塩基候補列">元の塩基候補列</param>
-        /// <returns>逆相補の塩基候補列</returns>
-        public static Span<byte[]> V_逆相補(Span<byte[]> p_塩基候補列)
-        {
-            var l_結果 = new byte[p_塩基候補列.Length][];
-            for (var l_塩基候補列の番号 = 0; l_塩基候補列の番号 < p_塩基候補列.Length; l_塩基候補列の番号++)
-            {
-                var l_候補 = p_塩基候補列[p_塩基候補列.Length - 1 - l_塩基候補列の番号];
-                var l_変換後 = new byte[l_候補.Length];
-                for (var l_候補の位置 = 0; l_候補の位置 < l_候補.Length; l_候補の位置++)
-                {
-                    l_変換後[l_候補の位置] = Get_相補塩基ID(l_候補[l_候補の位置]);
-                }
-
-                l_結果[l_塩基候補列の番号] = l_変換後;
-            }
-
-            return l_結果.AsSpan();
         }
 
         /// <summary>

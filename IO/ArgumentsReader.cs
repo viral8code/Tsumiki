@@ -112,9 +112,8 @@ namespace Tsumiki.IO
                         case Consts.引数キー.バージョン:
                             l_引数.A_Isバージョンモード = true;
                             break;
-                        case Consts.引数キー.曖昧塩基を許容:
-                            l_引数.A_Is曖昧塩基許容 = true;
-                            break;
+                        case Consts.引数キー.外した_曖昧塩基を許容:
+                            throw new ArgumentException(Messages.Get_文言(メッセージID.外した引数_曖昧塩基を許容, l_キー));
                         case Consts.引数キー.エラー訂正なし:
                             l_引数.A_Isエラー訂正 = false;
                             break;

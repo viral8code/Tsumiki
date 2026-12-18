@@ -63,31 +63,7 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
-        /// 次の 1 リードを読み込んで返す
-        /// </summary>
-        /// <returns>読み込んだリード</returns>
-        public リードデータ Get_次のリード()
-        {
-            try
-            {
-                var (l_ID, l_配列, l_クオリティ) = this.Get_次のレコード();
-                return new リードデータ()
-                {
-                    A_ID = l_ID,
-                    A_塩基候補列 = Util.V_変換_塩基候補列(l_配列),
-                    A_生リード = l_配列,
-                    A_クオリティ = l_クオリティ,
-                };
-            }
-            catch (Exception l_例外)
-            {
-                Logger.V_出力_警告(Logger.Get_メソッド名(), l_例外);
-                throw;
-            }
-        }
-
-        /// <summary>
-        /// 曖昧塩基を無視する経路向けの軽量版
+        /// 次の 1 リードを読み込んで、塩基 ID の列にして返す
         /// </summary>
         /// <returns></returns>
         public リードデータ Get_次のリード_軽量()

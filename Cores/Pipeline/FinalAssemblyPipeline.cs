@@ -1479,7 +1479,6 @@ namespace Tsumiki.Cores.Pipeline
             var l_元モデル = ConfigurationManager.A_スペクトルモデル;
             var l_設定 = p_原入力.Get_複製();
             l_設定.Set_推定k長(p_k長);
-            l_設定.A_Is曖昧塩基許容 = false;
             try
             {
                 ConfigurationManager.A_実行時引数 = l_設定;
