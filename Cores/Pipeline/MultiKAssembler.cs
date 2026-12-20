@@ -457,14 +457,14 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 採用結果から、長い配列と重複した短い配列 (AssemblyMerger.Get_重複した短い配列) を除く
+        /// 採用結果から、長い配列と重複した短い配列 (AssemblyMerger.Get_重複した短い配列) を除き、除いたあとの配列で固定アンカー評価をし直す
         /// </summary>
         /// <param name="p_採用">採用結果</param>
         /// <param name="p_アンカー">アンカー k-mer 集合</param>
         /// <param name="p_アンカーk長">アンカー k 長</param>
         /// <param name="p_解析">アンカーのスペクトル解析結果</param>
         /// <param name="p_一時ディレクトリ">一時ディレクトリ</param>
-        /// <returns>除いた結果、除くものが無ければ元の結果</returns>
+        /// <returns>除いた結果 (評価し直せなければ、評価は除く前のまま) 、除くものが無ければ元の結果</returns>
         private static アセンブリ実行結果 Get_重複した短い配列を除いた結果(アセンブリ実行結果 p_採用, TrustedKmerIndex p_アンカー, int p_アンカーk長, スペクトル解析結果 p_解析, string p_一時ディレクトリ)
         {
             if (p_採用.A_scaffoldパス is not { } l_パス)
@@ -484,10 +484,17 @@ namespace Tsumiki.Cores.Pipeline
             V_書き出し_除いた配列(l_パス, l_scaffoldパス, l_除く);
             var l_contigパス = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_重複除去接頭辞 + AssemblyPipeline.C_Contigファイル名);
             V_書き出し_N分割(l_scaffoldパス, l_contigパス);
+            var l_除いた後の評価 = AssemblyScorer.Get_評価(l_scaffoldパス, p_アンカー, p_アンカーk長, p_解析.A_単一コピー基準値, p_解析.A_推定ゲノムサイズ, p_解析.A_単一コピー上限);
+            if (l_除いた後の評価 is { } l_評価)
+            {
+                Logger.V_出力(メッセージID.重複を除いた後の評価, l_評価);
+            }
+
             return p_採用 with
             {
                 A_contigパス = l_contigパス,
-                A_scaffoldパス = l_scaffoldパス
+                A_scaffoldパス = l_scaffoldパス,
+                A_固定アンカー評価 = l_除いた後の評価 ?? p_採用.A_固定アンカー評価
             };
         }
 

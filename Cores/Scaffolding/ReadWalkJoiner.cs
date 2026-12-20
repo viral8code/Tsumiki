@@ -110,7 +110,7 @@ namespace Tsumiki.Cores.Scaffolding
             var l_対象 = new bool[p_配列群.Count];
             for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
-                l_対象[l_配列群の番号] = p_配列群[l_配列群の番号].A_配列.Length >= C_対象の最短長 && !p_配列群[l_配列群の番号].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                l_対象[l_配列群の番号] = p_配列群[l_配列群の番号].A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(p_配列群[l_配列群の番号].A_ID);
             }
 
             var l_配列のkmer = Get_配列のkmerの数(p_頂点);

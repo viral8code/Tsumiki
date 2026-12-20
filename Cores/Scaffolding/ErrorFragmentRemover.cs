@@ -75,8 +75,8 @@ namespace Tsumiki.Cores.Scaffolding
         public static List<(string A_ID, string A_配列)> Get_残した配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_リード索引, int p_リード長)
         {
             var l_窓長 = p_リード索引.A_最短の問い合わせ長;
-            var l_候補 = p_配列群.Where(x => x.A_配列.Length <= C_調べる長さの倍率 * p_リード長 && !x.A_ID.Contains(Consts.環状の目印, StringComparison.Ordinal)).ToHashSet();
-            var l_長い配列群 = p_配列群.Where(x => !l_候補.Contains(x)).Select(x => x.A_ID.Contains(Consts.環状の目印, StringComparison.Ordinal) ? x.A_配列 + x.A_配列[..Math.Min(x.A_配列.Length, C_調べる長さの倍率 * p_リード長)] : x.A_配列).ToList();
+            var l_候補 = p_配列群.Where(x => x.A_配列.Length <= C_調べる長さの倍率 * p_リード長 && !Util.Is環状の名前(x.A_ID)).ToHashSet();
+            var l_長い配列群 = p_配列群.Where(x => !l_候補.Contains(x)).Select(x => Util.Is環状の名前(x.A_ID) ? x.A_配列 + x.A_配列[..Math.Min(x.A_配列.Length, C_調べる長さの倍率 * p_リード長)] : x.A_配列).ToList();
             var l_場所 = l_候補.SelectMany(x => Get_窓群(x.A_配列, l_窓長)).Select(x => x.A_キー).Distinct().ToDictionary(x => x, _ => new List<(string A_配列, int A_開始)>());
             foreach (var l_配列 in l_場所.Count == 0 ? [] : l_長い配列群)
             {

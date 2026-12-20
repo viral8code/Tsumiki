@@ -279,14 +279,15 @@ namespace Tsumiki.Cores.Preprocessing
         #region テストメソッド
 
         /// <summary>
-        /// この k-mer に与えるカバレッジ
+        /// この k-mer に与えるカバレッジ (本番の引き継ぎと同じ決まりを、窓ごとに素直に計算する)
         /// </summary>
         /// <param name="p_引き継ぎ"></param>
         /// <param name="p_位置"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
-        /// <returns></returns>
-        public static ulong Get_引き継ぐカバレッジ(引き継ぎ配列 p_引き継ぎ, int p_位置, int p_k長, int? p_リード長)
+        /// <param name="p_Isリードで数えた">その k-mer がリードで数えた控えにあるか (分岐のある継ぎ目を丸ごと含む窓は、リードで数えたときだけ足す)</param>
+        /// <returns>足すカバレッジ、足さなければ 0</returns>
+        public static ulong Get_引き継ぐカバレッジ(引き継ぎ配列 p_引き継ぎ, int p_位置, int p_k長, int? p_リード長, bool p_Isリードで数えた = false)
         {
             var l_終端 = Math.Min(p_引き継ぎ.A_カバレッジ.Length - 1, p_位置 + p_k長 - p_引き継ぎ.A_k長);
             if (p_位置 > l_終端)
@@ -294,7 +295,12 @@ namespace Tsumiki.Cores.Preprocessing
                 return 0UL;
             }
 
-            if (p_引き継ぎ.A_分岐の継ぎ目位置 is { } l_継ぎ目 && l_継ぎ目.Any(x => p_位置 <= x && x + p_引き継ぎ.A_k長 + 1 <= p_位置 + p_k長))
+            if (p_引き継ぎ.A_未観測の連続範囲 is { } l_範囲群 && l_範囲群.Any(x => x.A_開始 - p_k長 + 1 <= p_位置 && p_位置 <= x.A_終了 + C_持ち越し検証のr長 - 1))
+            {
+                return 0UL;
+            }
+
+            if (!p_Isリードで数えた && p_引き継ぎ.A_分岐の継ぎ目位置 is { } l_継ぎ目 && l_継ぎ目.Any(x => p_位置 <= x && x + p_引き継ぎ.A_k長 + 1 <= p_位置 + p_k長))
             {
                 return 0UL;
             }

@@ -45,6 +45,11 @@ namespace Tsumiki.Tests.Core
         private const string C_ファイル名_scaffolds_unreachable_fasta = "scaffolds_unreachable.fasta";
 
         /// <summary>
+        /// 長すぎるギャップを入れた scaffold のファイル名
+        /// </summary>
+        private const string C_ファイル名_scaffolds_too_long_fasta = "scaffolds_too_long.fasta";
+
+        /// <summary>
         /// ファイル名 scaffolds nogap fasta
         /// </summary>
         private const string C_ファイル名_scaffolds_nogap_fasta = "scaffolds_nogap.fasta";
@@ -192,7 +197,26 @@ namespace Tsumiki.Tests.Core
             var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
             Assert.Equal(1, l_統計.A_総ギャップ数);
             Assert.Equal(0, l_統計.A_埋めたギャップ数);
+            Assert.Equal(0, l_統計.A_到達できなかった数);
+            Assert.Equal(1, l_統計.A_支持が薄い数);
             Assert.Contains('N', V_読み込み_単一配列(l_パス));
+        }
+
+        /// <summary>
+        /// 埋める長さの上限を超えるギャップは探さず、繋ぐ経路が無かった数には入れない
+        /// </summary>
+        [Fact]
+        public void V_長すぎるギャップは探さなかった数に入れる()
+        {
+            var l_左 = V_生成_ランダム配列(80, p_シード: 23);
+            var l_右 = V_生成_ランダム配列(80, p_シード: 24);
+            using var l_索引 = this.V_構築_索引(C_k長, l_左, l_右);
+            var l_ギャップ入り配列 = l_左 + new string('N', Consts.ギャップ充填のギャップ長上限 + 1) + l_右;
+            var l_パス = this.V_書き込み_scaffold(C_ファイル名_scaffolds_too_long_fasta, l_ギャップ入り配列);
+            var l_統計 = GapFiller.V_充填_ギャップ(l_パス, l_索引, C_k長);
+            Assert.Equal(1, l_統計.A_総ギャップ数);
+            Assert.Equal(0, l_統計.A_到達できなかった数);
+            Assert.Equal(1, l_統計.A_探さなかった数);
         }
 
         /// <summary>

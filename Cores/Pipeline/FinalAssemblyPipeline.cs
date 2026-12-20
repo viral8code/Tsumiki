@@ -607,7 +607,7 @@ namespace Tsumiki.Cores.Pipeline
             _ = V_置換_未確認の繋ぎ目(l_scaffoldパス, p_Isログ出力: false);
             l_長さ不明の番号 = Get_ほかのkで直した後の番号(l_最終パス, p_結果.A_ほかのkのcontigパス群, p_結果.A_ほかのkのscaffoldパス群, l_長さ不明の番号, p_原入力, p_リード長 ?? 0);
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
-            V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0);
+            V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0, l_長さ不明の番号);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
             V_評価_継ぎ目(p_原入力, p_一時ディレクトリ, l_最終パス);
             var l_閉鎖検証 = V_検証_環状閉鎖(p_原入力, l_最終パス);
@@ -896,7 +896,7 @@ namespace Tsumiki.Cores.Pipeline
 
             using var l_計測 = new StageTimer("read-join-surplus");
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
-            var l_種集合 = Get_端の種集合(l_配列群.Where(x => x.A_配列.Length >= C_端つなぎの最短長 && !x.A_ID.Contains(Consts.環状の目印)).Select(x => x.A_配列));
+            var l_種集合 = Get_端の種集合(l_配列群.Where(x => x.A_配列.Length >= C_端つなぎの最短長 && !Util.Is環状の名前(x.A_ID)).Select(x => x.A_配列));
             if (l_種集合.Count == 0)
             {
                 return;
@@ -1206,7 +1206,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_材料 = File.Exists(l_GFAパス) ? Get_GFAの短いsegment群(l_GFAパス) : null;
             var l_繋いだ配列群 = LongReadBridger.Get_繋いだ配列群(l_配列群, l_橋群, l_材料, l_区間群, Get_短いリードの確かめ(p_原入力, l_配列群), p_k長, out var l_繋ぎ方群, out var l_繋ぎ統計);
             LongReadBridger.V_書き出し_橋(l_パス, l_配列群, l_橋群, l_繋ぎ方群);
-            if (l_繋いだ配列群.Count < l_配列群.Count)
+            if (!l_繋いだ配列群.SequenceEqual(l_配列群))
             {
                 using var l_書き込み = new FastaWriter(p_最終パス);
                 foreach (var (l_ID, l_配列) in l_繋いだ配列群)
@@ -1631,7 +1631,8 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
         /// <param name="p_原入力">リードのパスを保持した設定</param>
         /// <param name="p_リード長">代表リード長、分からなければ 0</param>
-        private static void V_削る_リードに無い端(string p_最終パス, Parameters p_原入力, int p_リード長)
+        /// <param name="p_長さ不明の番号">配列名ごとの長さ不明のギャップの N の連続の番号。環を閉じた・開いた配列は、新しい名前と回した位置に写し替える</param>
+        private static void V_削る_リードに無い端(string p_最終パス, Parameters p_原入力, int p_リード長, Dictionary<string, HashSet<int>> p_長さ不明の番号)
         {
             if (p_リード長 <= 0 || !File.Exists(p_最終パス) || RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)) is not { } l_索引)
             {
@@ -1662,6 +1663,11 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力(メッセージID.裏付けの無い環を開いた, l_開いた環.Count, string.Join(C_環の区切り, l_開いた環.Select(x => $"{x.A_ID} {x.A_配列.Length}bp")));
             }
 
+            for (var l_配列の番号 = 0; l_配列の番号 < l_配列群.Count; l_配列の番号++)
+            {
+                V_写し替え_長さ不明の番号(p_長さ不明の番号, l_配列群[l_配列の番号], l_開いた配列群[l_配列の番号]);
+            }
+
             List<繋がなかった端> l_繋がなかった端群;
             using (new StageTimer("unjoined-end-report"))
             {
@@ -1685,6 +1691,79 @@ namespace Tsumiki.Cores.Pipeline
             {
                 l_書き込み.V_書き込み(l_ID, l_配列);
             }
+        }
+
+        /// <summary>
+        /// 環を閉じた・開いた配列の、長さ不明のギャップの N の連続の番号を、新しい名前と回した位置に写し替える
+        /// </summary>
+        /// <param name="p_長さ不明の番号">配列名ごとの長さ不明のギャップの N の連続の番号</param>
+        /// <param name="p_元">閉じる・開く前の配列</param>
+        /// <param name="p_新">閉じた・開いたあとの配列 (元の先頭を回したもの)</param>
+        internal static void V_写し替え_長さ不明の番号(Dictionary<string, HashSet<int>> p_長さ不明の番号, (string A_ID, string A_配列) p_元, (string A_ID, string A_配列) p_新)
+        {
+            if (p_元 == p_新 || !p_長さ不明の番号.Remove(Get_配列名(p_元.A_ID), out var l_元の番号))
+            {
+                return;
+            }
+
+            var l_新しい番号 = Get_回した配列の長さ不明の番号(p_元.A_配列, p_新.A_配列, l_元の番号);
+            if (l_新しい番号.Count > 0)
+            {
+                p_長さ不明の番号[Get_配列名(p_新.A_ID)] = l_新しい番号;
+            }
+        }
+
+        /// <summary>
+        /// 元の配列の先頭を回した配列で、長さ不明のギャップになる N の連続の番号
+        /// </summary>
+        /// <param name="p_元配列">回す前の配列 (閉じたときは、末尾の重なりを含む)</param>
+        /// <param name="p_新配列">元の配列の先頭の、新配列と同じ長さを回した配列</param>
+        /// <param name="p_元の番号">元の配列で長さ不明のギャップになる N の連続の番号</param>
+        /// <returns>新配列の N の連続の番号、回したものと見なせなければ空</returns>
+        internal static HashSet<int> Get_回した配列の長さ不明の番号(string p_元配列, string p_新配列, IReadOnlySet<int> p_元の番号)
+        {
+            var l_長さ = p_新配列.Length;
+            if (l_長さ == 0 || l_長さ > p_元配列.Length)
+            {
+                return [];
+            }
+
+            var l_土台 = p_元配列[..l_長さ];
+            var l_ずれ = string.Concat(l_土台, l_土台).IndexOf(p_新配列, StringComparison.Ordinal);
+            if (l_ずれ < 0)
+            {
+                return [];
+            }
+
+            var l_元の連続番号 = new int[l_長さ];
+            var l_番号 = -1;
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
+            {
+                if (l_土台[l_位置] == 'N' && (l_位置 == 0 || l_土台[l_位置 - 1] != 'N'))
+                {
+                    l_番号++;
+                }
+
+                l_元の連続番号[l_位置] = l_土台[l_位置] == 'N' ? l_番号 : -1;
+            }
+
+            HashSet<int> l_結果 = [];
+            var l_新しい番号 = -1;
+            for (var l_位置 = 0; l_位置 < l_長さ; l_位置++)
+            {
+                if (p_新配列[l_位置] != 'N' || (l_位置 > 0 && p_新配列[l_位置 - 1] == 'N'))
+                {
+                    continue;
+                }
+
+                l_新しい番号++;
+                if (p_元の番号.Contains(l_元の連続番号[(l_位置 + l_ずれ) % l_長さ]))
+                {
+                    _ = l_結果.Add(l_新しい番号);
+                }
+            }
+
+            return l_結果;
         }
 
         /// <summary>

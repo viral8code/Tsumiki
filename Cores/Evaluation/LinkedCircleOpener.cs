@@ -241,7 +241,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns></returns>
         private static bool Is環状(string p_ID)
         {
-            return p_ID.Contains(Consts.環状の目印, StringComparison.Ordinal);
+            return Util.Is環状の名前(p_ID);
         }
 
         #endregion

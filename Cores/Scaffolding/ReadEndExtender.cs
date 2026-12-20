@@ -79,7 +79,7 @@ namespace Tsumiki.Cores.Scaffolding
             List<(string A_ID, string A_配列)> l_結果 = [];
             foreach (var (l_ID, l_配列) in p_配列群)
             {
-                if (l_配列.Length < C_対象の最短長 || l_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase))
+                if (l_配列.Length < C_対象の最短長 || Util.Is環状の名前(l_ID))
                 {
                     l_結果.Add((l_ID, l_配列));
                     continue;

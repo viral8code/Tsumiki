@@ -31,6 +31,16 @@ namespace Tsumiki.Tests.Core
         private const string C_ファイル名_raw_fq = "raw.fq";
 
         /// <summary>
+        /// 既定と違うスレッド数
+        /// </summary>
+        private const int C_違うスレッド数 = 3;
+
+        /// <summary>
+        /// 既定と違う数えの予算
+        /// </summary>
+        private const string C_違う数えの予算 = "123M";
+
+        /// <summary>
         /// ファイル名 source fasta
         /// </summary>
         private const string C_ファイル名_source_fasta = "source.fasta";
@@ -425,6 +435,27 @@ namespace Tsumiki.Tests.Core
             Assert.False(StageCheckpoint.Is再利用可能(StageCheckpoint.Get_入力署名(l_設定), l_出力, null));
             File.WriteAllText(l_出力, C_塩基配列_CCCT);
             Assert.False(StageCheckpoint.Is再利用可能(l_署名, l_出力, null));
+        }
+
+        /// <summary>
+        /// 出力に関わらないスレッド数・言語・ログの水準・終了後の削除だけが違っても署名は同じで、数えの予算が違えば署名も変わる
+        /// </summary>
+        [Fact]
+        public void V_署名_出力に関わらない引数は入れず_数えの予算は入れる()
+        {
+            var l_入力 = Path.Combine(this._作業パス, C_ファイル名_raw_fq);
+            File.WriteAllText(l_入力, C_塩基配列_AAAA);
+            var l_署名 = StageCheckpoint.Get_入力署名(new Parameters { A_順リードのパス = l_入力 });
+            var l_違う設定 = new Parameters
+            {
+                A_順リードのパス = l_入力,
+                A_スレッド数 = C_違うスレッド数,
+                A_言語 = 言語.英語,
+                A_ログ水準 = ログ水準.詳細,
+                A_Is一時ディレクトリ削除 = true
+            };
+            Assert.Equal(l_署名, StageCheckpoint.Get_入力署名(l_違う設定));
+            Assert.NotEqual(l_署名, StageCheckpoint.Get_入力署名(new Parameters { A_順リードのパス = l_入力, A_メモリ予算 = C_違う数えの予算 }));
         }
 
         /// <summary>

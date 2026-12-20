@@ -468,6 +468,30 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 分岐のある継ぎ目とリードで観測されていない範囲を持つ配列でも、本番の引き継ぎが足すカバレッジは、窓ごとの計算と同じ
+        /// </summary>
+        /// <param name="p_k長">引き継ぎ先の k</param>
+        [Theory]
+        [InlineData(29)]
+        [InlineData(63)]
+        [InlineData(135)]
+        public void V_高速引き継ぎを窓ごとの計算と比較_継ぎ目と未観測の範囲がある(int p_k長)
+        {
+            var l_配列 = V_生成_ランダム配列(800, 1903);
+            var l_カバレッジ = Enumerable.Range(0, l_配列.Length - 20).Select(i => 20 + i % 29).ToArray();
+            var l_引き継ぎ = new 引き継ぎ配列(l_配列, l_カバレッジ, 21, A_分岐の継ぎ目位置: [300], A_未観測の連続範囲: [(560, 570)]);
+            using var l_索引 = this.V_構築_インデックス_控えあり(p_k長, V_生成_ランダム配列(300, 1904), l_配列[150..450]);
+            var l_塩基 = Util.V_変換_塩基列(l_配列);
+            var l_リードで数えた = Enumerable.Range(0, l_塩基.Length - p_k長 + 1).Select(i => l_索引.Get_控えカバレッジ(l_塩基.AsSpan(i, p_k長)) > 0UL).ToArray();
+            _ = KmerCarryOver.V_引き継ぎ([l_引き継ぎ], l_索引, p_k長, 150);
+            for (var l_塩基の位置 = 0; l_塩基の位置 + p_k長 <= l_塩基.Length; l_塩基の位置++)
+            {
+                var l_期待 = KmerCarryOver.Get_引き継ぐカバレッジ(l_引き継ぎ, l_塩基の位置, p_k長, 150, l_リードで数えた[l_塩基の位置]);
+                Assert.Equal(l_期待, l_索引.Get_カバレッジ(l_塩基.AsSpan(l_塩基の位置, p_k長)));
+            }
+        }
+
+        /// <summary>
         /// 小分けの大きさによらず、足した数と k-mer ごとのカバレッジ (先に足した配列のもの) が同じ
         /// </summary>
         /// <param name="p_k長">引き継ぎ先の k</param>

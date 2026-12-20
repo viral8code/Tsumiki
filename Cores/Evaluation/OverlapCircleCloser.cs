@@ -49,7 +49,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns>配列群 (並びは同じ。閉じた配列は、重なりの片方を除き、ID に環状の目印を付ける)</returns>
         public static List<(string A_ID, string A_配列)> Get_閉じた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_リード索引, int p_リード長)
         {
-            return [.. p_配列群.Select(x => !x.A_ID.Contains(Consts.環状の目印, StringComparison.Ordinal)
+            return [.. p_配列群.Select(x => !Util.Is環状の名前(x.A_ID)
                 && Get_重なり(x.A_配列, Get_閉じる重なりの最長(p_リード長)) is var l_重なり and > 0
                 && Is閉じ目のリードが足りる(x.A_配列, l_重なり, p_リード索引)
                 && Is深い(x.A_配列, l_重なり, [.. p_配列群.Where(y => y != x).Select(y => y.A_配列)], p_リード索引)

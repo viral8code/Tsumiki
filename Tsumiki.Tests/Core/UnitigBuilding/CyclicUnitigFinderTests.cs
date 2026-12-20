@@ -207,6 +207,22 @@ namespace Tsumiki.Tests.Core
             Assert.All(l_インデックス.Get_信頼kmer一覧(), x => Assert.Contains(Get_正規形(string.Concat(x.Select(Util.Get_塩基文字))), l_覆った));
         }
 
+        /// <summary>
+        /// 線状の X と X の逆相補を繋いだ配列は、折り返しはあっても開始に戻れないので、閉路の開始点を返さない
+        /// </summary>
+        /// <param name="p_種">半分の配列を作る乱数の種</param>
+        [Theory]
+        [InlineData(37)]
+        [InlineData(38)]
+        [InlineData(39)]
+        [InlineData(40)]
+        public void Get_閉路開始kmer_線状の折り返しは環とみなさない(int p_種)
+        {
+            var l_半分 = Get_乱数配列(C_半分の長さ, p_種);
+            using var l_インデックス = this.Get_インデックス(null, l_半分 + Util.V_逆相補(l_半分));
+            Assert.Empty(CyclicUnitigFinder.Get_閉路開始kmer(l_インデックス, [], C_k長));
+        }
+
         #endregion
 
         #region 内部メソッド

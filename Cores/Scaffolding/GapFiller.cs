@@ -40,6 +40,10 @@ namespace Tsumiki.Cores.Scaffolding
             var l_埋めた塩基数 = 0;
             var l_一意でない数 = 0;
             var l_到達不能数 = 0;
+            var l_打ち切り数 = 0;
+            var l_足場が無い数 = 0;
+            var l_支持が薄い数 = 0;
+            var l_探さなかった数 = 0;
             List<(string A_ID, string A_配列)> l_結果 = [];
             foreach (var (l_ID, l_配列) in l_scaffold群)
             {
@@ -58,7 +62,7 @@ namespace Tsumiki.Cores.Scaffolding
                     l_位置 = Util.Get_ギャップの終わり(l_配列, l_位置);
                     var l_ギャップ長 = l_位置 - l_ギャップ開始;
                     l_総ギャップ数++;
-                    var l_埋めた配列 = Get_ギャップ充填配列(l_出力, l_配列, l_ギャップ長, l_位置, p_kmerインデックス, p_k長, out var l_判定, out var l_Isアンカー不足, out var l_Is支持不足, out var l_安定ID);
+                    var l_埋めた配列 = Get_ギャップ充填配列(l_出力, l_配列, l_ギャップ長, l_位置, p_kmerインデックス, p_k長, out var l_判定, out var l_Isアンカー不足, out var l_Is支持不足, out var l_Is探索せず, out var l_安定ID);
                     if (l_埋めた配列 != null)
                     {
                         _ = l_出力.Append(l_埋めた配列);
@@ -67,9 +71,25 @@ namespace Tsumiki.Cores.Scaffolding
                     }
                     else
                     {
-                        if (l_判定 == ギャップ充填判定.一意でない)
+                        if (l_Is探索せず)
+                        {
+                            l_探さなかった数++;
+                        }
+                        else if (l_Isアンカー不足)
+                        {
+                            l_足場が無い数++;
+                        }
+                        else if (l_Is支持不足)
+                        {
+                            l_支持が薄い数++;
+                        }
+                        else if (l_判定 == ギャップ充填判定.一意でない)
                         {
                             l_一意でない数++;
+                        }
+                        else if (l_判定 == ギャップ充填判定.探索打切り)
+                        {
+                            l_打ち切り数++;
                         }
                         else
                         {
@@ -98,7 +118,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
             }
 
-            return new ギャップ充填統計(l_総ギャップ数, l_埋めたギャップ数, l_埋めた塩基数, l_一意でない数, l_到達不能数);
+            return new ギャップ充填統計(l_総ギャップ数, l_埋めたギャップ数, l_埋めた塩基数, l_一意でない数, l_到達不能数, l_打ち切り数, l_足場が無い数, l_支持が薄い数, l_探さなかった数);
         }
 
         /// <summary>
@@ -113,7 +133,7 @@ namespace Tsumiki.Cores.Scaffolding
                 return;
             }
 
-            Logger.V_出力(メッセージID.ギャップ充填統計, p_統計.A_埋めたギャップ数, p_統計.A_総ギャップ数, p_統計.A_埋めた塩基数, p_統計.A_一意に定まらなかった数, p_統計.A_到達できなかった数);
+            Logger.V_出力(メッセージID.ギャップ充填統計, p_統計.A_埋めたギャップ数, p_統計.A_総ギャップ数, p_統計.A_埋めた塩基数, p_統計.A_一意に定まらなかった数, p_統計.A_到達できなかった数, p_統計.A_探索を打ち切った数, p_統計.A_足場が集合に無い数, p_統計.A_支持が薄い数, p_統計.A_探さなかった数);
         }
 
         #endregion
@@ -132,13 +152,15 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_判定"></param>
         /// <param name="p_Isアンカー不足">足場そのものが信頼できる k-mer 集合に無く、探索を始められなかった場合 true</param>
         /// <param name="p_Is支持不足">経路自体は一意に見つかったが、経路上の k-mer カバレッジが薄く採用を見送った場合 true</param>
+        /// <param name="p_Is探索せず">ギャップが長すぎるか、両側の配列が k に届かないか、端に ACGT 以外を含み、経路を探さなかった場合 true</param>
         /// <param name="p_安定ID">この箇所を再実行をまたいで追跡するための安定 ID</param>
         /// <returns></returns>
-        private static string? Get_ギャップ充填配列(StringBuilder p_左側の出力, string p_配列, int p_ギャップ長, int p_ギャップ終端, TrustedKmerIndex p_kmerインデックス, int p_k長, out ギャップ充填判定 p_判定, out bool p_Isアンカー不足, out bool p_Is支持不足, out string p_安定ID)
+        private static string? Get_ギャップ充填配列(StringBuilder p_左側の出力, string p_配列, int p_ギャップ長, int p_ギャップ終端, TrustedKmerIndex p_kmerインデックス, int p_k長, out ギャップ充填判定 p_判定, out bool p_Isアンカー不足, out bool p_Is支持不足, out bool p_Is探索せず, out string p_安定ID)
         {
             p_判定 = ギャップ充填判定.到達不能;
             p_Isアンカー不足 = false;
             p_Is支持不足 = false;
+            p_Is探索せず = true;
             p_安定ID = string.Empty;
             if (p_ギャップ長 > Consts.ギャップ充填のギャップ長上限 || p_左側の出力.Length < p_k長)
             {
@@ -167,6 +189,7 @@ namespace Tsumiki.Cores.Scaffolding
                 return null;
             }
 
+            p_Is探索せず = false;
             p_安定ID = AmbiguityRecorder.Get_安定ID(new string([.. l_左のkmer.Select(Util.Get_塩基文字)]), new string([.. l_目標kmer.Select(Util.Get_塩基文字)]));
             if (!p_kmerインデックス.Haskmer(l_左のkmer) || !p_kmerインデックス.Haskmer(l_目標kmer))
             {

@@ -182,7 +182,7 @@ namespace Tsumiki.Cores.UnitigBuilding
 
         /// <summary>
         /// 架橋しても残った行き止まりを控えの k-mer で伸ばし、足した k-mer の数を返す<br/>
-        /// 伸ばした先がほかの信頼できる k-mer に繋がる所は、その手前で止める<br/>
+        /// 伸ばした先がほかの信頼できる k-mer に繋がる道と、輪になる道は、どこも足さない<br/>
         /// 行き止まりまでの一本道が k 個に届かない端は、読み誤りの枝と見分けられないので伸ばさない
         /// </summary>
         /// <param name="p_kmerインデックス"></param>

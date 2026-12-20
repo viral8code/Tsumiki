@@ -39,8 +39,13 @@ namespace Tsumiki.Cores.Pipeline
         public static string Get_入力署名(Parameters p_引数)
         {
             var l_設定 = p_引数.Get_複製();
+            var l_既定 = new Parameters();
             l_設定.A_Is再開 = false;
             l_設定.A_Is準備のみ = false;
+            l_設定.A_スレッド数 = l_既定.A_スレッド数;
+            l_設定.A_言語 = l_既定.A_言語;
+            l_設定.A_ログ水準 = l_既定.A_ログ水準;
+            l_設定.A_Is一時ディレクトリ削除 = l_既定.A_Is一時ディレクトリ削除;
             var l_入力の識別 = string.Join(C_項目区切り, l_設定.A_ライブラリ群.Select(x => Get_保存済み記録(x.A_順リード) ?? (Get_ハッシュ(x.A_順リード) + C_項目区切り + Get_ハッシュ(x.A_逆リード))));
             var l_本文 = typeof(StageCheckpoint).Assembly.ManifestModule.ModuleVersionId + C_項目区切り + l_設定 + C_項目区切り + l_入力の識別;
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(l_本文)));

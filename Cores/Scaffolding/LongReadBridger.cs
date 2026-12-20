@@ -335,7 +335,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>決めた橋 (u→x と x^1→u^1 のうち一方だけ)</returns>
         public static List<ロングリードの橋> Get_決めた橋(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IEnumerable<string> p_ロングリード群, bool p_Is区間も求める, out ロングリード橋渡し統計 p_統計, out List<List<string>> p_区間群)
         {
-            var l_Is錨 = p_配列群.Select(x => x.A_配列.Length >= C_錨の最短長 && !x.A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var l_Is錨 = p_配列群.Select(x => x.A_配列.Length >= C_錨の最短長 && !Util.Is環状の名前(x.A_ID)).ToArray();
             var l_索引 = Get_索引(p_配列群, l_Is錨);
             var l_長さ = p_配列群.Select(x => x.A_配列.Length).ToArray();
             var l_並列数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
@@ -723,7 +723,7 @@ namespace Tsumiki.Cores.Scaffolding
                     p_入る[l_頂点 ^ 1] = -1;
                 }
 
-                var l_ID = p_配列群[l_配列群の番号].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase) ? p_配列群[l_配列群の番号].A_ID : $"{p_配列群[l_配列群の番号].A_ID}_{Consts.環状の目印}";
+                var l_ID = Util.Is環状の名前(p_配列群[l_配列群の番号].A_ID) ? p_配列群[l_配列群の番号].A_ID : $"{p_配列群[l_配列群の番号].A_ID}_{Consts.環状の目印}";
                 l_結果.Add((l_ID, l_鎖.ToString(), [.. l_輪.Select(x => x / 2)]));
             }
 

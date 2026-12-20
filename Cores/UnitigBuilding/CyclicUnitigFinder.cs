@@ -107,7 +107,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         }
 
         /// <summary>
-        /// 開始 k-mer から前進し、元へ戻ってくれば閉路として true を返す (自分の逆相補と同じになる環は、折り返しに当たったら残りを覆って true を返す)
+        /// 開始 k-mer から前進し、元へ戻ってくれば閉路として true を返す (自分の逆相補と同じになる環は、折り返しから向きを保って開始まで戻れれば true を返す)
         /// </summary>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_開始kmer"></param>
@@ -134,8 +134,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                         return 正規形集合.Is同一座位(l_次, p_開始kmer, p_k長);
                     }
 
-                    V_追加_開始まで(p_kmerインデックス, l_次, p_開始kmer, p_覆済み, p_歩数の上限);
-                    return true;
+                    return Is成功_開始まで(p_kmerインデックス, l_次, p_開始kmer, p_覆済み, p_歩数の上限);
                 }
 
                 l_次.CopyTo(l_現在, 0);
@@ -188,20 +187,28 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <param name="p_開始kmer"></param>
         /// <param name="p_覆済み"></param>
         /// <param name="p_歩数の上限">進む歩数の上限</param>
-        private static void V_追加_開始まで(TrustedKmerIndex p_kmerインデックス, byte[] p_折り返し, byte[] p_開始kmer, 正規形集合 p_覆済み, int p_歩数の上限)
+        /// <returns>分岐にも行き止まりにも当たらず、上限までに開始 k-mer へ戻れば true</returns>
+        private static bool Is成功_開始まで(TrustedKmerIndex p_kmerインデックス, byte[] p_折り返し, byte[] p_開始kmer, 正規形集合 p_覆済み, int p_歩数の上限)
         {
             var l_現在 = (byte[])p_折り返し.Clone();
             var l_次 = new byte[l_現在.Length];
-            for (var l_歩数 = 0; l_歩数 < p_歩数の上限 && !l_現在.AsSpan().SequenceEqual(p_開始kmer); l_歩数++)
+            for (var l_歩数 = 0; l_歩数 < p_歩数の上限; l_歩数++)
             {
+                if (l_現在.AsSpan().SequenceEqual(p_開始kmer))
+                {
+                    return true;
+                }
+
                 p_覆済み.V_追加(l_現在);
                 if (!Is一本道_次(p_kmerインデックス, l_現在, l_次))
                 {
-                    return;
+                    return false;
                 }
 
                 l_次.CopyTo(l_現在, 0);
             }
+
+            return false;
         }
 
         #endregion

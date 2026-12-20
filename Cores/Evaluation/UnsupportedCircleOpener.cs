@@ -49,7 +49,7 @@ namespace Tsumiki.Cores.Evaluation
         public static List<(string A_ID, string A_配列)> Get_開いた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_リード索引, int p_リード長)
         {
             var l_窓長 = Math.Max(p_リード索引.A_最短の問い合わせ長, (int)(C_窓のリード長比 * p_リード長));
-            return [.. p_配列群.Select(x => x.A_ID.Contains(Consts.環状の目印, StringComparison.Ordinal) && Get_開く位置(x.A_配列, p_リード索引, l_窓長) is { } l_位置 ? (x.A_ID.Replace(C_目印の区切り + Consts.環状の目印, string.Empty, StringComparison.Ordinal), x.A_配列[l_位置..] + x.A_配列[..l_位置]) : x)];
+            return [.. p_配列群.Select(x => Util.Is環状の名前(x.A_ID) && Get_開く位置(x.A_配列, p_リード索引, l_窓長) is { } l_位置 ? (x.A_ID.Replace(C_目印の区切り + Consts.環状の目印, string.Empty, StringComparison.Ordinal), x.A_配列[l_位置..] + x.A_配列[..l_位置]) : x)];
         }
 
         #endregion

@@ -34,6 +34,11 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_ファイル名_thinned_1_fasta = "thinned.1.fasta";
 
+        /// <summary>
+        /// 2 つ目のライブラリの名前を持つが中間ファイルではない FASTA のファイル名 (残るべき)
+        /// </summary>
+        private const string C_ファイル名_lib2のfasta = "corrected.lib2.1.fasta";
+
         #endregion
 
         #region 内部変数
@@ -74,6 +79,27 @@ namespace Tsumiki.Tests.Core
 
             var l_残り = Directory.EnumerateFiles(this._作業ディレクトリ).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
             Assert.Equal([C_ファイル名_thinned_1_fasta], l_残り);
+        }
+
+        /// <summary>
+        /// 2 つ目以降のライブラリの中間リード (.lib2 などが付く) とそのチェックサムも削除され、似た名前の FASTA は残る
+        /// </summary>
+        /// <param name="p_ファイル名">消えるべき中間ファイルの名前</param>
+        [Theory]
+        [InlineData("preprocessed.lib2.1.fq")]
+        [InlineData("corrected.lib2.2.fq")]
+        [InlineData("thinned.lib3.1.fq.gz")]
+        [InlineData("thinned.lib2.2.fq.gz.sha256")]
+        [InlineData("corrected.lib10.1.fq.sha256.tmp")]
+        public void V_削除_中間ファイル_2つ目以降のライブラリの中間リードも消す(string p_ファイル名)
+        {
+            File.WriteAllText(Path.Combine(this._作業ディレクトリ, p_ファイル名), "fq");
+            File.WriteAllText(Path.Combine(this._作業ディレクトリ, C_ファイル名_lib2のfasta), ">x");
+
+            AssemblyWorkspace.V_削除_中間ファイル(this._作業ディレクトリ);
+
+            var l_残り = Directory.EnumerateFiles(this._作業ディレクトリ).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal([C_ファイル名_lib2のfasta], l_残り);
         }
 
         /// <summary>

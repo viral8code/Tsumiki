@@ -1401,7 +1401,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns></returns>
         private bool Is環状(int p_contigID)
         {
-            return this._contig名.TryGetValue(p_contigID, out var l_名前) && l_名前.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+            return this._contig名.TryGetValue(p_contigID, out var l_名前) && Util.Is環状の名前(l_名前);
         }
 
         /// <summary>

@@ -39,6 +39,46 @@ namespace Tsumiki.Tests.Core
         private const string C_項目_S2 = "S2";
 
         /// <summary>
+        /// 環を閉じたあとの名前
+        /// </summary>
+        private const string C_項目_S1_環 = "S1_circular";
+
+        /// <summary>
+        /// 環の先頭の配列 (末尾の重なりはこの先頭と同じ)
+        /// </summary>
+        private const string C_塩基配列_環の先頭 = "AACCAGGTCAAT";
+
+        /// <summary>
+        /// 環の中ほどの配列
+        /// </summary>
+        private const string C_塩基配列_環の中ほど = "GGTTCAGAT";
+
+        /// <summary>
+        /// 環の末尾の配列
+        /// </summary>
+        private const string C_塩基配列_環の末尾 = "TACGTTGCA";
+
+        /// <summary>
+        /// 環の末尾の重なりの長さ
+        /// </summary>
+        private const int C_環の重なり長 = 4;
+
+        /// <summary>
+        /// 推定長のギャップの長さ
+        /// </summary>
+        private const int C_推定長のギャップ長 = 5;
+
+        /// <summary>
+        /// 推定長のギャップの手前から回す位置 (先頭 12 + N 100 + 中ほど 9)
+        /// </summary>
+        private const int C_回す位置_推定長の手前 = 121;
+
+        /// <summary>
+        /// 長さ不明のギャップの中ほどから回す位置
+        /// </summary>
+        private const int C_回す位置_長さ不明の中 = 62;
+
+        /// <summary>
         /// 説明つきの ID 行 S1
         /// </summary>
         private const string C_項目_S1_説明つき = ">S1 len=5";
@@ -270,6 +310,37 @@ namespace Tsumiki.Tests.Core
             var l_結果 = FinalAssemblyPipeline.Get_長さ不明のギャップへ置換(l_Z写し + l_Y[50..130] + Consts.未確認の繋ぎ目 + l_Y, l_番号群);
             Assert.Equal(l_Z写し + l_Y[50..100] + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + l_Y[30..], l_結果);
             Assert.Equal([0], l_番号群.Order());
+        }
+
+        /// <summary>
+        /// 末尾の重なりを除いて回した環でも、長さ不明のギャップの印は元の N の連続に付いて回る (回した位置で割れた連続は両方に付く)
+        /// </summary>
+        /// <param name="p_ずれ">回す位置</param>
+        /// <param name="p_期待">新しい配列で長さ不明になる N の連続の番号</param>
+        [Theory]
+        [InlineData(0, new[] { 0 })]
+        [InlineData(C_回す位置_推定長の手前, new[] { 1 })]
+        [InlineData(C_回す位置_長さ不明の中, new[] { 0, 2 })]
+        public void Get_回した配列の長さ不明の番号_元の連続に付いて回る(int p_ずれ, int[] p_期待)
+        {
+            var l_重なりなし = C_塩基配列_環の先頭 + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + C_塩基配列_環の中ほど + new string('N', C_推定長のギャップ長) + C_塩基配列_環の末尾;
+            var l_元 = l_重なりなし + C_塩基配列_環の先頭[..C_環の重なり長];
+            var l_新 = l_重なりなし[p_ずれ..] + l_重なりなし[..p_ずれ];
+            Assert.Equal(p_期待, FinalAssemblyPipeline.Get_回した配列の長さ不明の番号(l_元, l_新, new HashSet<int> { 0 }).Order());
+        }
+
+        /// <summary>
+        /// 環を閉じて名前が変わった配列は、長さ不明の印を新しい名前へ移し、変わらない配列はそのまま
+        /// </summary>
+        [Fact]
+        public void V_写し替え_長さ不明の番号_名前を変えた環へ移す()
+        {
+            var l_配列 = C_塩基配列_環の先頭 + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長) + C_塩基配列_環の中ほど;
+            var l_番号 = new Dictionary<string, HashSet<int>> { [C_項目_S1] = [0], [C_項目_S2] = [0] };
+            FinalAssemblyPipeline.V_写し替え_長さ不明の番号(l_番号, (C_項目_S1, l_配列), (C_項目_S1_環, l_配列[C_環の重なり長..] + l_配列[..C_環の重なり長]));
+            FinalAssemblyPipeline.V_写し替え_長さ不明の番号(l_番号, (C_項目_S2, l_配列), (C_項目_S2, l_配列));
+            Assert.Equal([C_項目_S1_環, C_項目_S2], l_番号.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal([0], l_番号[C_項目_S1_環]);
         }
 
         /// <summary>

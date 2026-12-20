@@ -268,7 +268,7 @@ namespace Tsumiki.Cores.Evaluation
             using var l_読み込み = new FastaReader(p_FASTAパス);
             while (l_読み込み.Has続き())
             {
-                if (l_読み込み.Get_次の配列().A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase))
+                if (Util.Is環状の名前(l_読み込み.Get_次の配列().A_ID))
                 {
                     l_数++;
                 }

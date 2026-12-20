@@ -293,7 +293,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>対象なら true</returns>
         private static bool Is対象((string A_ID, string A_配列) p_配列)
         {
-            return p_配列.A_配列.Length >= C_対象の最短長 && !p_配列.A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+            return p_配列.A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(p_配列.A_ID);
         }
 
         /// <summary>

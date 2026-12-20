@@ -97,7 +97,7 @@ namespace Tsumiki.Cores.Evaluation
 
                 p_長さ一覧.Add(l_配列.Length);
                 p_総延長 += l_配列.Length;
-                if (l_エントリ.A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase))
+                if (Util.Is環状の名前(l_エントリ.A_ID))
                 {
                     p_環状本数++;
                     p_環状延長 += l_配列.Length;

@@ -45,7 +45,7 @@ namespace Tsumiki.Cores.Evaluation
             Dictionary<UInt128, int> l_接合窓 = [];
             foreach (var (l_ID, l_配列) in l_エントリ群)
             {
-                if (!l_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase) || l_配列.Length < C_接合窓長)
+                if (!Util.Is環状の名前(l_ID) || l_配列.Length < C_接合窓長)
                 {
                     continue;
                 }

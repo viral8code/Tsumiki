@@ -69,7 +69,7 @@ namespace Tsumiki.Cores.Scaffolding
             {
                 l_頂点[2 * l_配列] = p_配列群[l_配列].A_配列;
                 l_頂点[(2 * l_配列) + 1] = Util.V_逆相補_曖昧塩基あり(p_配列群[l_配列].A_配列);
-                var l_Is対象 = p_配列群[l_配列].A_配列.Length >= C_対象の最短長 && !p_配列群[l_配列].A_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+                var l_Is対象 = p_配列群[l_配列].A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(p_配列群[l_配列].A_ID);
                 l_片長[2 * l_配列] = l_Is対象 ? Get_右端の片長(l_頂点[2 * l_配列]) : 0;
                 l_片長[(2 * l_配列) + 1] = l_Is対象 ? Get_右端の片長(l_頂点[(2 * l_配列) + 1]) : 0;
             }

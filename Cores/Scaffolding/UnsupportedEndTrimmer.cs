@@ -54,7 +54,7 @@ namespace Tsumiki.Cores.Scaffolding
             var l_Nで削らなかった数 = 0;
             foreach (var (l_ID, l_配列) in p_配列群)
             {
-                if (l_ID.Contains(Consts.環状の目印, StringComparison.Ordinal) || l_配列.Length < C_窓長)
+                if (Util.Is環状の名前(l_ID) || l_配列.Length < C_窓長)
                 {
                     l_結果.Add((l_ID, l_配列));
                     continue;

@@ -68,9 +68,9 @@
         private const string C_重複除去Contigファイル名 = C_重複除去接頭辞 + AssemblyPipeline.C_Contigファイル名;
 
         /// <summary>
-        /// 中間ファイルを判定する正規表現
+        /// 中間ファイルを判定する正規表現 (2 つ目以降のライブラリは .lib2 などが付く)
         /// </summary>
-        private const string C_成果物Regex_ファイル = @"^(thinned|preprocessed|corrected)\.[12]\.fq(\.gz)?(\.sha256(\.tmp)?)?$";
+        private const string C_成果物Regex_ファイル = @"^(thinned|preprocessed|corrected)(\.lib[0-9]+)?\.[12]\.fq(\.gz)?(\.sha256(\.tmp)?)?$";
 
         /// <summary>
         /// 中間ディレクトリを判定する正規表現

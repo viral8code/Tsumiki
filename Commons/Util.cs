@@ -106,6 +106,16 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
+        /// 配列 ID に環状の目印が付いているか (大文字と小文字は区別しない)
+        /// </summary>
+        /// <param name="p_ID">配列 ID</param>
+        /// <returns>環状の目印が付いていれば true</returns>
+        public static bool Is環状の名前(string p_ID)
+        {
+            return p_ID.Contains(Consts.環状の目印, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// 曖昧塩基が混入しうる文字列向けの逆相補
         /// </summary>
         /// <param name="p_配列"></param>
