@@ -16,6 +16,11 @@ namespace Tsumiki.Cores.Evaluation
         #region 定数
 
         /// <summary>
+        /// ログで閉じた環を並べるときの区切り
+        /// </summary>
+        private const string C_環の区切り = ", ";
+
+        /// <summary>
         /// 骨格側の末端でアンカーを探す長さ
         /// </summary>
         private const int C_末端とみなす長さ = 2_000;
@@ -1251,6 +1256,7 @@ namespace Tsumiki.Cores.Evaluation
             var l_使用済み = new bool[p_骨格配列.Count];
             var l_ID = 1;
             var l_片を外して繋いだ数 = 0;
+            List<string> l_閉じた環 = [];
             using var l_書き込み = new FastaWriter(p_出力パス);
             List<(int A_開始, int A_終了, int A_始点)> l_場所 = [];
             foreach (var l_開始頂点を選ぶ in new Func<int, int?>[] { x => Has来訪元(p_確定, x << 1) ? null : x << 1, x => Has来訪元(p_確定, (x << 1) | 1) ? null : (x << 1) | 1, x => x << 1, })
@@ -1264,14 +1270,36 @@ namespace Tsumiki.Cores.Evaluation
 
                     var l_名前 = Get_名前(p_骨格名一覧, l_番号, l_ID++);
                     l_場所.Clear();
-                    var (l_配列, l_繋いだ数) = Get_連結配列(l_開始頂点, p_骨格配列, p_外した片, p_確定, l_使用済み, l_場所);
+                    var (l_配列, l_繋いだ数, l_Is環) = Get_連結配列(l_開始頂点, p_骨格配列, p_外した片, p_確定, l_使用済み, l_場所);
+                    if (l_Is環 && !Util.Is環状の名前(l_名前))
+                    {
+                        l_名前 = Get_環の名前(l_名前);
+                        l_閉じた環.Add($"{l_名前} {l_配列.Length}bp");
+                    }
+
                     l_書き込み.V_書き込み(l_名前, l_配列);
                     l_片を外して繋いだ数 += l_繋いだ数;
                     p_橋渡しの場所?.AddRange(l_場所.Select(x => (l_名前, x.A_開始, x.A_終了, x.A_始点)));
                 }
             }
 
+            if (l_閉じた環.Count > 0)
+            {
+                Logger.V_出力(メッセージID.まとめで輪になった配列を閉じた, l_閉じた環.Count, string.Join(C_環の区切り, l_閉じた環));
+            }
+
             return l_片を外して繋いだ数;
+        }
+
+        /// <summary>
+        /// 名前 (説明があればその手前) に環状の目印を付ける
+        /// </summary>
+        /// <param name="p_名前">配列の名前</param>
+        /// <returns>環状の目印を付けた名前</returns>
+        internal static string Get_環の名前(string p_名前)
+        {
+            var l_区切り = p_名前.IndexOf(' ', StringComparison.Ordinal);
+            return l_区切り < 0 ? $"{p_名前}_{Consts.環状の目印}" : $"{p_名前[..l_区切り]}_{Consts.環状の目印}{p_名前[l_区切り..]}";
         }
 
         /// <summary>
@@ -1298,7 +1326,8 @@ namespace Tsumiki.Cores.Evaluation
         }
 
         /// <summary>
-        /// 確定した橋渡しを辿って、繋がった 1 本の配列を返す<br/>繋がなかった両端には、外した片を戻す
+        /// 確定した橋渡しを辿って、繋がった 1 本の配列を返す<br/>繋がなかった両端には、外した片を戻す<br/>
+        /// 辿った橋渡しが始まりの頂点へ同じ向きで戻って輪になったら、最後の橋渡しの重なりの分だけ始まりの配列の先頭を削り、環として返す
         /// </summary>
         /// <param name="p_開始頂点">辿り始める頂点</param>
         /// <param name="p_骨格配列">端の短い片を外した骨格配列</param>
@@ -1306,8 +1335,8 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_確定">頂点ごとに確定した橋渡し</param>
         /// <param name="p_使用済み">既に使った配列</param>
         /// <param name="p_橋渡しの場所">繋がった配列の中の、橋渡しした配列の場所 (始まり, 終わり, 始点の頂点) を足す先</param>
-        /// <returns>繋がった配列と、片を外したまま繋いだ端の数</returns>
-        private static (string A_配列, int A_片を外して繋いだ数) Get_連結配列(int p_開始頂点, List<string> p_骨格配列, List<(string A_先頭の片, string A_末尾の片)> p_外した片, Dictionary<int, 橋渡し候補> p_確定, bool[] p_使用済み, List<(int A_開始, int A_終了, int A_始点)> p_橋渡しの場所)
+        /// <returns>繋がった配列と、片を外したまま繋いだ端の数と、輪になって環に閉じたか</returns>
+        internal static (string A_配列, int A_片を外して繋いだ数, bool A_Is環) Get_連結配列(int p_開始頂点, List<string> p_骨格配列, List<(string A_先頭の片, string A_末尾の片)> p_外した片, Dictionary<int, 橋渡し候補> p_確定, bool[] p_使用済み, List<(int A_開始, int A_終了, int A_始点)> p_橋渡しの場所)
         {
             var l_結果 = new StringBuilder();
             var l_片を外して繋いだ数 = 0;
@@ -1342,7 +1371,20 @@ namespace Tsumiki.Cores.Evaluation
                 l_頂点 = l_橋渡し.A_終点;
             }
 
-            return (l_結果.ToString(), l_片を外して繋いだ数);
+            if (l_頂点 != p_開始頂点 || p_橋渡しの場所.Count == 0)
+            {
+                return (l_結果.ToString(), l_片を外して繋いだ数, false);
+            }
+
+            var l_先頭を削る長さ = Math.Min(l_削る長さ, Get_向き付き配列(p_骨格配列, p_開始頂点).Length);
+            _ = l_結果.Remove(0, l_先頭を削る長さ);
+            for (var l_場所の番号 = 0; l_場所の番号 < p_橋渡しの場所.Count; l_場所の番号++)
+            {
+                var (l_開始, l_終了, l_始点) = p_橋渡しの場所[l_場所の番号];
+                p_橋渡しの場所[l_場所の番号] = (l_開始 - l_先頭を削る長さ, l_終了 - l_先頭を削る長さ, l_始点);
+            }
+
+            return (l_結果.ToString(), l_片を外して繋いだ数, true);
         }
 
         #endregion

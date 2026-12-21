@@ -49,6 +49,51 @@ namespace Tsumiki.Tests.Core
         private const string C_ファイル名_other_rc_fasta = "other_rc.fasta";
 
         /// <summary>
+        /// 輪の配列 A
+        /// </summary>
+        private const string C_輪の配列A = "GATCCTAGGCATTCAGGACTTAGCA";
+
+        /// <summary>
+        /// 輪の配列 B
+        /// </summary>
+        private const string C_輪の配列B = "TTGACCGTAAGCTGATCGGTACCAT";
+
+        /// <summary>
+        /// A から B への橋渡しの、重なりより前の配列
+        /// </summary>
+        private const string C_輪の橋AB = "CCAGT";
+
+        /// <summary>
+        /// B から A への橋渡しの、重なりより前の配列
+        /// </summary>
+        private const string C_輪の橋BA = "AAGGTC";
+
+        /// <summary>
+        /// 輪の橋渡しの重なりの長さ
+        /// </summary>
+        private const int C_輪の重なり長 = 4;
+
+        /// <summary>
+        /// 名前
+        /// </summary>
+        private const string C_項目_名前 = "MERGED3";
+
+        /// <summary>
+        /// 環の目印を付けた名前
+        /// </summary>
+        private const string C_項目_環の名前 = "MERGED3_circular";
+
+        /// <summary>
+        /// 説明つきの名前
+        /// </summary>
+        private const string C_項目_説明つきの名前 = "SCAFFOLD2 len=500";
+
+        /// <summary>
+        /// 説明の手前に環の目印を付けた名前
+        /// </summary>
+        private const string C_項目_説明つきの環の名前 = "SCAFFOLD2_circular len=500";
+
+        /// <summary>
         /// ファイル名 merged rc fasta
         /// </summary>
         private const string C_ファイル名_merged_rc_fasta = "merged_rc.fasta";
@@ -343,6 +388,55 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 公開メソッド
+
+        /// <summary>
+        /// 確定した橋渡しが始まりの配列へ戻って輪になったら、最後の重なりの分だけ先頭を削って環として返し、橋渡しの場所もずらす
+        /// </summary>
+        [Fact]
+        public void Get_連結配列_輪になったら最後の重なりを削って環にする()
+        {
+            var l_骨格 = new List<string> { C_輪の配列A, C_輪の配列B };
+            var l_橋AB = C_輪の橋AB + C_輪の配列B[..C_輪の重なり長];
+            var l_橋BA = C_輪の橋BA + C_輪の配列A[..C_輪の重なり長];
+            var l_確定 = new Dictionary<int, Tsumiki.Models.Scaffolding.橋渡し候補>
+            {
+                [0] = new(0, 2, l_橋AB, 21, C_輪の重なり長),
+                [2] = new(2, 0, l_橋BA, 21, C_輪の重なり長),
+            };
+            List<(int A_開始, int A_終了, int A_始点)> l_場所 = [];
+            var (l_配列, _, l_Is環) = AssemblyMerger.Get_連結配列(0, l_骨格, [(string.Empty, string.Empty), (string.Empty, string.Empty)], l_確定, new bool[2], l_場所);
+            Assert.True(l_Is環);
+            Assert.Equal(C_輪の配列A[C_輪の重なり長..] + l_橋AB + C_輪の配列B[C_輪の重なり長..] + l_橋BA, l_配列);
+            Assert.Equal([(C_輪の配列A.Length - C_輪の重なり長, C_輪の配列A.Length - C_輪の重なり長 + l_橋AB.Length, 0), (l_配列.Length - l_橋BA.Length, l_配列.Length, 2)], l_場所);
+        }
+
+        /// <summary>
+        /// 輪にならない鎖は、今までどおり先頭を削らず、環にしない
+        /// </summary>
+        [Fact]
+        public void Get_連結配列_輪にならない鎖は環にしない()
+        {
+            var l_骨格 = new List<string> { C_輪の配列A, C_輪の配列B };
+            var l_橋AB = C_輪の橋AB + C_輪の配列B[..C_輪の重なり長];
+            var l_確定 = new Dictionary<int, Tsumiki.Models.Scaffolding.橋渡し候補>
+            {
+                [0] = new(0, 2, l_橋AB, 21, C_輪の重なり長),
+            };
+            List<(int A_開始, int A_終了, int A_始点)> l_場所 = [];
+            var (l_配列, _, l_Is環) = AssemblyMerger.Get_連結配列(0, l_骨格, [(string.Empty, string.Empty), (string.Empty, string.Empty)], l_確定, new bool[2], l_場所);
+            Assert.False(l_Is環);
+            Assert.Equal(C_輪の配列A + l_橋AB + C_輪の配列B[C_輪の重なり長..], l_配列);
+        }
+
+        /// <summary>
+        /// 環の目印は、説明があればその手前に付ける
+        /// </summary>
+        [Fact]
+        public void Get_環の名前_説明の手前に目印を付ける()
+        {
+            Assert.Equal(C_項目_環の名前, AssemblyMerger.Get_環の名前(C_項目_名前));
+            Assert.Equal(C_項目_説明つきの環の名前, AssemblyMerger.Get_環の名前(C_項目_説明つきの名前));
+        }
 
         /// <summary>
         /// 一時ディレクトリを片付ける
