@@ -14,6 +14,11 @@ namespace Tsumiki.Cores.Preprocessing
         #region 定数
 
         /// <summary>
+        /// 推定ゲノムサイズを信用するために要る、谷以上の k-mer の延べ数が全体に占める割合
+        /// </summary>
+        private const double C_山が説明する割合の下限 = 0.25D;
+
+        /// <summary>
         /// 推定ゲノムサイズを求めるときに使う一時ディレクトリの名前
         /// </summary>
         private const string C_推定の作業ディレクトリ名 = "thinning";
@@ -165,7 +170,7 @@ namespace Tsumiki.Cores.Preprocessing
                 _ = Directory.CreateDirectory(l_作業パス);
                 using var l_索引 = new TrustedKmerIndex(l_作業パス, l_設定.A_k長);
                 KmerCounting.V_読込_リードファイル群_門つき(KmerCounting.Get_ファイル群(l_設定), l_索引);
-                return KmerHistogram.Get_解析結果(l_索引.Get_出現回数ヒストグラム_結果無し())?.A_推定ゲノムサイズ;
+                return Get_信用できる推定ゲノムサイズ(KmerHistogram.Get_解析結果(l_索引.Get_出現回数ヒストグラム_結果無し()));
             }
             finally
             {
@@ -176,6 +181,17 @@ namespace Tsumiki.Cores.Preprocessing
                     Directory.Delete(l_作業パス, recursive: true);
                 }
             }
+        }
+
+        /// <summary>
+        /// 推定ゲノムサイズを、データの十分な割合を説明できるときだけ返す<br/>
+        /// 浅いデータでは単一コピーの山が誤りの山に埋もれ、多コピーの配列の小さな山を単一コピーと取り違えることがある。そのままだと、ほとんどのリードを捨ててしまう
+        /// </summary>
+        /// <param name="p_解析">k-mer スペクトルの解析結果、求められなければ null</param>
+        /// <returns>推定ゲノムサイズ (bp)、信用できなければ null</returns>
+        internal static long? Get_信用できる推定ゲノムサイズ(スペクトル解析結果? p_解析)
+        {
+            return p_解析 is { } l_解析 && l_解析.A_ゲノム由来の延べ数 >= l_解析.A_延べ数の総和 * C_山が説明する割合の下限 ? l_解析.A_推定ゲノムサイズ : null;
         }
 
         /// <summary>
