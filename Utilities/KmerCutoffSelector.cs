@@ -36,6 +36,17 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// -kc の指定が無く、混合モデルでもスペクトルの谷でもカットオフが決まらないか
+        /// </summary>
+        /// <param name="p_引数">カットオフの指定の有無を持つ設定</param>
+        /// <param name="p_kmerインデックス"><see cref="V_解決_kmerカットオフ"/> を済ませ、まだカットオフを掛けていない索引</param>
+        /// <returns>決まらず、既定のカットオフを使っているなら true</returns>
+        public static bool Is決まらない(Parameters p_引数, TrustedKmerIndex p_kmerインデックス)
+        {
+            return !p_引数.A_Iskmerカットオフ明示指定 && ConfigurationManager.A_スペクトルモデル is null && KmerHistogram.Get_推奨カットオフ(p_kmerインデックス.Get_出現回数ヒストグラム()) is null;
+        }
+
+        /// <summary>
         /// -kc が未指定の場合に限り、スペクトルから求めた値を適用する
         /// </summary>
         /// <param name="p_引数"></param>
@@ -71,6 +82,7 @@ namespace Tsumiki.Utilities
 
             if (KmerHistogram.Get_推奨カットオフ(l_ヒストグラム) is not { } l_推奨値)
             {
+                p_引数.Set_推定kmerカットオフ(KmerHistogram.C_推奨カットオフの下限);
                 Logger.V_出力(メッセージID.kmerカットオフ_谷が不明, p_引数.A_kmerカットオフ);
                 return;
             }

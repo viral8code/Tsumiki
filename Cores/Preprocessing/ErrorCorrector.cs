@@ -50,6 +50,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const int C_部分長 = 部分kmerの表.C_部分長;
 
+        /// <summary>
+        /// 1 リードで置き換える塩基の数の上限
+        /// </summary>
+        private const int C_最大反復数 = 10;
+
         #endregion
 
         #region 内部変数
@@ -80,7 +85,8 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// 全部のライブラリのリードで 1 つの k-mer スペクトルを作り、ライブラリごとにエラー訂正を行って書き出す
+        /// 全部のライブラリのリードで 1 つの k-mer スペクトルを作り、ライブラリごとにエラー訂正を行って書き出す<br/>
+        /// 浅くてカットオフが決まらなければ、リードを変えずに書き出す (既定のカットオフで訂正すると k-mer の分布が変わり、後の組み立てで決まるカットオフが上がりすぎる)
         /// </summary>
         /// <param name="p_ライブラリ群">ライブラリごとの順リード・逆リード (無ければ null)・Phred オフセット・順リードの書き出し先・逆リードの書き出し先</param>
         /// <param name="p_一時ディレクトリ"></param>
@@ -106,17 +112,19 @@ namespace Tsumiki.Cores.Preprocessing
 
             using (var l_kmerインデックス = KmerCounting.Get_カットオフを決めた索引(l_訂正用一時ディレクトリ, l_k長, l_ファイル群, l_設定))
             {
+                var l_Is決まらない = KmerCutoffSelector.Is決まらない(l_設定, l_kmerインデックス);
                 l_kmerインデックス.V_適用_カットオフ(l_設定.A_kmerカットオフ);
                 l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
-                var l_部分表 = Is部分表を使う(l_k長) ? 部分kmerの表.Get_作成(l_kmerインデックス.Get_信頼パック値一覧(), l_k長, l_設定.A_スレッド数) : null;
-                Logger.V_出力(メッセージID.エラー訂正_訂正開始);
+                var l_部分表 = !l_Is決まらない && Is部分表を使う(l_k長) ? 部分kmerの表.Get_作成(l_kmerインデックス.Get_信頼パック値一覧(), l_k長, l_設定.A_スレッド数) : null;
+                var l_最大反復数 = l_Is決まらない ? 0 : C_最大反復数;
+                Logger.V_出力(l_Is決まらない ? メッセージID.エラー訂正_カットオフ不明 : メッセージID.エラー訂正_訂正開始);
                 foreach (var l_ライブラリ in p_ライブラリ群)
                 {
-                    var l_統計1 = Get_訂正統計_ファイル(l_ライブラリ.A_順リード, l_ライブラリ.A_出力先1, l_kmerインデックス, l_k長, l_度数, l_部分表);
+                    var l_統計1 = Get_訂正統計_ファイル(l_ライブラリ.A_順リード, l_ライブラリ.A_出力先1, l_kmerインデックス, l_k長, l_最大反復数, l_度数, l_部分表);
                     Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_ライブラリ.A_順リード), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
                     if (l_ライブラリ.A_逆リード is { } l_逆リード && l_ライブラリ.A_出力先2 is { } l_出力先2)
                     {
-                        var l_統計2 = Get_訂正統計_ファイル(l_逆リード, l_出力先2, l_kmerインデックス, l_k長, l_度数, l_部分表);
+                        var l_統計2 = Get_訂正統計_ファイル(l_逆リード, l_出力先2, l_kmerインデックス, l_k長, l_最大反復数, l_度数, l_部分表);
                         Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_逆リード), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
                     }
                 }
@@ -136,7 +144,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
         /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null (使っても訂正は同じ)</param>
         /// <returns></returns>
-        public static 訂正結果 Get_訂正結果(ReadOnlySpan<byte> p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数 = 10, 無誤り区間の度数? p_度数 = null, 部分kmerの表? p_部分表 = null)
+        public static 訂正結果 Get_訂正結果(ReadOnlySpan<byte> p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数 = C_最大反復数, 無誤り区間の度数? p_度数 = null, 部分kmerの表? p_部分表 = null)
         {
             return p_リード.Length < p_k長 ? new 訂正結果(p_リード.ToArray(), 0) : p_k長 <= 64 ? Get_訂正結果_パック(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数, p_度数, Is部分表を使う(p_k長) ? p_部分表 : null) : Get_訂正結果_逐次(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数);
         }
@@ -240,10 +248,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_出力パス">書き出し先</param>
         /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
         /// <param name="p_k長">k 長</param>
+        /// <param name="p_最大反復数">1 リードで置き換える塩基の数の上限、0 ならリードを変えない</param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
         /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null</param>
         /// <returns>訂正の集計</returns>
-        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, TrustedKmerIndex p_kmerインデックス, int p_k長, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
+        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
         {
             var l_総リード数 = 0;
             var l_訂正されたリード数 = 0;
@@ -261,7 +270,7 @@ namespace Tsumiki.Cores.Preprocessing
                     l_総リード数 += l_バッチ.A_件数;
                     _ = Parallel.For(0, l_バッチ.A_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
                     {
-                        l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_度数: p_度数, p_部分表: p_部分表);
+                        l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_最大反復数, p_度数, p_部分表);
                     });
                     for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {

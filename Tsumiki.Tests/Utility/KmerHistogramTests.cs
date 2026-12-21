@@ -121,6 +121,33 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 浅くて単一コピーの山が誤りの山に埋もれ、多コピーのプラスミドの山だけが見えるときは、谷と山は分からないものとする<br/>
+        /// 誤りの裾と平均 3.5 の単一コピーの和は減り続けるだけで、谷はプラスミドの山 (平均 100) の手前に見つかる
+        /// </summary>
+        [Fact]
+        public void V_多コピーの山しか見えない浅いデータでは谷と山を返さない()
+        {
+            Assert.Null(KmerHistogram.Get_解析結果(プラスミドのあるスペクトル.Get_ヒストグラム(3.5D, 4_000_000L)));
+        }
+
+        /// <summary>
+        /// 単一コピーの山が見えれば、誤りの k-mer が延べ数の半分近くあっても谷と山を返す
+        /// </summary>
+        /// <param name="p_単一コピー平均">単一コピーの k-mer の平均の出現回数</param>
+        /// <param name="p_誤りの種類数">1 回だけ出る誤りの k-mer の種類数</param>
+        [Theory]
+        [InlineData(15D, 10_000_000L)]
+        [InlineData(100D, 50_000_000L)]
+        [InlineData(100D, 200_000_000L)]
+        public void V_単一コピーの山が見えれば谷と山を返す(double p_単一コピー平均, long p_誤りの種類数)
+        {
+            var l_解析 = KmerHistogram.Get_解析結果(プラスミドのあるスペクトル.Get_ヒストグラム(p_単一コピー平均, p_誤りの種類数));
+            Assert.NotNull(l_解析);
+            Assert.InRange(l_解析.A_推定ゲノムサイズ, プラスミドのあるスペクトル.C_ゲノムサイズ * 9 / 10, プラスミドのあるスペクトル.C_ゲノムサイズ * 11 / 10);
+            Assert.True(l_解析.A_谷 < p_単一コピー平均);
+        }
+
+        /// <summary>
         /// 出現回数が 2 までしか無いヒストグラムはスペクトルとして成立しておらず、谷も山も判定できない
         /// </summary>
         [Fact]

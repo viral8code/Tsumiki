@@ -152,6 +152,37 @@ namespace Tsumiki.Tests.Core
             Assert.True(l_単独で直った数 < 0.5D * l_誤り数, $"単独で {l_単独で直った数} / {l_誤り数}");
         }
 
+        /// <summary>
+        /// 深さ 2x のリードはカットオフが決まらない。カットオフを指定していなければリードを 1 塩基も変えず、指定していれば今までどおり訂正する
+        /// </summary>
+        /// <param name="p_Is明示指定">カットオフを指定するか</param>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void V_訂正_カットオフが決まらない浅いデータはリードを変えない(bool p_Is明示指定)
+        {
+            var l_乱数 = new Random(20261222);
+            var l_ゲノム = new string([.. Enumerable.Range(0, C_ゲノム長).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
+            var l_浅い = this.Get_パス(C_ファイル名_浅い);
+            _ = V_書く_シングル(l_乱数, l_ゲノム, 400, l_浅い);
+            var l_設定 = new Parameters
+            {
+                A_k長 = C_訂正のk長,
+                A_エラー訂正k長 = C_訂正のk長,
+                A_スレッド数 = 4
+            };
+            if (p_Is明示指定)
+            {
+                l_設定.A_kmerカットオフ = 2UL;
+            }
+
+            ConfigurationManager.A_実行時引数 = l_設定;
+            var l_訂正済み = this.Get_パス(C_ファイル名_単独で訂正);
+            Assert.Null(ErrorCorrector.V_訂正_リードファイル(l_浅い, null, this._一時ディレクトリ, l_訂正済み, null, l_設定.A_Phredオフセット));
+            Assert.Null(ConfigurationManager.A_スペクトルモデル);
+            Assert.Equal(!p_Is明示指定, File.ReadLines(l_浅い).SequenceEqual(File.ReadLines(l_訂正済み)));
+        }
+
         #endregion
 
         #region 内部メソッド

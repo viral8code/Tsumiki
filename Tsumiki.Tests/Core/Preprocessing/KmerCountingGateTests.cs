@@ -114,6 +114,21 @@ namespace Tsumiki.Tests.Core.Preprocessing
         /// </summary>
         private const int C_k長 = 21;
 
+        /// <summary>
+        /// 誤りの無いリードを取るゲノムの長さ
+        /// </summary>
+        private const int C_誤りの無いゲノム長 = 20_000;
+
+        /// <summary>
+        /// 誤りの無いリードの長さ
+        /// </summary>
+        private const int C_誤りの無いリード長 = 100;
+
+        /// <summary>
+        /// 誤りの無いリードの数 (深さ 10x)
+        /// </summary>
+        private const int C_誤りの無いリード数 = 2_000;
+
         #endregion
 
         #region 内部変数
@@ -288,25 +303,32 @@ namespace Tsumiki.Tests.Core.Preprocessing
         /// <summary>
         /// 明示でないカットオフは門つきで数え、2 未満に決まると門なしで数え直して 1 回しか出ない k-mer も採用し、2 回目の決定でカットオフが変わらない
         /// </summary>
-        /// <param name="p_推定のカットオフ">先に置く明示でないカットオフ (谷が見つからない入力なので、決定でもこの値が残る)</param>
-        /// <param name="p_Is数え直す">門なしで数え直すはずか</param>
+        /// <param name="p_期待のカットオフ">決まるはずのカットオフ</param>
+        /// <param name="p_Is数え直す">門なしで数え直すはずか (誤りの無いリードを足すと混合モデルが 1 に決め、足さなければ決まらずに既定の 2 になる)</param>
         [Theory]
         [InlineData(1UL, true)]
         [InlineData(2UL, false)]
-        public void V_自動のカットオフが2未満なら門なしで数え直す(ulong p_推定のカットオフ, bool p_Is数え直す)
+        public void V_自動のカットオフが2未満なら門なしで数え直す(ulong p_期待のカットオフ, bool p_Is数え直す)
         {
             var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4 };
-            l_設定.Set_推定kmerカットオフ(p_推定のカットオフ);
             ConfigurationManager.A_実行時引数 = l_設定;
             var l_乱数 = new Random(C_k長);
             var l_1回だけ = Get_乱数の配列(l_乱数, C_k長);
             var l_2回 = Get_乱数の配列(l_乱数, C_k長);
             var l_高い品質のk = new string(C_高い品質, C_k長);
             var l_パス = Path.Combine(this._作業ディレクトリ, C_ファイル名_L1_R1);
-            V_書く_FASTQ(l_パス, [(l_1回だけ, l_高い品質のk), (l_2回, l_高い品質のk), (l_2回, l_高い品質のk)]);
+            List<(string A_塩基列, string A_クオリティ)> l_リード群 = [(l_1回だけ, l_高い品質のk), (l_2回, l_高い品質のk), (l_2回, l_高い品質のk)];
+            if (p_Is数え直す)
+            {
+                var l_ゲノム = Get_乱数の配列(l_乱数, C_誤りの無いゲノム長);
+                var l_高い品質 = new string(C_高い品質, C_誤りの無いリード長);
+                l_リード群.AddRange(Enumerable.Range(0, C_誤りの無いリード数).Select(_ => (l_ゲノム.Substring(l_乱数.Next(C_誤りの無いゲノム長 - C_誤りの無いリード長 + 1), C_誤りの無いリード長), l_高い品質)));
+            }
+
+            V_書く_FASTQ(l_パス, l_リード群);
             using var l_索引 = KmerCounting.Get_カットオフを決めた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, [(l_パス, C_Phred)], l_設定);
             Assert.False(l_設定.A_Iskmerカットオフ明示指定);
-            Assert.Equal(p_推定のカットオフ, l_設定.A_kmerカットオフ);
+            Assert.Equal(p_期待のカットオフ, l_設定.A_kmerカットオフ);
             Assert.Equal(p_Is数え直す ? 0L : 1L, l_索引.A_門で落とした数);
             l_索引.V_適用_カットオフ(l_設定.A_kmerカットオフ);
             Assert.Equal(p_Is数え直す ? 1UL : 0UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_1回だけ)));

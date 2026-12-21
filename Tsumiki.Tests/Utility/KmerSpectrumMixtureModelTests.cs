@@ -136,6 +136,38 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 浅いデータでは、多コピーのプラスミドだけを残す当てはめを採らない (採るなら、2 回以上出る k-mer の過半数を残す)
+        /// </summary>
+        /// <param name="p_単一コピー平均">単一コピーの k-mer の平均の出現回数</param>
+        [Theory]
+        [InlineData(2D)]
+        [InlineData(3.5D)]
+        [InlineData(5D)]
+        public void V_浅いデータで多コピーの配列だけを残す当てはめを採らない(double p_単一コピー平均)
+        {
+            var l_ヒストグラム = プラスミドのあるスペクトル.Get_ヒストグラム(p_単一コピー平均, 4_000_000L);
+            var l_カットオフ = KmerSpectrumMixtureModel.Get_解析結果(l_ヒストグラム)?.A_カットオフ ?? KmerHistogram.C_推奨カットオフの下限;
+            var l_残る延べ数 = l_ヒストグラム.Where(x => x.Key >= l_カットオフ).Sum(x => (long)x.Key * x.Value);
+            Assert.True(l_残る延べ数 * 2L >= l_ヒストグラム.Where(x => x.Key >= 2UL).Sum(x => (long)x.Key * x.Value), $"カットオフ {l_カットオフ}");
+        }
+
+        /// <summary>
+        /// 過半数の判定は、出現回数 1 を分母に入れず、延べ数 (出現回数 × 種類数) で数える<br/>
+        /// 2 回以上の延べ数は 2×10 + 3×10 + 10×5 = 100 で、3 以上は 80、4 以上はちょうど 50、11 以上は 0
+        /// </summary>
+        /// <param name="p_カットオフ"></param>
+        /// <param name="p_期待"></param>
+        [Theory]
+        [InlineData(2UL, true)]
+        [InlineData(3UL, true)]
+        [InlineData(4UL, true)]
+        [InlineData(11UL, false)]
+        public void V_カットオフ以上が過半数を占めるかを延べ数で数える(ulong p_カットオフ, bool p_期待)
+        {
+            Assert.Equal(p_期待, KmerSpectrumMixtureModel.Is過半数を残す([1D, 2D, 3D, 10D], [1_000D, 10D, 10D, 5D], p_カットオフ));
+        }
+
+        /// <summary>
         /// 過分散のある理論混合分布から、単一コピー平均を復元できる
         /// </summary>
         [Fact]

@@ -144,6 +144,25 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// モデルも谷も決まらなければ、前の k で推定した値を残さず、既定のカットオフに戻す
+        /// </summary>
+        [Fact]
+        public void V_何も決まらなければ前の推定値を残さない()
+        {
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = C_k長,
+                A_スレッド数 = 4
+            };
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, C_k長);
+            l_インデックス.V_登録([.. Enumerable.Range(0, C_k長).Select(x => Util.Get_塩基ID(Consts.塩基文字[x % 4]))]);
+            var l_param = new Parameters();
+            l_param.Set_推定kmerカットオフ(C_選ばれるべきカットオフ);
+            KmerCutoffSelector.V_解決_kmerカットオフ(l_param, l_インデックス);
+            Assert.Equal(KmerHistogram.C_推奨カットオフの下限, l_param.A_kmerカットオフ);
+        }
+
+        /// <summary>
         /// 谷がモデルのカットオフの 2 倍を超えるときだけ谷を採り、それ以外はモデルのカットオフを残す
         /// </summary>
         /// <param name="p_モデルのカットオフ"></param>

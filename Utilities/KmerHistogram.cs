@@ -36,6 +36,16 @@ namespace Tsumiki.Utilities
         private const double C_山とみなす頻度比 = 1.5D;
 
         /// <summary>
+        /// ゲノム由来とみなす側が、出現回数 2 以上の k-mer の延べ数に占める割合の下限
+        /// </summary>
+        public const double C_ゲノム由来が占める割合の下限 = 0.5D;
+
+        /// <summary>
+        /// ほぼ読み誤りだけの出現回数 1 を除いて数えるときの、出現回数の下限
+        /// </summary>
+        public const ulong C_繰り返し出現の下限 = 2UL;
+
+        /// <summary>
         /// 単一コピーとみなすカバレッジの上限を、基準値に対して最低限これだけは取る比
         /// </summary>
         public const double C_単一コピー上限の最小比 = 1.5D;
@@ -55,11 +65,12 @@ namespace Tsumiki.Utilities
         #region 公開メソッド
 
         /// <summary>
-        /// ヒストグラムを解析して、谷・山・推定ゲノムサイズを求める
+        /// ヒストグラムを解析して、谷・山・推定ゲノムサイズを求める<br/>
+        /// 浅いデータでは単一コピーの山が誤りの山に埋もれ、多コピーの配列の小さな山が見つかることがある。谷以上で k-mer の過半数を説明できなければ、谷と山は分からないものとする
         /// </summary>
         /// <param name="p_ヒストグラム">出現回数ごとの k-mer 種類数</param>
         /// <param name="p_走査上限">谷・山を探す出現回数の上限</param>
-        /// <returns></returns>
+        /// <returns>解析結果、谷と山が分からなければ null</returns>
         public static スペクトル解析結果? Get_解析結果(IReadOnlyDictionary<ulong, long> p_ヒストグラム, ulong p_走査上限 = 10_000UL)
         {
             if (p_ヒストグラム.Count == 0)
@@ -92,6 +103,7 @@ namespace Tsumiki.Utilities
             var (l_単一コピー基準値, l_単一コピー上限) = Get_単一コピーの範囲(p_ヒストグラム, l_谷, l_加算上限, l_ピーク);
             var l_ゲノム由来の延べ数 = 0L;
             var l_延べ数の総和 = 0L;
+            var l_繰り返し出現の延べ数 = 0L;
             var l_推定ゲノムサイズ = 0L;
             foreach (var (l_出現回数, l_頻度) in p_ヒストグラム)
             {
@@ -102,6 +114,7 @@ namespace Tsumiki.Utilities
 
                 var l_延べ数 = (long)l_出現回数 * l_頻度;
                 l_延べ数の総和 += l_延べ数;
+                l_繰り返し出現の延べ数 += l_出現回数 >= C_繰り返し出現の下限 ? l_延べ数 : 0L;
                 if (l_出現回数 >= l_谷)
                 {
                     l_ゲノム由来の延べ数 += l_延べ数;
@@ -109,7 +122,7 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            return new スペクトル解析結果(A_谷: l_谷, A_ピーク出現回数: l_ピーク, A_谷の頻度: l_谷の頻度, A_ピークの頻度: l_ピークの頻度, A_ゲノム由来の延べ数: l_ゲノム由来の延べ数, A_延べ数の総和: l_延べ数の総和, A_推定ゲノムサイズ: l_推定ゲノムサイズ, A_単一コピー基準値: l_単一コピー基準値, A_単一コピー上限: l_単一コピー上限);
+            return l_ゲノム由来の延べ数 < l_繰り返し出現の延べ数 * C_ゲノム由来が占める割合の下限 ? null : new スペクトル解析結果(A_谷: l_谷, A_ピーク出現回数: l_ピーク, A_谷の頻度: l_谷の頻度, A_ピークの頻度: l_ピークの頻度, A_ゲノム由来の延べ数: l_ゲノム由来の延べ数, A_延べ数の総和: l_延べ数の総和, A_推定ゲノムサイズ: l_推定ゲノムサイズ, A_単一コピー基準値: l_単一コピー基準値, A_単一コピー上限: l_単一コピー上限);
         }
 
         /// <summary>

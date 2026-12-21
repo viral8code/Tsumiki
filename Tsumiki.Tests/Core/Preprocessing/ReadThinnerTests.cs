@@ -39,26 +39,6 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_小数の桁数 = 10;
 
-        /// <summary>
-        /// 模した菌のゲノムサイズ (bp)
-        /// </summary>
-        private const long C_ゲノムサイズ = 5_000_000L;
-
-        /// <summary>
-        /// 模した多コピーのプラスミドの長さ (bp)
-        /// </summary>
-        private const long C_プラスミド長 = 5_000L;
-
-        /// <summary>
-        /// 模したプラスミドの k-mer の平均の出現回数
-        /// </summary>
-        private const double C_プラスミドの平均 = 100D;
-
-        /// <summary>
-        /// 模したヒストグラムの出現回数の上限
-        /// </summary>
-        private const int C_出現回数の上限 = 300;
-
         #endregion
 
         #region 内部変数
@@ -125,46 +105,6 @@ namespace Tsumiki.Tests.Core
             Assert.Null(ReadThinner.Get_採用割合(50000, 100, 0));
             Assert.Null(ReadThinner.Get_採用割合(50000, 0, 100));
             Assert.Null(ReadThinner.Get_採用割合(0, 100, 100));
-        }
-
-        /// <summary>
-        /// 浅くて単一コピーの山が誤りの山に埋もれ、多コピーのプラスミドの山だけが見えるときは、推定ゲノムサイズを信用しない<br/>
-        /// 誤りの裾と平均 3.5 の単一コピーの和は減り続けるだけで、谷はプラスミドの山 (平均 100) の手前に見つかる
-        /// </summary>
-        [Fact]
-        public void V_プラスミドの山しか見えない浅いデータでは推定を信用しない()
-        {
-            var l_ヒストグラム = Get_ヒストグラム(3.5D, 4_000_000L);
-            var l_解析 = KmerHistogram.Get_解析結果(l_ヒストグラム);
-            Assert.NotNull(l_解析);
-            Assert.InRange(l_解析.A_推定ゲノムサイズ, C_プラスミド長 / 2, C_プラスミド長 * 2);
-            Assert.Null(ReadThinner.Get_信用できる推定ゲノムサイズ(l_解析));
-        }
-
-        /// <summary>
-        /// 単一コピーの山が見えるデータでは、解析の推定ゲノムサイズをそのまま使う (誤りの k-mer が延べ数の半分近くあっても)
-        /// </summary>
-        /// <param name="p_単一コピー平均">単一コピーの k-mer の平均の出現回数</param>
-        /// <param name="p_誤りの種類数">1 回だけ出る誤りの k-mer の種類数</param>
-        [Theory]
-        [InlineData(15D, 10_000_000L)]
-        [InlineData(100D, 50_000_000L)]
-        [InlineData(100D, 200_000_000L)]
-        public void V_単一コピーの山が見えるデータでは推定をそのまま使う(double p_単一コピー平均, long p_誤りの種類数)
-        {
-            var l_解析 = KmerHistogram.Get_解析結果(Get_ヒストグラム(p_単一コピー平均, p_誤りの種類数));
-            Assert.NotNull(l_解析);
-            Assert.InRange(l_解析.A_推定ゲノムサイズ, C_ゲノムサイズ * 9 / 10, C_ゲノムサイズ * 11 / 10);
-            Assert.Equal(l_解析.A_推定ゲノムサイズ, ReadThinner.Get_信用できる推定ゲノムサイズ(l_解析));
-        }
-
-        /// <summary>
-        /// スペクトルを解析できなければ、推定ゲノムサイズは無い
-        /// </summary>
-        [Fact]
-        public void V_解析できなければ推定ゲノムサイズは無い()
-        {
-            Assert.Null(ReadThinner.Get_信用できる推定ゲノムサイズ(null));
         }
 
         /// <summary>
@@ -355,45 +295,6 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// 誤りの裾 (出現回数の 3 乗に反比例)、単一コピーの山、平均 100 の多コピーのプラスミドの山を足したヒストグラムを作る
-        /// </summary>
-        /// <param name="p_単一コピー平均">単一コピーの k-mer の平均の出現回数</param>
-        /// <param name="p_誤りの種類数">1 回だけ出る誤りの k-mer の種類数</param>
-        /// <returns>出現回数ごとの k-mer 種類数</returns>
-        private static Dictionary<ulong, long> Get_ヒストグラム(double p_単一コピー平均, long p_誤りの種類数)
-        {
-            var l_ヒストグラム = new Dictionary<ulong, long>();
-            for (var l_出現回数 = 1; l_出現回数 <= C_出現回数の上限; l_出現回数++)
-            {
-                var l_誤り = p_誤りの種類数 / Math.Pow(l_出現回数, 3D);
-                var l_種類数 = l_誤り + (C_ゲノムサイズ * Get_ポアソン確率(l_出現回数, p_単一コピー平均)) + (C_プラスミド長 * Get_ポアソン確率(l_出現回数, C_プラスミドの平均));
-                if ((long)l_種類数 > 0L)
-                {
-                    l_ヒストグラム[(ulong)l_出現回数] = (long)l_種類数;
-                }
-            }
-
-            return l_ヒストグラム;
-        }
-
-        /// <summary>
-        /// ポアソン分布の確率
-        /// </summary>
-        /// <param name="p_回数">出現回数</param>
-        /// <param name="p_平均">分布の平均</param>
-        /// <returns>この回数になる確率</returns>
-        private static double Get_ポアソン確率(int p_回数, double p_平均)
-        {
-            var l_対数確率 = (p_回数 * Math.Log(p_平均)) - p_平均;
-            for (var l_因子 = 2; l_因子 <= p_回数; l_因子++)
-            {
-                l_対数確率 -= Math.Log(l_因子);
-            }
-
-            return Math.Exp(l_対数確率);
-        }
 
         /// <summary>
         /// 作業ディレクトリ内のパスを返す

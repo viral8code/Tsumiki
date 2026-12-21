@@ -120,28 +120,18 @@ namespace Tsumiki.Utilities
             {
                 l_試行群[i] = Get_単一試行(l_出現回数, l_頻度, l_log階乗, l_総数, l_初期λ候補[i]);
             });
-            if (Get_採用する試行(l_試行群, KmerHistogram.Get_解析結果(p_ヒストグラム, p_走査上限)?.A_ピーク出現回数) is not { } l_採用)
+            var l_使える試行群 = l_試行群.Where(x => x is { } l_試行 && Get_カットオフ(l_出現回数, l_log階乗, l_試行) is { } l_試行のカットオフ && Is過半数を残す(l_出現回数, l_頻度, l_試行のカットオフ)).ToArray();
+            if (Get_採用する試行(l_使える試行群, KmerHistogram.Get_解析結果(p_ヒストグラム, p_走査上限)?.A_ピーク出現回数) is not { } l_採用)
             {
                 return null;
             }
 
-            var l_事後誤り確率 = Get_事後誤り確率(l_出現回数, l_log階乗, l_採用.A_誤り平均, l_採用.A_誤り混合比, l_採用.A_λ, Get_コピー数別混合比(l_採用.A_コピー数減衰率), l_採用.A_過分散);
-            ulong? l_カットオフ = null;
-            for (var l_インデックス = 0; l_インデックス < l_走査上限; l_インデックス++)
-            {
-                if (l_事後誤り確率[l_インデックス] < C_有意水準)
-                {
-                    l_カットオフ = (ulong)l_出現回数[l_インデックス];
-                    break;
-                }
-            }
-
-            if (l_カットオフ is not { } l_確定カットオフ)
+            if (Get_カットオフ(l_出現回数, l_log階乗, l_採用) is not { } l_確定カットオフ)
             {
                 return null;
             }
 
-            var l_信頼下限 = Get_単調な信頼下限(l_事後誤り確率, l_頻度, l_確定カットオフ);
+            var l_信頼下限 = Get_単調な信頼下限(Get_事後誤り確率(l_出現回数, l_log階乗, l_採用), l_頻度, l_確定カットオフ);
             return new 混合スペクトル解析結果(A_単一コピー平均: l_採用.A_λ, A_カットオフ: l_確定カットオフ, A_信頼下限: l_信頼下限, A_誤り成分の混合比: l_採用.A_誤り混合比, A_誤り成分の平均: l_採用.A_誤り平均, A_過分散: l_採用.A_過分散, A_反復回数: l_採用.A_反復回数);
         }
 
@@ -169,6 +159,52 @@ namespace Tsumiki.Utilities
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// カットオフ以上の k-mer が、出現回数 2 以上の k-mer の延べ数の過半数を占めるかを返す (占めなければ、多コピーの配列だけを本物とみなした当てはめ)
+        /// </summary>
+        /// <param name="p_出現回数"></param>
+        /// <param name="p_頻度"></param>
+        /// <param name="p_カットオフ"></param>
+        /// <returns></returns>
+        internal static bool Is過半数を残す(IReadOnlyList<double> p_出現回数, IReadOnlyList<double> p_頻度, ulong p_カットオフ)
+        {
+            var l_繰り返し出現の延べ数 = 0D;
+            var l_残る延べ数 = 0D;
+            for (var l_出現回数の番号 = 0; l_出現回数の番号 < p_出現回数.Count; l_出現回数の番号++)
+            {
+                var l_延べ数 = p_出現回数[l_出現回数の番号] * p_頻度[l_出現回数の番号];
+                l_繰り返し出現の延べ数 += p_出現回数[l_出現回数の番号] >= KmerHistogram.C_繰り返し出現の下限 ? l_延べ数 : 0D;
+                l_残る延べ数 += p_出現回数[l_出現回数の番号] >= p_カットオフ ? l_延べ数 : 0D;
+            }
+
+            return l_残る延べ数 >= l_繰り返し出現の延べ数 * KmerHistogram.C_ゲノム由来が占める割合の下限;
+        }
+
+        /// <summary>
+        /// 試行の当てはめで、誤りとは言えなくなる最小の出現回数
+        /// </summary>
+        /// <param name="p_出現回数"></param>
+        /// <param name="p_log階乗"></param>
+        /// <param name="p_試行"></param>
+        /// <returns>カットオフ、どの出現回数も誤りとみなされるなら null</returns>
+        private static ulong? Get_カットオフ(double[] p_出現回数, double[] p_log階乗, ヒストグラム試行結果 p_試行)
+        {
+            var l_位置 = Array.FindIndex(Get_事後誤り確率(p_出現回数, p_log階乗, p_試行), x => x < C_有意水準);
+            return l_位置 < 0 ? null : (ulong)p_出現回数[l_位置];
+        }
+
+        /// <summary>
+        /// 試行の当てはめでの、出現回数ごとの事後誤り確率
+        /// </summary>
+        /// <param name="p_出現回数"></param>
+        /// <param name="p_log階乗"></param>
+        /// <param name="p_試行"></param>
+        /// <returns></returns>
+        private static double[] Get_事後誤り確率(double[] p_出現回数, double[] p_log階乗, ヒストグラム試行結果 p_試行)
+        {
+            return Get_事後誤り確率(p_出現回数, p_log階乗, p_試行.A_誤り平均, p_試行.A_誤り混合比, p_試行.A_λ, Get_コピー数別混合比(p_試行.A_コピー数減衰率), p_試行.A_過分散);
+        }
 
         /// <summary>
         /// 試行の中から採用する 1 つを選ぶ (山が分かり、山の帯に入る試行が無く、最良の平均が帯より上なら採らない)
