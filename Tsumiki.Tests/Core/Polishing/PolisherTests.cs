@@ -132,6 +132,26 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 書き換える塩基が片方の向きのリードにしか無ければ、多数でも書き換えないことを確かめる
+        /// </summary>
+        /// <param name="p_Is両方の向き">リードを両方の向きで書き出すか</param>
+        /// <param name="p_訂正数">書き換える塩基の数</param>
+        [Theory]
+        [InlineData(true, 1L)]
+        [InlineData(false, 0L)]
+        public void Get_磨いた結果_両方の向きのリードが支える塩基にだけ書き換える(bool p_Is両方の向き, long p_訂正数)
+        {
+            var l_真の配列 = Get_乱数配列(2_000, 1);
+            var l_文字 = l_真の配列.ToCharArray();
+            l_文字[1_000] = l_文字[1_000] == 'A' ? 'C' : 'A';
+            var l_FASTA = this.V_書き出し_FASTA(C_項目_contig1, new string(l_文字));
+            var l_FASTQ = this.V_書き出し_FASTQ(l_真の配列, p_リード長: 150, p_刻み: 10, p_Is両方の向き: p_Is両方の向き);
+            var l_出力 = Path.Combine(this._一時ディレクトリ, C_ファイル名_polished_fasta);
+            var l_統計 = Polisher.Get_磨いた結果(l_FASTA, [(l_FASTQ, string.Empty)], l_出力);
+            Assert.Equal(p_訂正数, l_統計!.Value.A_訂正した塩基数);
+        }
+
+        /// <summary>
         /// リードが届かない位置は動かさないことを確かめる
         /// </summary>
         [Fact]
@@ -559,8 +579,9 @@ namespace Tsumiki.Tests.Core
         /// <param name="p_刻み">開始位置の刻み幅</param>
         /// <param name="p_開始">切り出しを始める位置</param>
         /// <param name="p_終了">切り出しを終える位置</param>
+        /// <param name="p_Is両方の向き">1 本おきに逆相補にするか</param>
         /// <returns>書き出したパス</returns>
-        private string V_書き出し_FASTQ(string p_真の配列, int p_リード長, int p_刻み, int p_開始 = 0, int? p_終了 = null)
+        private string V_書き出し_FASTQ(string p_真の配列, int p_リード長, int p_刻み, int p_開始 = 0, int? p_終了 = null, bool p_Is両方の向き = true)
         {
             var l_パス = Path.Combine(this._一時ディレクトリ, $"reads{p_開始}.fq");
             var l_終了 = p_終了 ?? p_真の配列.Length;
@@ -570,7 +591,7 @@ namespace Tsumiki.Tests.Core
             for (var l_位置 = p_開始; l_位置 + p_リード長 <= l_終了; l_位置 += p_刻み)
             {
                 var l_配列 = p_真の配列.Substring(l_位置, p_リード長);
-                if (l_番号 % 2 == 1)
+                if (p_Is両方の向き && l_番号 % 2 == 1)
                 {
                     l_配列 = Util.V_逆相補(l_配列);
                 }

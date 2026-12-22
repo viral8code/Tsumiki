@@ -92,6 +92,7 @@ namespace Tsumiki.Cores.Polishing
 
             var l_得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
             var l_掛からない得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
+            var l_逆鎖の得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_マップ数 = new long[l_スレッド数];
             var l_棄却数 = new long[l_スレッド数];
@@ -101,7 +102,7 @@ namespace Tsumiki.Cores.Polishing
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列(l_リードのパス群), (l_リード, l_ワーカー番号) =>
             {
                 l_最大リード長[l_ワーカー番号] = Math.Max(l_最大リード長[l_ワーカー番号], l_リード.Length);
-                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_配列群, l_得票, l_掛からない得票))
+                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_配列群, l_得票, l_掛からない得票, l_逆鎖の得票))
                 {
                     l_マップ数[l_ワーカー番号]++;
                 }
@@ -112,7 +113,7 @@ namespace Tsumiki.Cores.Polishing
             });
             var l_中央値 = Get_深度中央値(l_配列群, l_得票);
             Logger.V_出力(メッセージID.ポリッシュの深度中央値, l_中央値);
-            var l_候補群 = Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _));
+            List<ポリッシュの書き換え候補> l_候補群 = [.. Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _)).Where(x => Is両方の向きが支える(x, l_得票, l_逆鎖の得票))];
             var l_訂正数 = V_書き換え([.. l_エントリ群.Select(static x => x.A_ID)], l_配列群, l_候補群, l_マッパー, l_リードのパス群, l_最大リード長.Max(), l_スレッド数);
             using (var l_書き込み = new FastaWriter(p_出力パス))
             {
@@ -187,8 +188,9 @@ namespace Tsumiki.Cores.Polishing
         /// <param name="p_配列群">配置先の配列</param>
         /// <param name="p_得票">全部の配置の得票</param>
         /// <param name="p_掛からない得票">整列が N に掛からない配置だけの得票</param>
+        /// <param name="p_逆鎖の得票">全部の配置のうち、逆鎖に置いたリードだけの得票</param>
         /// <returns></returns>
-        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, IReadOnlyList<char[]> p_配列群, int[][] p_得票, int[][] p_掛からない得票)
+        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, IReadOnlyList<char[]> p_配列群, int[][] p_得票, int[][] p_掛からない得票, int[][] p_逆鎖の得票)
         {
             var l_配置 = p_マッパー.Get_配置(p_リード);
             if (!Is投票に使う配置(l_配置))
@@ -212,6 +214,11 @@ namespace Tsumiki.Cores.Polishing
 
                 var l_添字 = (l_整列位置.A_参照位置 * 4) + l_塩基ID - 1;
                 _ = Interlocked.Increment(ref p_得票[l_配置.A_配列番号][l_添字]);
+                if (l_配置.A_Is逆鎖)
+                {
+                    _ = Interlocked.Increment(ref p_逆鎖の得票[l_配置.A_配列番号][l_添字]);
+                }
+
                 if (!l_IsNに掛かる)
                 {
                     _ = Interlocked.Increment(ref p_掛からない得票[l_配置.A_配列番号][l_添字]);
@@ -231,6 +238,20 @@ namespace Tsumiki.Cores.Polishing
         {
             var l_掛からない候補 = p_掛からない候補群.Select(static x => (x.A_配列番号, x.A_位置, x.A_書き換える塩基)).ToHashSet();
             return [.. p_全部の候補群.Where(x => l_掛からない候補.Contains((x.A_配列番号, x.A_位置, x.A_書き換える塩基)))];
+        }
+
+        /// <summary>
+        /// 書き換える塩基を、順鎖に置いたリードと逆鎖に置いたリードの両方が支えるか (片方の向きにだけ出る塩基は読み誤りとみる)
+        /// </summary>
+        /// <param name="p_候補">書き換えの候補</param>
+        /// <param name="p_得票">全部の配置の得票</param>
+        /// <param name="p_逆鎖の得票">逆鎖に置いたリードだけの得票</param>
+        /// <returns>どちらの向きにも 1 本以上あれば真</returns>
+        private static bool Is両方の向きが支える(ポリッシュの書き換え候補 p_候補, int[][] p_得票, int[][] p_逆鎖の得票)
+        {
+            var l_添字 = (p_候補.A_位置 * 4) + Util.Get_塩基ID(p_候補.A_書き換える塩基) - 1;
+            var l_逆鎖 = p_逆鎖の得票[p_候補.A_配列番号][l_添字];
+            return l_逆鎖 > 0 && l_逆鎖 < p_得票[p_候補.A_配列番号][l_添字];
         }
 
         /// <summary>

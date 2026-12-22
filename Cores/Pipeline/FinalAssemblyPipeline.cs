@@ -606,6 +606,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_長さ不明の番号 = V_置換_未確認の繋ぎ目(l_最終パス, p_Isログ出力: true);
             _ = V_置換_未確認の繋ぎ目(l_scaffoldパス, p_Isログ出力: false);
             l_長さ不明の番号 = Get_ほかのkで直した後の番号(l_最終パス, p_結果.A_ほかのkのcontigパス群, p_結果.A_ほかのkのscaffoldパス群, l_長さ不明の番号, p_原入力, p_リード長 ?? 0);
+            l_長さ不明の番号 = Get_両脇のリードの道で埋めた後の番号(l_最終パス, l_長さ不明の番号, p_原入力);
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
             V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0, l_長さ不明の番号);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
@@ -1144,6 +1145,91 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             return l_長さ不明の番号;
+        }
+
+        /// <summary>
+        /// 最後まで残った N の列を、両脇に触れるリードとその相方の k-mer の道で埋める (局所アセンブリが有効なときだけ)<br/>
+        /// 変えたときだけ同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_長さ不明の番号">配列名ごとの、長さ不明のギャップの N の列の番号 (埋める前)</param>
+        /// <param name="p_原入力">ライブラリ群と Phred オフセットを保持した設定</param>
+        /// <returns>配列名ごとの、長さ不明のギャップの N の列の番号 (埋めた後)</returns>
+        private static Dictionary<string, HashSet<int>> Get_両脇のリードの道で埋めた後の番号(string p_最終パス, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力)
+        {
+            if (!p_原入力.A_Is局所アセンブリ || !File.Exists(p_最終パス))
+            {
+                return p_長さ不明の番号;
+            }
+
+            using var l_計測 = new StageTimer("flank-read-path-fill");
+            var l_埋めた配列群 = FlankReadPathFiller.Get_埋めた配列群(FastaReader.Get_全エントリ(p_最終パス), () => Get_品質付きペア列(p_原入力), out var l_統計, out var l_埋めた番号, out var l_決まった番号);
+            if (l_統計.A_対象数 == 0)
+            {
+                return p_長さ不明の番号;
+            }
+
+            Logger.V_出力(メッセージID.両脇のリードの道でNの列を埋めた, l_統計.A_対象数, l_統計.A_埋めた数, l_統計.A_一部を埋めた数, l_統計.A_道が無い数, l_統計.A_道が多い数, l_統計.A_食い違う数);
+            if (l_統計.A_埋めた数 + l_統計.A_一部を埋めた数 == 0)
+            {
+                return p_長さ不明の番号;
+            }
+
+            using (var l_書き込み = new FastaWriter(p_最終パス))
+            {
+                foreach (var (l_ID, l_配列) in l_埋めた配列群)
+                {
+                    l_書き込み.V_書き込み(l_ID, l_配列);
+                }
+            }
+
+            var l_名前ごとの決まった番号 = l_決まった番号.ToDictionary(static x => Get_配列名(x.Key), static x => x.Value);
+            var l_残る番号 = p_長さ不明の番号.ToDictionary(static x => x.Key, x => l_名前ごとの決まった番号.TryGetValue(x.Key, out var l_決まった) ? [.. x.Value.Except(l_決まった)] : x.Value);
+            return Get_埋めた後の長さ不明の番号(l_残る番号, l_埋めた番号);
+        }
+
+        /// <summary>
+        /// ライブラリ群のリードを、組ごとに配列と Phred 値で順に流す
+        /// </summary>
+        /// <param name="p_原入力">ライブラリ群と Phred オフセットを保持した設定</param>
+        /// <returns>順リードと逆リード (無ければ空) の配列と Phred 値</returns>
+        private static IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> Get_品質付きペア列(Parameters p_原入力)
+        {
+            for (var l_ライブラリの番号 = 0; l_ライブラリの番号 < p_原入力.A_ライブラリ群.Count; l_ライブラリの番号++)
+            {
+                var l_オフセット = p_原入力.Get_Phredオフセット(l_ライブラリの番号);
+                var (l_順リード, l_逆リード) = p_原入力.A_ライブラリ群[l_ライブラリの番号];
+                using var l_順の読み込み = new FastqReader(l_順リード);
+                using var l_逆の読み込み = string.IsNullOrWhiteSpace(l_逆リード) ? null : new FastqReader(l_逆リード);
+                while (l_順の読み込み.Has続き())
+                {
+                    var (_, l_順, l_順の品質) = l_順の読み込み.Get_次のレコード();
+                    var (l_逆, l_逆の品質) = (string.Empty, string.Empty);
+                    if (l_逆の読み込み is not null && l_逆の読み込み.Has続き())
+                    {
+                        (_, l_逆, l_逆の品質) = l_逆の読み込み.Get_次のレコード();
+                    }
+
+                    yield return (l_順.ToUpperInvariant(), Get_Phred値(l_順の品質, l_オフセット), l_逆.ToUpperInvariant(), Get_Phred値(l_逆の品質, l_オフセット));
+                }
+            }
+        }
+
+        /// <summary>
+        /// 品質の文字列を Phred 値にする
+        /// </summary>
+        /// <param name="p_品質">品質の文字列</param>
+        /// <param name="p_オフセット">Phred オフセット</param>
+        /// <returns>Phred 値</returns>
+        private static byte[] Get_Phred値(string p_品質, int p_オフセット)
+        {
+            var l_値 = new byte[p_品質.Length];
+            for (var l_位置 = 0; l_位置 < l_値.Length; l_位置++)
+            {
+                l_値[l_位置] = (byte)Math.Max(0, p_品質[l_位置] - p_オフセット);
+            }
+
+            return l_値;
         }
 
         /// <summary>
