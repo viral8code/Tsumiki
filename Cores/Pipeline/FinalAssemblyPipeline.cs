@@ -535,7 +535,8 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 1 本の配列の AGP の行
+        /// 1 本の配列の AGP の行<br/>
+        /// ギャップは、番号にあるものと、長さがちょうど C_長さ不明のギャップ長 のもの (ペアの橋渡しが長さを決めずに置いた N の列) を長さ不明 (U) とする
         /// </summary>
         /// <param name="p_名前">配列名</param>
         /// <param name="p_配列">配列</param>
@@ -559,7 +560,7 @@ namespace Tsumiki.Cores.Pipeline
                 var l_長さ = l_終わり - l_位置;
                 if (l_Isギャップ)
                 {
-                    var l_種類 = p_長さ不明の番号?.Contains(l_連続の番号) == true ? C_項目_U : C_長さ指定ギャップ種別;
+                    var l_種類 = l_長さ == C_長さ不明のギャップ長 || p_長さ不明の番号?.Contains(l_連続の番号) == true ? C_項目_U : C_長さ指定ギャップ種別;
                     yield return FormattableString.Invariant($"{p_名前}	{l_位置 + 1}	{l_終わり}	{l_部品番号}	{l_種類}	{l_長さ}	scaffold	yes	paired-ends");
                     l_連続の番号++;
                 }

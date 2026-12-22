@@ -360,6 +360,22 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// AGP では、番号に無くても、長さがちょうど長さ不明のギャップの長さの N の列を U とし、1 つでも違う長さは N のままにする
+        /// </summary>
+        /// <param name="p_長さの差">長さ不明のギャップの長さとの差</param>
+        /// <param name="p_Is長さ不明">長さ不明と書くはずか</param>
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(-1, false)]
+        [InlineData(1, false)]
+        public void Get_AGP行_橋渡しが置いた長さ不明のギャップもUにする(int p_長さの差, bool p_Is長さ不明)
+        {
+            var l_配列 = C_塩基配列_環の先頭 + new string('N', FinalAssemblyPipeline.C_長さ不明のギャップ長 + p_長さの差) + C_塩基配列_環の中ほど;
+            var l_行群 = FinalAssemblyPipeline.Get_AGP行(C_項目_S1, l_配列, null).Select(x => x.Split('\t')).ToList();
+            Assert.Equal([C_項目_W, p_Is長さ不明 ? C_項目_U : C_GUID書式, C_項目_W], l_行群.Select(x => x[4]));
+        }
+
+        /// <summary>
         /// 未確認の繋ぎ目は、重なりをリードで確かめられれば畳み、確かめられなければ印のまま残す
         /// </summary>
         /// <param name="p_リード数">繋いだ配列を含むリードの本数</param>
