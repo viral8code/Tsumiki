@@ -1446,7 +1446,7 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 縦列反復で切れた両端を、長さ不明のギャップで繋ぐ (TandemEndJoiner)<br/>
+        /// 縦列反復などで切れた両端を、長さ不明のギャップで繋ぐ (TandemEndJoiner)<br/>
         /// 繋いだ配列は N の列の番号がずれるので、長さ不明の番号から外す (長さ不明のギャップは長さで見分けられる)
         /// </summary>
         /// <param name="p_配列群">配列の ID と配列</param>
@@ -1457,7 +1457,7 @@ namespace Tsumiki.Cores.Pipeline
         {
             using var l_計測 = new StageTimer("tandem-end-join");
             var l_繋いだ配列群 = TandemEndJoiner.Get_繋いだ配列群(p_配列群, p_索引, ConfigurationManager.A_実行時引数.A_スレッド数, out var l_統計);
-            Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, p_配列群.Count, l_繋いだ配列群.Count);
+            Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数, p_配列群.Count, l_繋いだ配列群.Count);
             foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
             {
                 _ = p_長さ不明の番号.Remove(Get_配列名(l_ID));

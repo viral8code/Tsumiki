@@ -6,8 +6,8 @@ using Tsumiki.Utilities;
 namespace Tsumiki.Cores.Scaffolding
 {
     /// <summary>
-    /// 縦列反復で切れた両端を、単位の数を決めずに長さ不明のギャップで繋ぐ<br/>
-    /// 端からリードの k-mer を辿り、届くほかの配列の端が互いに相手だけで、辿った範囲に輪がある組を選ぶ<br/>
+    /// 縦列反復などで切れた両端を、間の長さを決めずに長さ不明のギャップで繋ぐ<br/>
+    /// 端からリードの k-mer を辿り、届くほかの配列の端が互いに相手だけで、辿った範囲に輪があるか、両方の配列が反復ほど深くない組を選ぶ<br/>
     /// 配列 i の順向きを頂点 2i、逆相補を頂点 2i+1 とする
     /// </summary>
     internal static class TandemEndJoiner
@@ -59,12 +59,17 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_対象の最短長 = 500;
 
+        /// <summary>
+        /// 輪の無い組を繋ぐ配列の、全配列の深さに対する比の上限 (1 コピーと 2 コピーの中間)
+        /// </summary>
+        private const double C_深さの比の上限 = 1.5;
+
         #endregion
 
         #region 公開メソッド
 
         /// <summary>
-        /// 縦列反復で切れた両端の組を長さ不明のギャップで繋ぎ、鎖にして配列を書き出す
+        /// 互いに相手の端だけに届く組を長さ不明のギャップで繋ぎ、鎖にして配列を書き出す
         /// </summary>
         /// <param name="p_配列群">配列の ID と配列</param>
         /// <param name="p_索引">リードの索引</param>
@@ -74,7 +79,7 @@ namespace Tsumiki.Cores.Scaffolding
         public static List<(string A_ID, string A_配列)> Get_繋いだ配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, int p_スレッド数, out 縦列反復の端を繋いだ統計 p_統計)
         {
             var l_頂点 = ReadWalkJoiner.Get_頂点群(p_配列群);
-            var l_組群 = Get_組群(p_配列群, l_頂点, p_索引, p_スレッド数, out var l_対象の端数, out var l_輪の無い組数);
+            var l_組群 = Get_組群(p_配列群, l_頂点, p_索引, p_スレッド数, out var l_対象の端数, out var l_輪の無い組数, out var l_深い組数);
             var l_出る = new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length];
             var l_入る = new int[l_頂点.Length];
             Array.Fill(l_入る, -1);
@@ -88,7 +93,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_書き出した配列群 = ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out var l_繋いだ組数);
-            p_統計 = new 縦列反復の端を繋いだ統計(l_対象の端数, l_組群.Count, l_繋いだ組数, l_輪の無い組数);
+            p_統計 = new 縦列反復の端を繋いだ統計(l_対象の端数, l_組群.Count, l_繋いだ組数, l_輪の無い組数, l_深い組数);
             return l_書き出した配列群;
         }
 
@@ -97,16 +102,17 @@ namespace Tsumiki.Cores.Scaffolding
         #region 内部メソッド
 
         /// <summary>
-        /// 縦列反復で切れた両端の組を、頂点の番号の順に返す
+        /// 繋ぐ両端の組を、頂点の番号の順に返す
         /// </summary>
         /// <param name="p_配列群">配列の ID と配列</param>
         /// <param name="p_頂点">向き付きの配列</param>
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_スレッド数">端を辿るスレッド数</param>
         /// <param name="p_対象の端数">辿った端の数</param>
-        /// <param name="p_輪の無い組数">互いに相手だけに届くが、輪が無いので繋がない組の数</param>
+        /// <param name="p_輪の無い組数">返す組のうち、辿った範囲に輪が無い組の数</param>
+        /// <param name="p_深い組数">輪が無く、どちらかの配列が深いので返さない組の数</param>
         /// <returns>組 (u の末尾の先に x の先頭が続く。u &lt; x^1 の向きのものだけ)</returns>
-        private static List<(int A_u, int A_x)> Get_組群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, string[] p_頂点, ReadMinimizerIndex p_索引, int p_スレッド数, out int p_対象の端数, out int p_輪の無い組数)
+        private static List<(int A_u, int A_x)> Get_組群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, string[] p_頂点, ReadMinimizerIndex p_索引, int p_スレッド数, out int p_対象の端数, out int p_輪の無い組数, out int p_深い組数)
         {
             var l_対象 = p_頂点.Select((x, l_番号) => x.Length >= C_対象の最短長 && !Util.Is環状の名前(p_配列群[l_番号 / 2].A_ID)).ToArray();
             var l_先頭の表 = Get_先頭の表(p_頂点);
@@ -128,8 +134,29 @@ namespace Tsumiki.Cores.Scaffolding
             var l_中ほどへ入った = Get_中ほどへ入った頂点群(p_頂点, l_範囲群, [.. l_候補群.SelectMany(static x => new[] { x.A_u, x.A_x ^ 1, })]);
             _ = l_候補群.RemoveAll(x => l_中ほどへ入った.Contains(x.A_u) || l_中ほどへ入った.Contains(x.A_x ^ 1));
             p_対象の端数 = l_対象.Count(static x => x);
-            p_輪の無い組数 = l_候補群.RemoveAll(x => !l_範囲群[x.A_u]!.Has輪 && !l_範囲群[x.A_x ^ 1]!.Has輪);
+            var l_輪の無い組群 = l_候補群.Where(x => !l_範囲群[x.A_u]!.Has輪 && !l_範囲群[x.A_x ^ 1]!.Has輪).ToHashSet();
+            var l_深い配列群 = Get_深い配列群(p_配列群, [.. l_輪の無い組群.SelectMany(static x => new[] { x.A_u / 2, x.A_x / 2, }).Distinct()], p_索引);
+            p_深い組数 = l_候補群.RemoveAll(x => l_輪の無い組群.Contains(x) && (l_深い配列群.Contains(x.A_u / 2) || l_深い配列群.Contains(x.A_x / 2)));
+            p_輪の無い組数 = l_輪の無い組群.Count - p_深い組数;
             return l_候補群;
+        }
+
+        /// <summary>
+        /// 全配列の深さに対する比が上限を超える配列を求める (反復がまとまった配列とみなす)
+        /// </summary>
+        /// <param name="p_配列群">配列の ID と配列</param>
+        /// <param name="p_調べる配列群">調べる配列の番号</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <returns>深い配列の番号</returns>
+        private static HashSet<int> Get_深い配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, int[] p_調べる配列群, ReadMinimizerIndex p_索引)
+        {
+            if (p_調べる配列群.Length == 0)
+            {
+                return [];
+            }
+
+            var l_基準 = ErrorFragmentRemover.Get_中央の本数([.. p_配列群.Where(static x => x.A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(x.A_ID)).Select(static x => x.A_配列)], p_索引);
+            return [.. p_調べる配列群.Where(x => ErrorFragmentRemover.Get_中央の本数([p_配列群[x].A_配列], p_索引) > C_深さの比の上限 * l_基準)];
         }
 
         /// <summary>

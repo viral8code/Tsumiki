@@ -54,7 +54,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", p_Is右が逆向き ? Util.V_逆相補(_右) : _右)], Get_索引(l_G), 1, out var l_統計);
 
             Assert.Equal(_左 + _印 + _右, Assert.Single(l_結果).A_配列);
-            Assert.Equal((4, 1, 1, 0), (l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数));
+            Assert.Equal((4, 1, 1, 0, 0), (l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
         }
 
         /// <summary>
@@ -72,15 +72,29 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
-        /// 間が 1 本の道 (200 bp、輪が無い) なら、互いに届いても繋がない
+        /// 間が 1 本の道 (200 bp、輪が無い) でも、両脇が反復ほど深くなければ長さ不明で繋ぐ
         /// </summary>
         [Fact]
-        public void 繋いだ配列群_輪の無い抜けは繋がない()
+        public void 繋いだ配列群_輪の無い抜けも深くなければ繋ぐ()
         {
             var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右)], Get_索引(_左 + _単位 + _右), 1, out var l_統計);
 
-            Assert.Equal(2, l_結果.Count);
-            Assert.Equal((0, 0, 1), (l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数));
+            Assert.Equal(_左 + _印 + _右, Assert.Single(l_結果).A_配列);
+            Assert.Equal((1, 1, 1, 0), (l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
+        }
+
+        /// <summary>
+        /// 輪の無い抜けの両脇が、ほかの配列 (6,000 bp) の 3 倍深ければ、反復の切れ端とみて繋がない
+        /// </summary>
+        [Fact]
+        public void 繋いだ配列群_輪の無い抜けの両脇が深ければ繋がない()
+        {
+            var (l_G, l_c) = (_左 + _単位 + _右, V_生成(6000, 8));
+
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_c)], Get_索引(l_G, l_G, l_G, l_c), 1, out var l_統計);
+
+            Assert.Equal(3, l_結果.Count);
+            Assert.Equal((0, 0, 0, 1), (l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
         }
 
         /// <summary>
