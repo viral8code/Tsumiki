@@ -1446,6 +1446,27 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
+        /// 縦列反復で切れた両端を、長さ不明のギャップで繋ぐ (TandemEndJoiner)<br/>
+        /// 繋いだ配列は N の列の番号がずれるので、長さ不明の番号から外す (長さ不明のギャップは長さで見分けられる)
+        /// </summary>
+        /// <param name="p_配列群">配列の ID と配列</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_長さ不明の番号">配列名ごとの長さ不明のギャップの N の連続の番号</param>
+        /// <returns>繋いだ後の配列の ID と配列</returns>
+        private static List<(string A_ID, string A_配列)> Get_縦列反復の端を繋いだ配列群(List<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, Dictionary<string, HashSet<int>> p_長さ不明の番号)
+        {
+            using var l_計測 = new StageTimer("tandem-end-join");
+            var l_繋いだ配列群 = TandemEndJoiner.Get_繋いだ配列群(p_配列群, p_索引, ConfigurationManager.A_実行時引数.A_スレッド数, out var l_統計);
+            Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, p_配列群.Count, l_繋いだ配列群.Count);
+            foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
+            {
+                _ = p_長さ不明の番号.Remove(Get_配列名(l_ID));
+            }
+
+            return l_繋いだ配列群;
+        }
+
+        /// <summary>
         /// 配列の端どうしを、リードの 31-mer を 1 塩基ずつ辿った道で繋ぐ (ReadWalkJoiner)<br/>
         /// 繋いだ組が 1 以上なら、同じパスに書き戻す
         /// </summary>
@@ -1712,7 +1733,7 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 磨いた最終配列の端から、リードに無い形を削り (UnsupportedEndTrimmer)、読み誤りだけの短い配列を除き (ErrorFragmentRemover)、両端が重なる深い配列を環に閉じ (OverlapCircleCloser)、裏付けの無い環を開く (UnsupportedCircleOpener。ロングリードで閉じた環は調べない)。<br/>
+        /// 磨いた最終配列の端から、リードに無い形を削り (UnsupportedEndTrimmer)、読み誤りだけの短い配列を除き (ErrorFragmentRemover)、両端が重なる深い配列を環に閉じ (OverlapCircleCloser)、裏付けの無い環を開き (UnsupportedCircleOpener。ロングリードで閉じた環は調べない)、縦列反復で切れた両端を長さ不明のギャップで繋ぐ (TandemEndJoiner。N を埋める段がこのギャップを埋めないよう、ここで繋ぐ)。<br/>
         /// 端どうしが重なるのに繋がなかった組と閉じなかった環の候補を TSV に書く (UnjoinedEndReporter)。リード長が分からないとき、リードの索引が使えないときは、見出しだけの TSV を書いてほかは何もしない。配列が変わったときだけ同じパスに書き戻す
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
@@ -1755,10 +1776,11 @@ namespace Tsumiki.Cores.Pipeline
                 V_写し替え_長さ不明の番号(p_長さ不明の番号, l_配列群[l_配列の番号], l_開いた配列群[l_配列の番号]);
             }
 
+            var l_繋いだ配列群 = Get_縦列反復の端を繋いだ配列群(l_開いた配列群, l_索引, p_長さ不明の番号);
             List<繋がなかった端> l_繋がなかった端群;
             using (new StageTimer("unjoined-end-report"))
             {
-                l_繋がなかった端群 = UnjoinedEndReporter.Get_繋がなかった端群(l_開いた配列群, l_索引, p_リード長);
+                l_繋がなかった端群 = UnjoinedEndReporter.Get_繋がなかった端群(l_繋いだ配列群, l_索引, p_リード長);
             }
 
             V_書き出し_繋がなかった端(p_最終パス, l_繋がなかった端群);
@@ -1768,13 +1790,13 @@ namespace Tsumiki.Cores.Pipeline
             {
                 Logger.V_出力(メッセージID.読み誤りの断片を除いた, l_削った配列群.Count - l_配列群.Count, l_削った配列群.Sum(x => (long)x.A_配列.Length) - l_配列群.Sum(x => (long)x.A_配列.Length));
             }
-            else if (l_統計.A_削った端の数 == 0 && l_閉じた環.Count == 0 && l_開いた環.Count == 0)
+            else if (l_統計.A_削った端の数 == 0 && l_閉じた環.Count == 0 && l_開いた環.Count == 0 && l_繋いだ配列群.Count == l_開いた配列群.Count)
             {
                 return;
             }
 
             using var l_書き込み = new FastaWriter(p_最終パス);
-            foreach (var (l_ID, l_配列) in l_開いた配列群)
+            foreach (var (l_ID, l_配列) in l_繋いだ配列群)
             {
                 l_書き込み.V_書き込み(l_ID, l_配列);
             }
