@@ -202,7 +202,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_調べる配列群">調べる配列の番号</param>
         /// <param name="p_索引">リードの索引</param>
         /// <returns>深い配列の番号</returns>
-        private static HashSet<int> Get_深い配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, int[] p_調べる配列群, ReadMinimizerIndex p_索引)
+        internal static HashSet<int> Get_深い配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, int[] p_調べる配列群, ReadMinimizerIndex p_索引)
         {
             if (p_調べる配列群.Length == 0)
             {
