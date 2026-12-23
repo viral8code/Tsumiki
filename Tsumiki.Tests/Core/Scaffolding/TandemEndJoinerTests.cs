@@ -51,7 +51,7 @@ namespace Tsumiki.Tests.Core
         {
             var l_G = _左 + _単位 + _単位 + _単位 + _単位 + _右;
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", p_Is右が逆向き ? Util.V_逆相補(_右) : _右)], Get_索引(l_G), 1, out var l_統計);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", p_Is右が逆向き ? Util.V_逆相補(_右) : _右)], Get_索引(l_G), C_リード長, 1, out var l_統計);
 
             Assert.Equal(_左 + _印 + _右, Assert.Single(l_結果).A_配列);
             Assert.Equal((4, 1, 1, 0, 0), (l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
@@ -66,7 +66,7 @@ namespace Tsumiki.Tests.Core
             var l_G = _左 + _単位 + _単位 + _単位 + _単位 + _右;
             var (l_a, l_b) = (_左 + _単位[..110], _単位[110..] + _右);
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", l_a), ("b", l_b)], Get_索引(l_G), 1, out _);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", l_a), ("b", l_b)], Get_索引(l_G), C_リード長, 1, out _);
 
             Assert.Equal(l_a + _印 + l_b, Assert.Single(l_結果).A_配列);
         }
@@ -77,21 +77,24 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void 繋いだ配列群_輪の無い抜けも深くなければ繋ぐ()
         {
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右)], Get_索引(_左 + _単位 + _右), 1, out var l_統計);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右)], Get_索引(_左 + _単位 + _右), C_リード長, 1, out var l_統計);
 
             Assert.Equal(_左 + _印 + _右, Assert.Single(l_結果).A_配列);
             Assert.Equal((1, 1, 1, 0), (l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
         }
 
         /// <summary>
-        /// 輪の無い抜けの両脇が、ほかの配列 (6,000 bp) の 3 倍深ければ、反復の切れ端とみて繋がない
+        /// 両脇が、ほかの配列 (6,000 bp) の 3 倍深ければ、反復がまとまった配列とみて繋がない。間が 1 本の道 (単位 1 回) でも縦列反復 (4 回) でも同じ
         /// </summary>
-        [Fact]
-        public void 繋いだ配列群_輪の無い抜けの両脇が深ければ繋がない()
+        /// <param name="p_単位の数">間に並べる単位の数</param>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(4)]
+        public void 繋いだ配列群_両脇が深ければ繋がない(int p_単位の数)
         {
-            var (l_G, l_c) = (_左 + _単位 + _右, V_生成(6000, 8));
+            var (l_G, l_c) = (_左 + string.Concat(Enumerable.Repeat(_単位, p_単位の数)) + _右, V_生成(6000, 8));
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_c)], Get_索引(l_G, l_G, l_G, l_c), 1, out var l_統計);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_c)], Get_索引(l_G, l_G, l_G, l_c), C_リード長, 1, out var l_統計);
 
             Assert.Equal(3, l_結果.Count);
             Assert.Equal((0, 0, 0, 1), (l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数));
@@ -106,7 +109,7 @@ namespace Tsumiki.Tests.Core
             var (l_左2, l_右2) = (V_生成(C_脇の長さ, 4), V_生成(C_脇の長さ, 5));
             var l_反復 = _単位 + _単位 + _単位 + _単位;
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_左2), ("d", l_右2)], Get_索引(_左 + l_反復 + _右, l_左2 + l_反復 + l_右2), 1, out var l_統計);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_左2), ("d", l_右2)], Get_索引(_左 + l_反復 + _右, l_左2 + l_反復 + l_右2), C_リード長, 1, out var l_統計);
 
             Assert.Equal(4, l_結果.Count);
             Assert.Equal(0, l_統計.A_候補の組数);
@@ -121,7 +124,7 @@ namespace Tsumiki.Tests.Core
             var l_G = _左 + _単位 + _単位 + _単位 + _単位 + _右;
             var l_c = V_生成(C_脇の長さ, 6) + _単位 + V_生成(C_脇の長さ, 7);
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_c)], Get_索引(l_G), 1, out var l_統計);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_c)], Get_索引(l_G), C_リード長, 1, out var l_統計);
 
             Assert.Equal(3, l_結果.Count);
             Assert.Equal(0, l_統計.A_候補の組数);
@@ -135,10 +138,81 @@ namespace Tsumiki.Tests.Core
         {
             var l_G = _左 + _単位 + _単位 + _単位 + _単位 + _右;
 
-            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ($"b_{Consts.環状の目印}", _右)], Get_索引(l_G), 1, out _);
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ($"b_{Consts.環状の目印}", _右)], Get_索引(l_G), C_リード長, 1, out _);
 
             Assert.True(Util.Is環状の名前($"b_{Consts.環状の目印}"));
             Assert.Equal(2, l_結果.Count);
+        }
+
+        /// <summary>
+        /// 100 bp の同じ配列がゲノムの 2 か所にあると、91-mer では相手が 2 つになるが、リード長 150 bp の 121-mer は 100 bp を跨ぐので 2 組とも決まる<br/>
+        /// リード長が分からなければ 91-mer だけで辿るので繋がない
+        /// </summary>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_繋ぐ組数">繋ぐはずの組の数</param>
+        [Theory]
+        [InlineData(C_リード長, 2)]
+        [InlineData(0, 0)]
+        public void 繋いだ配列群_長いkで決まる組を繋ぐ(int p_リード長, int p_繋ぐ組数)
+        {
+            var (l_左2, l_右2, l_反復) = (V_生成(C_脇の長さ, 4), V_生成(C_脇の長さ, 5), _単位[..100]);
+
+            var l_結果 = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_左2), ("d", l_右2)], Get_索引(_左 + l_反復 + _右, l_左2 + l_反復 + l_右2), p_リード長, 1, out var l_統計);
+
+            Assert.Equal(p_繋ぐ組数 == 2 ? [_左 + _印 + _右, l_左2 + _印 + l_右2] : [_左, _右, l_左2, l_右2], l_結果.Select(static x => x.A_配列));
+            Assert.Equal((p_繋ぐ組数, 0), (l_統計.A_繋いだ組数, l_統計.A_食い違う組数));
+        }
+
+        /// <summary>
+        /// 長いほうの k-mer で 1 組に決まって見えても、ほかの端へ続くリードが 1 本でもあれば、その組は繋がない<br/>
+        /// 同じ 100 bp を挟む 2 か所の、片方の左からもう片方の右へ続くリードを 1 本ずつ足す (121-mer は 30 個ずつ。間を跨ぐものはどれも 1 回)
+        /// </summary>
+        /// <param name="p_足す本数">ほかの端へ続くリードの本数</param>
+        /// <param name="p_繋ぐ組数">繋ぐはずの組の数</param>
+        [Theory]
+        [InlineData(0, 2)]
+        [InlineData(1, 0)]
+        public void 繋いだ配列群_長いkの相手は少ない枝でも確かめる(int p_足す本数, int p_繋ぐ組数)
+        {
+            var (l_左2, l_右2, l_反復) = (V_生成(C_脇の長さ, 4), V_生成(C_脇の長さ, 5), _単位[..100]);
+            var l_足すリード群 = Enumerable.Repeat(_左[^25..] + l_反復 + l_右2[..25], p_足す本数).Concat(Enumerable.Repeat(l_左2[^25..] + l_反復 + _右[..25], p_足す本数));
+
+            _ = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_左2), ("d", l_右2)], ReadMinimizerIndex.V_構築(() => Get_リード群(_左 + l_反復 + _右, l_左2 + l_反復 + l_右2).Concat(l_足すリード群)), C_リード長, 1, out var l_統計);
+
+            Assert.Equal(p_繋ぐ組数, l_統計.A_繋いだ組数);
+        }
+
+        /// <summary>
+        /// 長いほうの k-mer は、91 とリード長の中間の奇数。91 より長くならなければ使わない
+        /// </summary>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_期待">辿る k-mer の長さ</param>
+        [Theory]
+        [InlineData(151, new[] { 91, 121 })]
+        [InlineData(251, new[] { 91, 171 })]
+        [InlineData(100, new[] { 91, 95 })]
+        [InlineData(92, new[] { 91 })]
+        [InlineData(76, new[] { 91 })]
+        [InlineData(0, new[] { 91 })]
+        public void 辿るk長群_91とリード長の中間を足す(int p_リード長, int[] p_期待)
+        {
+            Assert.Equal(p_期待, TandemEndJoiner.Get_辿るk長群(p_リード長));
+        }
+
+        /// <summary>
+        /// 長さごとの組を合わせる。同じ組 (0, 2) は 1 つにして、片方の輪を残す<br/>
+        /// 端 4 の相手が 6 と 8 で食い違う 2 組と、組 (10, 12) の相手側の端 13 を別の端 11 が使う 2 組は捨てる
+        /// </summary>
+        [Fact]
+        public void 食い違わない組群_端の相手が違う組を捨てる()
+        {
+            List<(int A_u, int A_x, bool Has輪)> l_短い = [(0, 2, false), (4, 6, false), (10, 12, false)];
+            List<(int A_u, int A_x, bool Has輪)> l_長い = [(0, 2, true), (4, 8, true), (11, 12, false), (14, 16, false)];
+
+            var l_結果 = TandemEndJoiner.Get_食い違わない組群([l_短い, l_長い], out var l_食い違う組数);
+
+            Assert.Equal([(0, 2, true), (14, 16, false)], l_結果);
+            Assert.Equal(4, l_食い違う組数);
         }
 
         /// <summary>
@@ -150,7 +224,7 @@ namespace Tsumiki.Tests.Core
             var l_索引 = Get_索引(_左 + _単位 + _単位 + _単位 + _単位 + _右);
             List<(string A_ID, string A_配列)> l_配列群 = [("a", _左), ("b", _右)];
 
-            Assert.Equal(TandemEndJoiner.Get_繋いだ配列群(l_配列群, l_索引, 1, out _), TandemEndJoiner.Get_繋いだ配列群(l_配列群, l_索引, 8, out _));
+            Assert.Equal(TandemEndJoiner.Get_繋いだ配列群(l_配列群, l_索引, C_リード長, 1, out _), TandemEndJoiner.Get_繋いだ配列群(l_配列群, l_索引, C_リード長, 8, out _));
         }
 
         #endregion
@@ -176,8 +250,18 @@ namespace Tsumiki.Tests.Core
         /// <returns>リードの索引</returns>
         private static ReadMinimizerIndex Get_索引(params string[] p_ゲノム群)
         {
-            List<string> l_リード群 = [.. p_ゲノム群.SelectMany(static x => Enumerable.Range(0, ((x.Length - C_リード長) / C_リードのずれ) + 1).Select(l_番号 => x.Substring(l_番号 * C_リードのずれ, C_リード長)))];
+            var l_リード群 = Get_リード群(p_ゲノム群);
             return ReadMinimizerIndex.V_構築(() => l_リード群);
+        }
+
+        /// <summary>
+        /// ゲノムを等間隔のリードで覆う
+        /// </summary>
+        /// <param name="p_ゲノム群">ゲノムの配列</param>
+        /// <returns>リード</returns>
+        private static List<string> Get_リード群(params string[] p_ゲノム群)
+        {
+            return [.. p_ゲノム群.SelectMany(static x => Enumerable.Range(0, ((x.Length - C_リード長) / C_リードのずれ) + 1).Select(l_番号 => x.Substring(l_番号 * C_リードのずれ, C_リード長)))];
         }
 
         #endregion

@@ -1451,13 +1451,14 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         /// <param name="p_配列群">配列の ID と配列</param>
         /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_長さ不明の番号">配列名ごとの長さ不明のギャップの N の連続の番号</param>
         /// <returns>繋いだ後の配列の ID と配列</returns>
-        private static List<(string A_ID, string A_配列)> Get_縦列反復の端を繋いだ配列群(List<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, Dictionary<string, HashSet<int>> p_長さ不明の番号)
+        private static List<(string A_ID, string A_配列)> Get_縦列反復の端を繋いだ配列群(List<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引, int p_リード長, Dictionary<string, HashSet<int>> p_長さ不明の番号)
         {
             using var l_計測 = new StageTimer("tandem-end-join");
-            var l_繋いだ配列群 = TandemEndJoiner.Get_繋いだ配列群(p_配列群, p_索引, ConfigurationManager.A_実行時引数.A_スレッド数, out var l_統計);
-            Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数, p_配列群.Count, l_繋いだ配列群.Count);
+            var l_繋いだ配列群 = TandemEndJoiner.Get_繋いだ配列群(p_配列群, p_索引, p_リード長, ConfigurationManager.A_実行時引数.A_スレッド数, out var l_統計);
+            Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数, p_配列群.Count, l_繋いだ配列群.Count, string.Join(C_k長の区切り, l_統計.A_辿ったk長群), l_統計.A_食い違う組数);
             foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
             {
                 _ = p_長さ不明の番号.Remove(Get_配列名(l_ID));
@@ -1776,7 +1777,7 @@ namespace Tsumiki.Cores.Pipeline
                 V_写し替え_長さ不明の番号(p_長さ不明の番号, l_配列群[l_配列の番号], l_開いた配列群[l_配列の番号]);
             }
 
-            var l_繋いだ配列群 = Get_縦列反復の端を繋いだ配列群(l_開いた配列群, l_索引, p_長さ不明の番号);
+            var l_繋いだ配列群 = Get_縦列反復の端を繋いだ配列群(l_開いた配列群, l_索引, p_リード長, p_長さ不明の番号);
             List<繋がなかった端> l_繋がなかった端群;
             using (new StageTimer("unjoined-end-report"))
             {
