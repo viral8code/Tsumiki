@@ -25,7 +25,7 @@
 
 - Windows (x64)
 - Linux (x64)：Ubuntu 24.04 で動作を確認しています。Release で配っている実行ファイルは glibc 2.34 以上が必要です (Ubuntu 22.04・Debian 12・RHEL 9 以降)
-- ビルドには [.NET 10 SDK](https://dotnet.microsoft.com/download) が必要です
+- ビルドには [.NET 11 SDK](https://dotnet.microsoft.com/download) が必要です
 - Linux (arm64) / macOS は現時点で未検証です
 
 ## インストール
@@ -46,7 +46,7 @@ cd Tsumiki
 dotnet publish Tsumiki.csproj -c Release -o publish
 ```
 
-C++ ツールチェーンがない場合は、Native AOT を無効にしてビルドします。この場合は `Tsumiki.exe` の実行に .NET 10 ランタイムが必要です。
+C++ ツールチェーンがない場合は、Native AOT を無効にしてビルドします。この場合は `Tsumiki.exe` の実行に .NET 11 ランタイムが必要です。
 
 ```bash
 dotnet publish Tsumiki.csproj -c Release -p:PublishAot=false -o publish
