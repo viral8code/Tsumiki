@@ -99,6 +99,11 @@ namespace Tsumiki.Models.Foundation
         private const string C_メモリ上限の見出し = "memory limit (GC heap)";
 
         /// <summary>
+        /// フォルダの指定が無いときの表示
+        /// </summary>
+        private const string C_指定なしの表示 = "(none)";
+
+        /// <summary>
         /// メモリの上限を指定しなかったときの表示
         /// </summary>
         private const string C_メモリ上限なしの表示 = "none";
@@ -587,6 +592,16 @@ namespace Tsumiki.Models.Foundation
         public bool A_Is準備のみ { get; set; } = false;
 
         /// <summary>
+        /// 最終段に渡すものを書き出すフォルダ、書き出さなければ null
+        /// </summary>
+        public string? A_最終段の入力の書き出し先 { get; set; }
+
+        /// <summary>
+        /// 最終段だけを流すときの、書き出した最終段の入力のフォルダ、初めから流すなら null
+        /// </summary>
+        public string? A_最終段の入力元 { get; set; }
+
+        /// <summary>
         /// 一時ディレクトリ
         /// </summary>
         public string A_一時ディレクトリ { get; set; } = Consts.一時ディレクトリの既定値;
@@ -906,6 +921,8 @@ namespace Tsumiki.Models.Foundation
                 resume from temp directory : {this.A_Is再開}
                 keep intermediate data in memory : {this.A_Isオンメモリ}
                 prepare reads only : {this.A_Is準備のみ}
+                write final-stage input to : {this.A_最終段の入力の書き出し先 ?? C_指定なしの表示}
+                run only the final stage from : {this.A_最終段の入力元 ?? C_指定なしの表示}
                 temp directory : {this.A_一時ディレクトリ}
                 delete temp directory when finished : {this.A_Is一時ディレクトリ削除}
                 thread count : {this.A_スレッド数}

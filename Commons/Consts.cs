@@ -444,6 +444,16 @@
             public const string 準備のみ = "-prep";
 
             /// <summary>
+            /// 最終段に渡すものを書き出す
+            /// </summary>
+            public const string 最終段の入力の書き出し = "-wf";
+
+            /// <summary>
+            /// 書き出した最終段の入力から、最終段だけを流す
+            /// </summary>
+            public const string 最終段の入力元 = "-ff";
+
+            /// <summary>
             /// ログ水準
             /// </summary>
             public const string ログ水準 = "-log";

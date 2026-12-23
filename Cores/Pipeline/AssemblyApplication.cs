@@ -196,6 +196,13 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_開始_ファイル出力(l_一時ディレクトリ);
             ReadPreparationPipeline.V_間引き(l_引数, l_一時ディレクトリ);
             var l_原入力 = l_引数.Get_複製();
+            if (l_引数.A_最終段の入力元 is { } l_入力元)
+            {
+                FinalAssemblyPipeline.V_実行(FinalInputStore.Get_読込(l_入力元, l_引数, l_原入力), l_原入力, l_一時ディレクトリ, l_リード長);
+                V_終える(l_引数, l_一時ディレクトリ);
+                return;
+            }
+
             ReadPreparationPipeline.V_実行(l_引数, l_一時ディレクトリ);
             if (l_引数.A_Is準備のみ)
             {
@@ -218,10 +225,25 @@ namespace Tsumiki.Cores.Pipeline
                 l_結果 = MultiKAssembler.Get_固定アンカー評価を付与(l_単一結果, l_引数, l_一時ディレクトリ, l_リード長);
             }
 
-            FinalAssemblyPipeline.V_実行(l_結果, l_原入力, l_一時ディレクトリ, l_リード長, l_処理済み設定);
-            if (l_引数.A_Is一時ディレクトリ削除)
+            if (l_引数.A_最終段の入力の書き出し先 is { } l_書き出し先)
             {
-                AssemblyWorkspace.V_削除_中間ファイル(l_一時ディレクトリ);
+                FinalInputStore.V_書き出し(l_書き出し先, l_結果, l_引数, l_原入力);
+            }
+
+            FinalAssemblyPipeline.V_実行(l_結果, l_原入力, l_一時ディレクトリ, l_リード長, l_処理済み設定);
+            V_終える(l_引数, l_一時ディレクトリ);
+        }
+
+        /// <summary>
+        /// 求められていれば中間ファイルを消し、終わりの時刻を出す
+        /// </summary>
+        /// <param name="p_引数">実行時引数</param>
+        /// <param name="p_一時ディレクトリ">出力先</param>
+        private static void V_終える(Parameters p_引数, string p_一時ディレクトリ)
+        {
+            if (p_引数.A_Is一時ディレクトリ削除)
+            {
+                AssemblyWorkspace.V_削除_中間ファイル(p_一時ディレクトリ);
             }
 
             Logger.V_出力(メッセージID.開発中);

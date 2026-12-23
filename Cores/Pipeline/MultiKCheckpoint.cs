@@ -157,7 +157,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_パス"></param>
         /// <param name="p_署名"></param>
         /// <param name="p_本文"></param>
-        private static void V_書き込み(string p_パス, string p_署名, Action<BinaryWriter> p_本文)
+        internal static void V_書き込み(string p_パス, string p_署名, Action<BinaryWriter> p_本文)
         {
             var l_一時パス = p_パス + C_一時拡張子;
             using (var l_書き込み = new BinaryWriter(new BufferedStream(File.Create(l_一時パス), 1 << 20), Encoding.UTF8))
@@ -177,7 +177,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_署名"></param>
         /// <param name="p_本文"></param>
         /// <returns>読めたら true</returns>
-        private static bool Is成功_読み込み(string p_パス, string p_署名, Action<BinaryReader> p_本文)
+        internal static bool Is成功_読み込み(string p_パス, string p_署名, Action<BinaryReader> p_本文)
         {
             if (!File.Exists(p_パス))
             {
@@ -206,7 +206,7 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         /// <param name="p_書き込み"></param>
         /// <param name="p_結果"></param>
-        private static void V_書き込み_結果(BinaryWriter p_書き込み, アセンブリ実行結果 p_結果)
+        internal static void V_書き込み_結果(BinaryWriter p_書き込み, アセンブリ実行結果 p_結果)
         {
             p_書き込み.Write(p_結果.A_k長);
             p_書き込み.Write(p_結果.A_unitigパス);
@@ -234,7 +234,7 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         /// <param name="p_読み込み"></param>
         /// <returns></returns>
-        private static アセンブリ実行結果 Get_結果(BinaryReader p_読み込み)
+        internal static アセンブリ実行結果 Get_結果(BinaryReader p_読み込み)
         {
             var l_k長 = p_読み込み.ReadInt32();
             var l_unitigパス = p_読み込み.ReadString();

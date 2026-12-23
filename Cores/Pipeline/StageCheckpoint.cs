@@ -42,6 +42,8 @@ namespace Tsumiki.Cores.Pipeline
             var l_既定 = new Parameters();
             l_設定.A_Is再開 = false;
             l_設定.A_Is準備のみ = false;
+            l_設定.A_最終段の入力の書き出し先 = null;
+            l_設定.A_最終段の入力元 = null;
             l_設定.A_スレッド数 = l_既定.A_スレッド数;
             l_設定.A_言語 = l_既定.A_言語;
             l_設定.A_ログ水準 = l_既定.A_ログ水準;

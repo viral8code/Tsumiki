@@ -69,6 +69,34 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
+        /// 最終段だけを流す指定は、書き出し・再開・準備だけの指定と一緒には使えない
+        /// </summary>
+        /// <param name="p_追加">一緒に渡す引数</param>
+        [Theory]
+        [InlineData("-wf", "out")]
+        [InlineData("-rs")]
+        [InlineData("-prep")]
+        public void V_最終段だけの指定は前の段の指定と併用できない(params string[] p_追加)
+        {
+            var l_例外 = Assert.Throws<ArgumentException>(() => ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス[0], Consts.引数キー.最終段の入力元, "in", .. p_追加]));
+
+            Assert.Contains(p_追加[0], l_例外.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 最終段の入力の書き出し先と入力元を読む。書き出しは再開・メモリに置く指定と一緒に使える
+        /// </summary>
+        [Fact]
+        public void V_最終段の入力のフォルダを読む()
+        {
+            var l_書く = ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス[0], Consts.引数キー.最終段の入力の書き出し, "out", Consts.引数キー.再開]);
+            var l_読む = ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス[0], Consts.引数キー.最終段の入力元, "in", Consts.引数キー.オンメモリ]);
+
+            Assert.Equal(("out", null), (l_書く.A_最終段の入力の書き出し先, l_書く.A_最終段の入力元));
+            Assert.Equal((null, "in"), (l_読む.A_最終段の入力の書き出し先, l_読む.A_最終段の入力元));
+        }
+
+        /// <summary>
         /// インサートサイズの指定は、ペアのライブラリが 2 つ以上あると止める
         /// </summary>
         [Fact]

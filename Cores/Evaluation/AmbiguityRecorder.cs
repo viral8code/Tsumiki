@@ -64,6 +64,24 @@ namespace Tsumiki.Cores.Evaluation
 
         #endregion
 
+        #region プロパティ
+
+        /// <summary>
+        /// いま記録している k の長さ
+        /// </summary>
+        public static int A_現在のk長
+        {
+            get
+            {
+                lock (_錠)
+                {
+                    return _現在のk長;
+                }
+            }
+        }
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -141,22 +159,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_k長"></param>
         public static void V_読込(string p_作業ディレクトリ, int p_k長)
         {
-            var l_パス = Path.Combine(p_作業ディレクトリ, C_保存ファイル名);
-            List<曖昧箇所> l_一覧 = [];
-            if (File.Exists(l_パス))
-            {
-                foreach (var l_行 in File.ReadLines(l_パス))
-                {
-                    var l_列 = l_行.Split('\t');
-                    if (l_列.Length < 7)
-                    {
-                        continue;
-                    }
-
-                    l_一覧.Add(new 曖昧箇所(p_k長, (曖昧箇所の種別)int.Parse(l_列[0], CultureInfo.InvariantCulture), l_列[1], double.Parse(l_列[3], CultureInfo.InvariantCulture), double.Parse(l_列[4], CultureInfo.InvariantCulture), long.Parse(l_列[5], CultureInfo.InvariantCulture), double.Parse(l_列[6], CultureInfo.InvariantCulture), l_列[2]));
-                }
-            }
-
+            var l_一覧 = Get_読んだ記録(Path.Combine(p_作業ディレクトリ, C_保存ファイル名), p_k長);
             lock (_錠)
             {
                 _k長ごとの記録[p_k長] = l_一覧;
@@ -173,6 +176,25 @@ namespace Tsumiki.Cores.Evaluation
             lock (_錠)
             {
                 File.WriteAllText(Path.Combine(p_作業ディレクトリ, C_履歴ファイル名), Get_行群(_履歴));
+            }
+        }
+
+        /// <summary>
+        /// 作業ディレクトリに残した採った k の記録と累積履歴で、いまの記録を置き換える (最終段だけを流すとき)
+        /// </summary>
+        /// <param name="p_作業ディレクトリ">V_保存 と V_保存_履歴 で残したディレクトリ</param>
+        /// <param name="p_k長">採った k の長さ</param>
+        /// <param name="p_現在のk長">残したときに記録していた k の長さ</param>
+        public static void V_復元(string p_作業ディレクトリ, int p_k長, int p_現在のk長)
+        {
+            var l_一覧 = Get_読んだ記録(Path.Combine(p_作業ディレクトリ, C_保存ファイル名), p_k長);
+            var l_履歴 = Get_読んだ記録(Path.Combine(p_作業ディレクトリ, C_履歴ファイル名), p_k長);
+            lock (_錠)
+            {
+                _現在のk長 = p_現在のk長;
+                _k長ごとの記録[p_k長] = l_一覧;
+                _履歴.Clear();
+                _履歴.AddRange(l_履歴);
             }
         }
 
@@ -208,6 +230,32 @@ namespace Tsumiki.Cores.Evaluation
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 残した記録を読む
+        /// </summary>
+        /// <param name="p_パス">記録のパス</param>
+        /// <param name="p_k長">記録に付ける k の長さ</param>
+        /// <returns>記録、ファイルが無ければ空</returns>
+        private static List<曖昧箇所> Get_読んだ記録(string p_パス, int p_k長)
+        {
+            List<曖昧箇所> l_一覧 = [];
+            if (File.Exists(p_パス))
+            {
+                foreach (var l_行 in File.ReadLines(p_パス))
+                {
+                    var l_列 = l_行.Split('\t');
+                    if (l_列.Length < 7)
+                    {
+                        continue;
+                    }
+
+                    l_一覧.Add(new 曖昧箇所(p_k長, (曖昧箇所の種別)int.Parse(l_列[0], CultureInfo.InvariantCulture), l_列[1], double.Parse(l_列[3], CultureInfo.InvariantCulture), double.Parse(l_列[4], CultureInfo.InvariantCulture), long.Parse(l_列[5], CultureInfo.InvariantCulture), double.Parse(l_列[6], CultureInfo.InvariantCulture), l_列[2]));
+                }
+            }
+
+            return l_一覧;
+        }
 
         /// <summary>
         /// 記録を TSV の本文へ整形する
