@@ -87,8 +87,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_推定断片長下限">重なりを探すオフセットの下限を決める断片長、分からなければ null</param>
         /// <param name="p_重なり結合の出力パス">渡すと、重なりで繋いだ断片だけを FASTQ として書き出す</param>
         /// <param name="p_未観測の範囲">合成配列から、生リードで観測されていない r-mer の範囲を求める (範囲が無ければ null を返す)。null なら記さない</param>
+        /// <param name="p_短縮器">渡すと、前の合成配列に無い並びを含む部分だけを返す</param>
         /// <returns>橋渡しで繋いだ合成配列 (重なりで繋いだものは p_重なり結合の出力パス へ書き出し、列には含めない)</returns>
-        public static IEnumerable<引き継ぎ配列> Get_合成リード列(string p_順リードのパス, string p_逆リードのパス, TrustedKmerIndex p_kmerインデックス, int p_k長, StrongBox<SuperRead統計> p_統計, int? p_推定断片長上限 = null, int? p_推定断片長下限 = null, string? p_重なり結合の出力パス = null, Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? p_未観測の範囲 = null)
+        public static IEnumerable<引き継ぎ配列> Get_合成リード列(string p_順リードのパス, string p_逆リードのパス, TrustedKmerIndex p_kmerインデックス, int p_k長, StrongBox<SuperRead統計> p_統計, int? p_推定断片長上限 = null, int? p_推定断片長下限 = null, string? p_重なり結合の出力パス = null, Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? p_未観測の範囲 = null, SuperReadTrimmer? p_短縮器 = null)
         {
             using var l_計測 = new StageTimer($"superread k={p_k長}");
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
@@ -99,11 +100,13 @@ namespace Tsumiki.Cores.Preprocessing
             var l_曖昧で捨てた数 = 0;
             var l_出力済みの区切り = 0UL;
             Logger.V_出力(メッセージID.SuperRead橋渡し開始);
+            var l_探索器 = Get_探索器(p_kmerインデックス, p_k長, l_スレッド数);
             using var l_読み込み1 = 塩基列控え.Get_塩基列(p_順リードのパス).GetEnumerator();
             using var l_読み込み2 = 塩基列控え.Get_塩基列(p_逆リードのパス).GetEnumerator();
             using var l_書き出し = p_重なり結合の出力パス is null ? null : new FastqWriter(p_重なり結合の出力パス);
             var l_統合結果群 = new (string? A_配列, bool A_Is重なり結合, int A_曖昧で捨てた数)[C_バッチサイズ];
             var l_引き継ぎ群 = new 引き継ぎ配列?[C_バッチサイズ];
+            var l_窓の値群 = new ulong[C_バッチサイズ][];
             var l_次の読み込み = Task.Run(() => Get_ペアの束(l_読み込み1, l_読み込み2));
             try
             {
@@ -120,9 +123,21 @@ namespace Tsumiki.Cores.Preprocessing
                     l_総ペア数 += l_件数;
                     _ = Parallel.For(0, l_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
                     {
-                        l_統合結果群[i] = Get_合成配列_内訳つき(l_基準配列群[i], l_比較配列群[i], p_kmerインデックス, p_k長, l_インサートサイズ, p_推定断片長下限, p_推定断片長上限);
-                        var l_引き継ぎ = l_統合結果群[i] is { A_配列: { } l_合成, A_Is重なり結合: false } ? Get_引き継ぎ配列(l_合成, p_kmerインデックス, p_k長) : null;
-                        l_引き継ぎ群[i] = l_引き継ぎ is not null && p_未観測の範囲?.Invoke(l_引き継ぎ.A_配列) is { } l_範囲 ? l_引き継ぎ with
+                        l_統合結果群[i] = Get_合成配列_内訳つき(l_基準配列群[i], l_比較配列群[i], p_kmerインデックス, p_k長, l_インサートサイズ, p_推定断片長下限, p_推定断片長上限, l_探索器);
+                        l_引き継ぎ群[i] = null;
+                        if (l_統合結果群[i] is not { A_配列: { } l_合成, A_Is重なり結合: false })
+                        {
+                            return;
+                        }
+
+                        l_窓の値群[i] = p_短縮器?.Get_窓の値(l_合成) ?? [];
+                        if (p_短縮器?.Isすべて既出(l_窓の値群[i]) == true)
+                        {
+                            return;
+                        }
+
+                        var l_引き継ぎ = Get_引き継ぎ配列(l_合成, p_kmerインデックス, p_k長);
+                        l_引き継ぎ群[i] = p_未観測の範囲?.Invoke(l_引き継ぎ.A_配列) is { } l_範囲 ? l_引き継ぎ with
                         {
                             A_未観測の連続範囲 = l_範囲
                         }
@@ -145,7 +160,21 @@ namespace Tsumiki.Cores.Preprocessing
                             continue;
                         }
 
-                        yield return l_引き継ぎ群[l_件数の番号]!;
+                        if (l_引き継ぎ群[l_件数の番号] is not { } l_引き継ぎ)
+                        {
+                            continue;
+                        }
+
+                        if (p_短縮器 is null)
+                        {
+                            yield return l_引き継ぎ;
+                            continue;
+                        }
+
+                        foreach (var l_部分 in p_短縮器.Get_新しい部分(l_引き継ぎ, l_窓の値群[l_件数の番号]))
+                        {
+                            yield return l_部分;
+                        }
                     }
 
                     var l_区切り = (ulong)l_総ペア数 / Consts.進捗ログ間隔;
@@ -194,8 +223,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_インサートサイズ">-i で指定されたインサートサイズ、未指定なら null</param>
         /// <param name="p_断片長下限">重なりを探す断片長の下限、分からなければ null</param>
         /// <param name="p_断片長上限">重なりを探す断片長の上限、分からなければ null</param>
+        /// <param name="p_探索器">分岐の無い区間ごとに経路を探す探索器、null なら k-mer を 1 つずつ辿る</param>
         /// <returns>合成配列と、重なりで繋いだかどうか、重なりが曖昧で捨てた数</returns>
-        public static (string? A_配列, bool A_Is重なり結合, int A_曖昧で捨てた数) Get_合成配列_内訳つき(string p_基準配列, string p_比較配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_インサートサイズ, int? p_断片長下限 = null, int? p_断片長上限 = null)
+        public static (string? A_配列, bool A_Is重なり結合, int A_曖昧で捨てた数) Get_合成配列_内訳つき(string p_基準配列, string p_比較配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_インサートサイズ, int? p_断片長下限 = null, int? p_断片長上限 = null, UnitigPathFinder? p_探索器 = null)
         {
             var l_曖昧 = 0;
             if (Get_重なりで結合(p_基準配列, p_比較配列, p_kmerインデックス, p_k長, ref l_曖昧, p_断片長下限, p_断片長上限) is { } l_重なり結合)
@@ -203,7 +233,7 @@ namespace Tsumiki.Cores.Preprocessing
                 return (l_重なり結合, true, 0);
             }
 
-            return (Get_橋渡しで結合(p_基準配列, p_比較配列, p_kmerインデックス, p_k長, p_インサートサイズ), false, l_曖昧);
+            return (Get_橋渡しで結合(p_基準配列, p_比較配列, p_kmerインデックス, p_k長, p_インサートサイズ, p_探索器), false, l_曖昧);
         }
 
         #endregion
@@ -227,6 +257,24 @@ namespace Tsumiki.Cores.Preprocessing
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// この k の k-mer 集合を分岐の無い区間にまとめた探索器を作る
+        /// </summary>
+        /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
+        /// <param name="p_k長">この k の長さ</param>
+        /// <param name="p_スレッド数">並べるスレッド数</param>
+        /// <returns>扱えない k なら null</returns>
+        private static UnitigPathFinder? Get_探索器(TrustedKmerIndex p_kmerインデックス, int p_k長, int p_スレッド数)
+        {
+            if (!UnitigPathFinder.Is対応(p_k長))
+            {
+                return null;
+            }
+
+            using var l_計測 = new StageTimer($"superread-graph k={p_k長}");
+            return UnitigPathFinder.Get_探索器(p_kmerインデックス, p_kmerインデックス.Get_信頼パック値一覧(), p_k長, p_スレッド数);
+        }
 
         /// <summary>
         /// read1 と RC (read2) の重なりから断片を復元する
@@ -299,8 +347,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
         /// <param name="p_k長">この k の長さ</param>
         /// <param name="p_インサートサイズ">-i で指定されたインサートサイズ、未指定なら null</param>
+        /// <param name="p_探索器">分岐の無い区間ごとに経路を探す探索器、null なら k-mer を 1 つずつ辿る</param>
         /// <returns>繋いだ配列<br/> どちらかの端の k-mer が集合に無い、あるいは経路が一意に定まらない場合は null</returns>
-        private static string? Get_橋渡しで結合(string p_基準配列, string p_比較配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_インサートサイズ)
+        private static string? Get_橋渡しで結合(string p_基準配列, string p_比較配列, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_インサートサイズ, UnitigPathFinder? p_探索器)
         {
             if (p_基準配列.Length < p_k長 || p_比較配列.Length < p_k長)
             {
@@ -328,6 +377,11 @@ namespace Tsumiki.Cores.Preprocessing
             if (Util.V_変換_塩基列(p_基準配列).AsSpan().IndexOf(l_目標kmer) >= 0)
             {
                 return null;
+            }
+
+            if (p_探索器 is not null)
+            {
+                return p_探索器.Get_経路(l_左のkmer, l_目標kmer, l_最大長, C_橋渡しの状態数上限) is { } l_埋める配列 ? p_基準配列 + l_埋める配列 + Util.V_逆相補_曖昧塩基あり(p_比較配列) : null;
             }
 
             var (l_橋渡し配列, l_判定) = ConstrainedPathFinder.Get_経路(l_左のkmer, l_目標kmer, p_最小長: 0, p_最大長: l_最大長, p_kmerインデックス, p_k長, C_橋渡しの状態数上限);

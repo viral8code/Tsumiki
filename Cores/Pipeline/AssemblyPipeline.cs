@@ -106,8 +106,9 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_合成リードの控え">最初の k で作った合成リードを置く庫、空ならこの k で作って書く</param>
         /// <param name="p_原入力">反復検査に使う、間引いたあと・前処理と訂正の前の入力</param>
         /// <param name="p_引き継ぐ合成リード">p_引き継ぎ に続けてこの k へ引き継ぐ合成リード</param>
+        /// <param name="p_k候補">試すすべての k、渡すと合成リードを後の k で新しい部分だけに切り詰める</param>
         /// <returns></returns>
-        public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, int p_k長, string p_一時ディレクトリ, int? p_リード長, IReadOnlyList<引き継ぎ配列>? p_引き継ぎ = null, List<引き継ぎ配列>? p_次への引き継ぎ = null, 合成リード庫? p_合成リードの控え = null, Parameters? p_原入力 = null, 合成リード庫? p_引き継ぐ合成リード = null)
+        public static アセンブリ実行結果? Get_実行結果(Parameters p_引数, int p_k長, string p_一時ディレクトリ, int? p_リード長, IReadOnlyList<引き継ぎ配列>? p_引き継ぎ = null, List<引き継ぎ配列>? p_次への引き継ぎ = null, 合成リード庫? p_合成リードの控え = null, Parameters? p_原入力 = null, 合成リード庫? p_引き継ぐ合成リード = null, IReadOnlyList<int>? p_k候補 = null)
         {
             using var l_計測 = new StageTimer($"assembly k={p_k長}");
             if (p_引数.A_k長 != p_k長)
@@ -254,7 +255,7 @@ namespace Tsumiki.Cores.Pipeline
                 var l_contig検査 = AssemblyValidator.Get_検査結果(l_contigパス, l_kmerインデックス, p_k長, l_コピー数推定.A_単一コピー基準値);
                 AssemblyValidator.V_出力_検査結果(C_項目_contigs, l_contig検査);
                 Logger.V_出力_タイムスタンプ();
-                V_用意_次段引き継ぎ(p_次への引き継ぎ, l_contigパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長);
+                V_用意_次段引き継ぎ(p_次への引き継ぎ, l_contigパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長, p_k候補);
                 var l_contigのみの結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, null, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, l_GFAパス, l_contig検査);
                 V_保存_チェックポイント(l_作業ディレクトリ, p_k長);
                 return l_contigのみの結果;
@@ -279,7 +280,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_scaffoldの検査 = AssemblyValidator.Get_検査結果(l_scaffoldパス, l_kmerインデックス, p_k長, l_コピー数推定.A_単一コピー基準値);
             AssemblyValidator.V_出力_検査結果(C_項目_scaffolds, l_scaffoldの検査);
             Logger.V_出力_タイムスタンプ();
-            V_用意_次段引き継ぎ(p_次への引き継ぎ, l_scaffoldパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長);
+            V_用意_次段引き継ぎ(p_次への引き継ぎ, l_scaffoldパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長, p_k候補);
             var l_結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, l_scaffoldパス, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, l_GFAパス, l_scaffoldの検査);
             V_保存_チェックポイント(l_作業ディレクトリ, p_k長);
             return l_結果;
@@ -421,7 +422,8 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_断片パス"></param>
         /// <param name="p_原入力">r-mer の裏付けを数える元のリードを持つ設定</param>
         /// <param name="p_リード長">代表リード長</param>
-        private static void V_用意_次段引き継ぎ(List<引き継ぎ配列>? p_次への引き継ぎ, string p_FASTAパス, TrustedKmerIndex p_kmerインデックス, int p_k長, Parameters p_引数, IReadOnlyList<string> p_バブル敗者, 合成リード庫? p_合成リードの控え, List<int> p_断片長標本, HashSet<string> p_分岐の継ぎ目, string p_断片パス, Parameters? p_原入力 = null, int? p_リード長 = null)
+        /// <param name="p_k候補">試すすべての k、null なら合成リードを切り詰めない</param>
+        private static void V_用意_次段引き継ぎ(List<引き継ぎ配列>? p_次への引き継ぎ, string p_FASTAパス, TrustedKmerIndex p_kmerインデックス, int p_k長, Parameters p_引数, IReadOnlyList<string> p_バブル敗者, 合成リード庫? p_合成リードの控え, List<int> p_断片長標本, HashSet<string> p_分岐の継ぎ目, string p_断片パス, Parameters? p_原入力 = null, int? p_リード長 = null, IReadOnlyList<int>? p_k候補 = null)
         {
             if (p_次への引き継ぎ is null)
             {
@@ -466,10 +468,13 @@ namespace Tsumiki.Cores.Pipeline
             int? l_断片長下限 = l_整列した断片長 is null ? null : StatsUtil.Get_分位点(l_整列した断片長, C_重なりに使う断片長の分位);
             var l_原入力 = p_原入力 ?? p_引数;
             var l_Is印を付ける = Is合成リードに印を付ける(p_リード長);
+            var l_後のk群 = p_k候補?.Where(x => x > p_k長).ToArray() ?? [];
+            var l_短縮器 = l_後のk群.Length == 0 ? null : new SuperReadTrimmer(l_後のk群.Min(), l_後のk群.Max());
             if (p_合成リードの控え is not null && (!l_Is印を付ける || RepeatRMerVerifier.Is索引で問い合わせる(Get_全リードパス(l_原入力), KmerCarryOver.C_持ち越し検証のr長)))
             {
                 var l_検証器 = l_Is印を付ける ? RepeatRMerVerifier.V_構築(Get_全リードパス(l_原入力), KmerCarryOver.C_持ち越し検証のr長) : null;
-                p_合成リードの控え.V_書き込み(Get_印を付けた合成リード列(p_引数, p_kmerインデックス, p_k長, l_断片長上限, l_断片長下限, p_断片パス, l_検証器));
+                p_合成リードの控え.V_書き込み(Get_印を付けた合成リード列(p_引数, p_kmerインデックス, p_k長, l_断片長上限, l_断片長下限, p_断片パス, l_検証器, l_短縮器));
+                V_出力_引き継ぐ部分の数(p_合成リードの控え.A_本数);
                 Logger.V_出力_タイムスタンプ();
                 return;
             }
@@ -485,9 +490,10 @@ namespace Tsumiki.Cores.Pipeline
 
                 var l_合成リード = Get_裏付けを記した合成リード(SuperReadJoiner.Get_合成リード(l_順リード, l_逆リード, p_kmerインデックス, p_k長, out var l_統計, l_断片長上限, l_断片長下限, Get_断片パス(p_断片パス, l_引)), l_原入力, p_リード長);
                 SuperReadJoiner.V_出力_統計(l_統計);
-                l_作った合成リード.AddRange(l_合成リード);
+                l_作った合成リード.AddRange(l_短縮器 is null ? l_合成リード : l_合成リード.SelectMany(x => l_短縮器.Get_新しい部分(x, l_短縮器.Get_窓の値(x.A_配列))));
             }
 
+            V_出力_引き継ぐ部分の数(l_作った合成リード.Count);
             if (p_合成リードの控え is null)
             {
                 p_次への引き継ぎ.AddRange(l_作った合成リード);
@@ -534,7 +540,7 @@ namespace Tsumiki.Cores.Pipeline
 
         /// <summary>
         /// ライブラリごとに合成リードを束ごとに作り、検証器があれば同じ束の中で生リードで観測されていない r-mer の範囲を記して、作った順に 1 本ずつ返す (全部を一覧に溜めない)<br/>
-        /// ライブラリを読み終えるごとに、印を付けた数 (検証器があり 1 本以上あるとき) と統合の内訳をログへ出す。Get_裏付けを記した合成リード と同じ合成リードを同じ順に返す
+        /// ライブラリを読み終えるごとに、印を付けた数 (検証器があり 1 本以上あるとき) と統合の内訳をログへ出す。短縮器が無ければ、Get_裏付けを記した合成リード と同じ合成リードを同じ順に返す
         /// </summary>
         /// <param name="p_引数">ライブラリを持つ設定</param>
         /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
@@ -543,10 +549,10 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_断片長下限">重なりを探す断片長の下限、分からなければ null</param>
         /// <param name="p_断片パス">重なりで繋いだ断片を書き出す先頭ライブラリのパス</param>
         /// <param name="p_検証器">リードの索引へ問い合わせる r-mer の検証器、null なら記さない</param>
+        /// <param name="p_短縮器">渡すと、前の合成リードに無い並びを含む部分だけを返す</param>
         /// <returns>合成リード</returns>
-        private static IEnumerable<引き継ぎ配列> Get_印を付けた合成リード列(Parameters p_引数, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_断片長上限, int? p_断片長下限, string p_断片パス, RepeatRMerVerifier? p_検証器)
+        private static IEnumerable<引き継ぎ配列> Get_印を付けた合成リード列(Parameters p_引数, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_断片長上限, int? p_断片長下限, string p_断片パス, RepeatRMerVerifier? p_検証器, SuperReadTrimmer? p_短縮器)
         {
-            Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? l_未観測の範囲 = p_検証器 is null ? null : x => KmerCarryOver.Get_未観測の連続範囲(x, p_検証器);
             for (var l_引 = 0; l_引 < p_引数.A_ライブラリ数; l_引++)
             {
                 var (l_順リード, l_逆リード) = p_引数.A_ライブラリ群[l_引];
@@ -558,10 +564,15 @@ namespace Tsumiki.Cores.Pipeline
                 var l_統計 = new StrongBox<SuperRead統計>();
                 var l_本数 = 0;
                 var l_記した数 = 0;
-                foreach (var l_合成 in SuperReadJoiner.Get_合成リード列(l_順リード, l_逆リード, p_kmerインデックス, p_k長, l_統計, p_断片長上限, p_断片長下限, Get_断片パス(p_断片パス, l_引), l_未観測の範囲))
+                Func<string, IReadOnlyList<(int A_開始, int A_終了)>?>? l_未観測の範囲 = p_検証器 is null ? null : x =>
                 {
-                    l_本数++;
-                    l_記した数 += l_合成.A_未観測の連続範囲 is null ? 0 : 1;
+                    var l_範囲 = KmerCarryOver.Get_未観測の連続範囲(x, p_検証器);
+                    _ = Interlocked.Increment(ref l_本数);
+                    _ = l_範囲 is null ? 0 : Interlocked.Increment(ref l_記した数);
+                    return l_範囲;
+                };
+                foreach (var l_合成 in SuperReadJoiner.Get_合成リード列(l_順リード, l_逆リード, p_kmerインデックス, p_k長, l_統計, p_断片長上限, p_断片長下限, Get_断片パス(p_断片パス, l_引), l_未観測の範囲, p_短縮器))
+                {
                     yield return l_合成;
                 }
 
@@ -582,6 +593,15 @@ namespace Tsumiki.Cores.Pipeline
         private static bool Is合成リードに印を付ける(int? p_リード長)
         {
             return (p_リード長 ?? 0) - KmerCarryOver.C_持ち越し検証のr長 + 1 >= C_rMer検証に必要な窓数;
+        }
+
+        /// <summary>
+        /// 後の k へ引き継ぐために残した合成リードの部分の数をログへ出す
+        /// </summary>
+        /// <param name="p_数">残した部分の数</param>
+        private static void V_出力_引き継ぐ部分の数(int p_数)
+        {
+            Logger.V_出力_そのまま(FormattableString.Invariant($"[SuperRead] {p_数:N0} synthetic read segment(s) kept for longer k-mers"));
         }
 
         /// <summary>

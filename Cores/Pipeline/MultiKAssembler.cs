@@ -120,7 +120,13 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力_空行();
                 Logger.V_出力(メッセージID.kの開始見出し, l_k長);
                 var l_Is次段引き継ぎ必要 = Is次段引き継ぎ必要(l_k候補, l_k長);
-                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, l_引き継ぎ, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null);
+                var l_前の合成リード数 = l_合成リードの控え.A_本数;
+                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, l_引き継ぎ, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null, l_k候補);
+                if (l_合成リードの控え.A_本数 > l_前の合成リード数)
+                {
+                    V_回収_合成リードの作業域();
+                }
+
                 if (l_結果 is null)
                 {
                     Logger.V_出力(メッセージID.kでアセンブリできず, l_k長);
@@ -303,6 +309,15 @@ namespace Tsumiki.Cores.Pipeline
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 合成リードを作った段が使い終えたメモリを、次の k が確保を始める前に回収する
+        /// </summary>
+        private static void V_回収_合成リードの作業域()
+        {
+            using var l_計測 = new StageTimer("superread-collect");
+            GC.Collect();
+        }
 
         /// <summary>
         /// エラー訂正で数えた誤りの無い区間から、予測カバレッジが試す価値のある下限を保てる最大の k を返す
