@@ -3,7 +3,6 @@ using Tsumiki.Commons;
 using Tsumiki.Cores.Pipeline;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
-using Tsumiki.Models.UnitigBuilding;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Core
@@ -79,7 +78,7 @@ namespace Tsumiki.Tests.Core
         public void 読込_書き出した結果と同じ(int p_ほかのkの数, bool p_Is全部あり)
         {
             var l_原入力 = this.Get_原入力("ACGT");
-            var l_結果 = new アセンブリ実行結果(63, this.V_書く("u.fa", ">u\nAC\n"), this.V_書く("c.fa", ">c\nACG\n"), p_Is全部あり ? this.V_書く("s.fa", ">s\nACNG\n") : null, 7UL, 1D / 3D, p_Is全部あり ? this.V_書く("g.gfa", "H\n") : null, p_Is全部あり ? new 整合性検査結果(1L, 2L, 3L, 4L, 5L, 6L) : null, コピー数基準の出所.Weighted, p_Is全部あり ? new アセンブリ評価(10L, 1L, 2L, 30L, 4, 50L, 6, 0.7D) : null)
+            var l_結果 = new アセンブリ実行結果(63, this.V_書く("u.fa", ">u\nAC\n"), this.V_書く("c.fa", ">c\nACG\n"), p_Is全部あり ? this.V_書く("s.fa", ">s\nACNG\n") : null, 7UL, 1D / 3D, p_Is全部あり ? this.V_書く("g.gfa", "H\n") : null, p_Is全部あり ? new 整合性検査結果(1L, 2L, 3L, 4L, 5L, 6L) : null, p_Is全部あり ? new アセンブリ評価(10L, 1L, 2L, 30L, 4, 50L, 6, 0.7D) : null)
             {
                 A_ほかのkのcontigパス群 = [.. Enumerable.Range(0, p_ほかのkの数).Select(x => this.V_書く($"oc{x}.fa", $">oc{x}\nA\n"))],
                 A_ほかのkのscaffoldパス群 = [.. Enumerable.Range(0, p_ほかのkの数).Select(x => this.V_書く($"os{x}.fa", $">os{x}\nC\n"))]
@@ -94,7 +93,7 @@ namespace Tsumiki.Tests.Core
             var l_読んだ結果 = FinalInputStore.Get_読込(l_後, l_読む設定, l_原入力);
 
             Assert.Equal(19, l_読む設定.A_k長);
-            Assert.Equal((l_結果.A_k長, l_結果.A_kmerカットオフ, l_結果.A_単一コピー基準値, l_結果.A_整合性検査, l_結果.A_実際のコピー数基準, l_結果.A_固定アンカー評価), (l_読んだ結果.A_k長, l_読んだ結果.A_kmerカットオフ, l_読んだ結果.A_単一コピー基準値, l_読んだ結果.A_整合性検査, l_読んだ結果.A_実際のコピー数基準, l_読んだ結果.A_固定アンカー評価));
+            Assert.Equal((l_結果.A_k長, l_結果.A_kmerカットオフ, l_結果.A_単一コピー基準値, l_結果.A_整合性検査, l_結果.A_固定アンカー評価), (l_読んだ結果.A_k長, l_読んだ結果.A_kmerカットオフ, l_読んだ結果.A_単一コピー基準値, l_読んだ結果.A_整合性検査, l_読んだ結果.A_固定アンカー評価));
             Assert.Equal(Get_中身群(l_結果), Get_中身群(l_読んだ結果));
             Assert.All(Get_パス群(l_読んだ結果).OfType<string>(), x => Assert.StartsWith(l_後, x, StringComparison.Ordinal));
         }
@@ -135,7 +134,7 @@ namespace Tsumiki.Tests.Core
         {
             var (l_順, l_逆) = this.V_書く_ペア();
             var (l_初めから, l_最終段だけ, l_置き場) = (Path.Combine(this._作業パス, "full"), Path.Combine(this._作業パス, "final"), Path.Combine(this._作業パス, "store"));
-            string[] l_共通 = [Consts.引数キー.リード1のパス, l_順, Consts.引数キー.リード2のパス, l_逆, Consts.引数キー.k長, "21,61", Consts.引数キー.マージ, Consts.引数キー.スレッド数, "2"];
+            string[] l_共通 = [Consts.引数キー.リード1のパス, l_順, Consts.引数キー.リード2のパス, l_逆, Consts.引数キー.k長, "21,61", Consts.引数キー.スレッド数, "2"];
 
             Assert.Equal(0, AssemblyApplication.Get_終了コード([.. l_共通, Consts.引数キー.一時ディレクトリ, l_初めから, Consts.引数キー.最終段の入力の書き出し, l_置き場]));
             Assert.Equal(0, AssemblyApplication.Get_終了コード([.. l_共通, Consts.引数キー.一時ディレクトリ, l_最終段だけ, Consts.引数キー.最終段の入力元, l_置き場]));

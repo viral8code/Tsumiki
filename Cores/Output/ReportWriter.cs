@@ -111,26 +111,6 @@ namespace Tsumiki.Cores.Output
         private const string C_項目_n_split_contig_stats = "n_split_contig_stats";
 
         /// <summary>
-        /// JSON 書式 assembly settings
-        /// </summary>
-        private const string C_JSON書式_assembly_settings = "  \"assembly_settings\": {";
-
-        /// <summary>
-        /// JSON 書式 copy number baseline requested
-        /// </summary>
-        private const string C_JSON書式_copy_number_baseline_requested = "    \"copy_number_baseline_requested\": {0},";
-
-        /// <summary>
-        /// JSON 書式 copy number baseline actual
-        /// </summary>
-        private const string C_JSON書式_copy_number_baseline_actual = "    \"copy_number_baseline_actual\": {0},";
-
-        /// <summary>
-        /// JSON 書式 trim low coverage ends
-        /// </summary>
-        private const string C_JSON書式_trim_low_coverage_ends = "    \"trim_low_coverage_ends\": {0}";
-
-        /// <summary>
         /// JSON 空値
         /// </summary>
         private const string C_JSON空値 = "null";
@@ -254,11 +234,6 @@ namespace Tsumiki.Cores.Output
         /// 項目 ambiguous junctions
         /// </summary>
         private const string C_項目_ambiguous_junctions = "ambiguous junctions";
-
-        /// <summary>
-        /// 項目 copy number baseline  requested   actual
-        /// </summary>
-        private const string C_項目_copy_number_baseline__requested___actual = "copy-number baseline (requested / actual)";
 
         /// <summary>
         /// 見出し Sequence statistics
@@ -984,13 +959,10 @@ namespace Tsumiki.Cores.Output
         /// <param name="p_曖昧箇所">決めきれなかった箇所</param>
         /// <param name="p_N分割統計"></param>
         /// <param name="p_統計の最小長"></param>
-        /// <param name="p_要求コピー数基準"></param>
-        /// <param name="p_実際のコピー数基準"></param>
-        /// <param name="p_Is低カバレッジ端トリミング"></param>
         /// <param name="p_scaffold比較統計"></param>
-        /// <param name="p_固定アンカー評価">採用した k・コピー数基準に依らない固定アンカーでの独立評価</param>
+        /// <param name="p_固定アンカー評価">採用した k に依らない固定アンカーでの独立評価</param>
         /// <param name="p_フェーズ計測">工程ごとの資源使用量</param>
-        public static void V_書き出し_レポート(string p_出力パス, int p_k長, アセンブリ統計 p_統計, int p_未解決ギャップ数, int p_環状本数, 完全性判定結果 p_判定, 整合性検査結果? p_整合性, IReadOnlyList<環状閉鎖検証結果>? p_閉鎖検証, ポリッシュ統計? p_ポリッシュ, IReadOnlyList<曖昧箇所> p_曖昧箇所, アセンブリ統計? p_N分割統計 = null, int p_統計の最小長 = 500, string? p_要求コピー数基準 = null, string? p_実際のコピー数基準 = null, bool? p_Is低カバレッジ端トリミング = null, アセンブリ統計? p_scaffold比較統計 = null, アセンブリ評価? p_固定アンカー評価 = null, IReadOnlyList<フェーズ計測>? p_フェーズ計測 = null)
+        public static void V_書き出し_レポート(string p_出力パス, int p_k長, アセンブリ統計 p_統計, int p_未解決ギャップ数, int p_環状本数, 完全性判定結果 p_判定, 整合性検査結果? p_整合性, IReadOnlyList<環状閉鎖検証結果>? p_閉鎖検証, ポリッシュ統計? p_ポリッシュ, IReadOnlyList<曖昧箇所> p_曖昧箇所, アセンブリ統計? p_N分割統計 = null, int p_統計の最小長 = 500, アセンブリ統計? p_scaffold比較統計 = null, アセンブリ評価? p_固定アンカー評価 = null, IReadOnlyList<フェーズ計測>? p_フェーズ計測 = null)
         {
             var l_文 = new StringBuilder();
             _ = l_文.AppendLine(C_JSONオブジェクト開始);
@@ -1008,11 +980,6 @@ namespace Tsumiki.Cores.Output
             V_追加(l_文, C_JSON書式_gc_percent, Get_数値(p_統計.A_GC率));
             V_追加_統計(l_文, C_項目_scaffold_stats, p_scaffold比較統計 ?? p_統計, p_統計の最小長);
             V_追加_統計(l_文, C_項目_n_split_contig_stats, p_N分割統計 ?? p_統計, p_統計の最小長);
-            _ = l_文.AppendLine(C_JSON書式_assembly_settings);
-            V_追加(l_文, C_JSON書式_copy_number_baseline_requested, Get_文字列(p_要求コピー数基準));
-            V_追加(l_文, C_JSON書式_copy_number_baseline_actual, Get_文字列(p_実際のコピー数基準));
-            V_追加(l_文, C_JSON書式_trim_low_coverage_ends, p_Is低カバレッジ端トリミング is { } l_trim ? (l_trim ? C_JSON真 : C_JSON偽) : C_JSON空値);
-            _ = l_文.AppendLine(C_JSON内側オブジェクト終了と区切り);
             V_追加(l_文, C_JSON書式_circular_replicons, p_環状本数);
             V_追加(l_文, C_JSON書式_unresolved_gaps, p_未解決ギャップ数);
             _ = l_文.AppendLine(C_JSON書式_checks);
@@ -1044,15 +1011,13 @@ namespace Tsumiki.Cores.Output
         /// <param name="p_未解決ギャップ数">埋まらなかったギャップの数</param>
         /// <param name="p_環状本数">環状に閉じた配列の本数</param>
         /// <param name="p_曖昧箇所数">決めきれなかった箇所の数</param>
-        /// <param name="p_要求コピー数基準">要求したコピー数基準</param>
-        /// <param name="p_実際のコピー数基準">実際に使ったコピー数基準</param>
         /// <param name="p_整合性">自己検査の結果</param>
         /// <param name="p_固定アンカー評価">固定アンカーでの独立評価</param>
         /// <param name="p_ポリッシュ">ポリッシュの結果</param>
         /// <param name="p_支持検査">リード支持の検査結果</param>
         /// <param name="p_閉鎖検証">環状閉鎖の検証結果</param>
         /// <param name="p_フェーズ計測">工程ごとの資源使用量</param>
-        public static void V_書き出し_Markdownレポート(string p_出力パス, int p_k長, IReadOnlyList<string> p_統計表, 完全性判定結果 p_判定, int p_未解決ギャップ数, int p_環状本数, int p_曖昧箇所数, string? p_要求コピー数基準, string? p_実際のコピー数基準, 整合性検査結果? p_整合性, アセンブリ評価? p_固定アンカー評価, ポリッシュ統計? p_ポリッシュ, 支持検査結果? p_支持検査, IReadOnlyList<環状閉鎖検証結果>? p_閉鎖検証, IReadOnlyList<フェーズ計測> p_フェーズ計測)
+        public static void V_書き出し_Markdownレポート(string p_出力パス, int p_k長, IReadOnlyList<string> p_統計表, 完全性判定結果 p_判定, int p_未解決ギャップ数, int p_環状本数, int p_曖昧箇所数, 整合性検査結果? p_整合性, アセンブリ評価? p_固定アンカー評価, ポリッシュ統計? p_ポリッシュ, 支持検査結果? p_支持検査, IReadOnlyList<環状閉鎖検証結果>? p_閉鎖検証, IReadOnlyList<フェーズ計測> p_フェーズ計測)
         {
             var l_文 = new StringBuilder();
             _ = l_文.AppendLine(C_見出し_Tsumiki_assembly_report).AppendLine();
@@ -1065,7 +1030,6 @@ namespace Tsumiki.Cores.Output
             V_追加_表の行(l_文, C_項目_circular_replicons, p_環状本数);
             V_追加_表の行(l_文, C_項目_unresolved_gaps, p_未解決ギャップ数);
             V_追加_表の行(l_文, C_項目_ambiguous_junctions, p_曖昧箇所数);
-            V_追加_表の行(l_文, C_項目_copy_number_baseline__requested___actual, $"{p_要求コピー数基準 ?? C_未指定表示} / {p_実際のコピー数基準 ?? C_未指定表示}");
             _ = l_文.AppendLine();
             _ = l_文.AppendLine(C_見出し_Sequence_statistics).AppendLine();
             foreach (var l_行 in p_統計表)

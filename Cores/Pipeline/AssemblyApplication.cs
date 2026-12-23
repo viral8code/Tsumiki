@@ -1,6 +1,5 @@
 ﻿using System.Text;
 using Tsumiki.Commons;
-using Tsumiki.Cores.Evaluation;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
@@ -212,18 +211,7 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             var l_処理済み設定 = l_引数.Get_複製();
-            アセンブリ実行結果 l_結果;
-            if (l_引数.A_Isマルチk || l_引数.A_k長一覧.Count > 1)
-            {
-                l_結果 = MultiKAssembler.Get_実行結果(l_引数, l_一時ディレクトリ, l_リード長, l_原入力) ?? throw new InvalidOperationException(C_項目_Assembly_could_not_produce_a_result);
-            }
-            else
-            {
-                var l_単一結果 = AssemblyPipeline.Get_実行結果(l_引数, l_引数.A_k長, l_一時ディレクトリ, l_リード長, p_原入力: l_原入力) ?? throw new InvalidOperationException(C_項目_Assembly_could_not_produce_a_result);
-                l_単一結果 = CircleReconciler.Get_環をそろえた結果([l_単一結果], l_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(l_原入力)), l_リード長 ?? 0, FastqReader.Get_全ペア塩基列(l_原入力.A_ライブラリ群))[0];
-                RepeatRMerVerifier.V_解放_共有索引();
-                l_結果 = MultiKAssembler.Get_固定アンカー評価を付与(l_単一結果, l_引数, l_一時ディレクトリ, l_リード長);
-            }
+            var l_結果 = MultiKAssembler.Get_実行結果(l_引数, l_一時ディレクトリ, l_リード長, l_原入力) ?? throw new InvalidOperationException(C_項目_Assembly_could_not_produce_a_result);
 
             if (l_引数.A_最終段の入力の書き出し先 is { } l_書き出し先)
             {

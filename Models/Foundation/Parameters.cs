@@ -2,7 +2,6 @@
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.Models.Correction;
 using Tsumiki.Models.Evaluation;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Models.Foundation
 {
@@ -517,66 +516,6 @@ namespace Tsumiki.Models.Foundation
         public bool A_Is前処理 { get; set; } = false;
 
         /// <summary>
-        /// 複数の k でアセンブリし、リファレンス無しの評価で最良のものを選ぶか
-        /// </summary>
-        public bool A_Isマルチk { get; set; } = false;
-
-        /// <summary>
-        /// multi-k で、前段の k の配列を次の k へ引き継ぐか
-        /// </summary>
-        public bool A_Is引き継ぎ { get; set; } = true;
-
-        /// <summary>
-        /// multi-k で、各 k の信頼できる k-mer 集合の中でペアを橋渡しして合成リード (SuperRead) を作り、次の k への引き継ぎに加えるか
-        /// </summary>
-        public bool A_IsSuperRead作成 { get; set; } = false;
-
-        /// <summary>
-        /// 短い反復の解決 (V_解決_短い反復) で、対応付けを確定させる前に r-mer (アセンブリの k とは独立の短い長さ) による接合点の検証を課すか
-        /// </summary>
-        public bool A_Is反復rMer検証 { get; set; } = false;
-
-        /// <summary>
-        /// GapFiller が埋められなかった scaffold のギャップを、その両端に実際にマップされた局所リードだけを使う局所アセンブリ (LocalAssembler) で埋めるか
-        /// </summary>
-        public bool A_Is局所アセンブリ { get; set; } = false;
-
-        /// <summary>
-        /// バブル除去・反復解決後の unitig グラフを GFA1 形式でも出力するか
-        /// </summary>
-        public bool A_IsGFA出力 { get; set; } = false;
-
-        /// <summary>
-        /// multi-k の結果を統合するか
-        /// </summary>
-        public bool A_Isマージ { get; set; } = false;
-
-        /// <summary>
-        /// 最終成果物に元リードを貼り直し、多数決で置換を直すか
-        /// </summary>
-        public bool A_Isポリッシュ { get; set; } = false;
-
-        /// <summary>
-        /// 環状に閉じたと判定した配列について、その閉じ目を跨ぐリードが実在するかを確かめるか
-        /// </summary>
-        public bool A_Is環状閉鎖検証 { get; set; } = false;
-
-        /// <summary>
-        /// カットオフで落ちた k-mer のうち、リードの中で信頼できる k-mer に挟まれているものを救い上げるか
-        /// </summary>
-        public bool A_Is救済kmer使用 { get; set; } = false;
-
-        /// <summary>
-        /// コピー数推定に使う単一コピー深度基準
-        /// </summary>
-        public コピー数基準の出所 A_コピー数基準の出所 { get; set; } = コピー数基準の出所.Spectrum;
-
-        /// <summary>
-        /// 低カバレッジ unitig 端をトリミングするか
-        /// </summary>
-        public bool A_Is低カバレッジ端トリミング { get; set; } = true;
-
-        /// <summary>
         /// 一時ディレクトリに残っている前回の成果を再利用して途中から続けるか
         /// </summary>
         public bool A_Is再開 { get; set; } = false;
@@ -809,18 +748,6 @@ namespace Tsumiki.Models.Foundation
             this.A_Is前処理 = true;
             this.A_品質トリム閾値 = Consts.品質トリム閾値の既定値;
             this.A_Isエラー訂正 = true;
-            this.A_Isマルチk = true;
-            this.A_Is引き継ぎ = true;
-            this.A_IsSuperRead作成 = true;
-            this.A_Is反復rMer検証 = true;
-            this.A_Is局所アセンブリ = true;
-            this.A_IsGFA出力 = true;
-            this.A_Isポリッシュ = true;
-            this.A_Is環状閉鎖検証 = true;
-            this.A_Is救済kmer使用 = true;
-            this.A_Isマージ = false;
-            this.A_コピー数基準の出所 = コピー数基準の出所.Weighted;
-            this.A_Is低カバレッジ端トリミング = true;
         }
 
         /// <summary>
@@ -905,18 +832,6 @@ namespace Tsumiki.Models.Foundation
                 error correction : {this.A_Isエラー訂正}
                 error correction kmer : {this.A_エラー訂正k長}
                 preprocess (adapter trim + pair correction) : {this.A_Is前処理}
-                multi-k : {this.A_Isマルチk}
-                carry sequence between k : {this.A_Is引き継ぎ}
-                build SuperReads : {this.A_IsSuperRead作成}
-                verify repeat resolution with r-mers : {this.A_Is反復rMer検証}
-                local assembly for remaining gaps : {this.A_Is局所アセンブリ}
-                write GFA of the unitig graph : {this.A_IsGFA出力}
-                merge multi-k results : {this.A_Isマージ}
-                rescue mercy k-mers : {this.A_Is救済kmer使用}
-                copy-number baseline requested : {this.A_コピー数基準の出所}
-                trim low-coverage graph ends : {this.A_Is低カバレッジ端トリミング}
-                polish final assembly with reads : {this.A_Isポリッシュ}
-                verify circular closure with reads : {this.A_Is環状閉鎖検証}
                 junction risk model : {this.A_継ぎ目モデル.A_名前} ({this.A_継ぎ目モデル.A_出所}, sha256 {this.A_継ぎ目モデル.A_SHA256[..C_表示するハッシュの桁]})
                 resume from temp directory : {this.A_Is再開}
                 keep intermediate data in memory : {this.A_Isオンメモリ}

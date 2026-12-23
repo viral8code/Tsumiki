@@ -1,5 +1,4 @@
 ﻿using Tsumiki.Cores.UnitigBuilding;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Tests.Core
 {
@@ -32,7 +31,7 @@ namespace Tsumiki.Tests.Core
                 [12] = 300D
             };
             var l_長さ一覧 = l_カバレッジ.Keys.ToDictionary(x => x, _ => 600);
-            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧, p_基準の出所: コピー数基準の出所.Weighted);
+            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(1, l_結果.A_コピー数[11]);
             Assert.Equal(3, l_結果.A_コピー数[12]);
         }
@@ -59,7 +58,7 @@ namespace Tsumiki.Tests.Core
                 [12] = 300D
             };
             var l_長さ一覧 = l_カバレッジ.Keys.ToDictionary(x => x, _ => 600);
-            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧, p_基準の出所: コピー数基準の出所.Weighted);
+            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(2, l_結果.A_コピー数[11]);
             Assert.Equal(3, l_結果.A_コピー数[12]);
         }

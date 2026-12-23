@@ -1,6 +1,5 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.IO
 {
@@ -121,31 +120,11 @@ namespace Tsumiki.IO
                         case Consts.引数キー.バージョン:
                             l_引数.A_Isバージョンモード = true;
                             break;
-                        case Consts.引数キー.外した_曖昧塩基を許容:
-                            throw new ArgumentException(Messages.Get_文言(メッセージID.外した引数_曖昧塩基を許容, l_キー));
                         case Consts.引数キー.エラー訂正なし:
                             l_引数.A_Isエラー訂正 = false;
                             break;
                         case Consts.引数キー.前処理なし:
                             l_引数.A_Is前処理 = false;
-                            break;
-                        case Consts.引数キー.マルチkなし:
-                            l_引数.A_Isマルチk = false;
-                            break;
-                        case Consts.引数キー.マージ:
-                            l_引数.A_Isマージ = true;
-                            break;
-                        case Consts.引数キー.引き継ぎなし:
-                            l_引数.A_Is引き継ぎ = false;
-                            break;
-                        case Consts.引数キー.SuperReadなし:
-                            l_引数.A_IsSuperRead作成 = false;
-                            break;
-                        case Consts.引数キー.反復r_mer検証なし:
-                            l_引数.A_Is反復rMer検証 = false;
-                            break;
-                        case Consts.引数キー.局所アセンブリなし:
-                            l_引数.A_Is局所アセンブリ = false;
                             break;
                         case Consts.引数キー.言語:
                             l_引数.A_言語 = Get_言語(p_引数列[l_位置++]);
@@ -153,26 +132,8 @@ namespace Tsumiki.IO
                         case Consts.引数キー.積極性モード:
                             V_適用_積極性モード(l_引数, p_引数列[l_位置++]);
                             break;
-                        case Consts.引数キー.GFA出力なし:
-                            l_引数.A_IsGFA出力 = false;
-                            break;
-                        case Consts.引数キー.ポリッシュなし:
-                            l_引数.A_Isポリッシュ = false;
-                            break;
-                        case Consts.引数キー.環状閉鎖検証なし:
-                            l_引数.A_Is環状閉鎖検証 = false;
-                            break;
                         case Consts.引数キー.継ぎ目モデル:
                             l_引数.A_継ぎ目モデル = JunctionRiskModelReader.Get_読込(p_引数列[l_位置++]);
-                            break;
-                        case Consts.引数キー.救済kmerなし:
-                            l_引数.A_Is救済kmer使用 = false;
-                            break;
-                        case Consts.引数キー.コピー数基準:
-                            l_引数.A_コピー数基準の出所 = Get_コピー数基準の出所(p_引数列[l_位置++]);
-                            break;
-                        case Consts.引数キー.低カバレッジ端トリミングなし:
-                            l_引数.A_Is低カバレッジ端トリミング = false;
                             break;
                         case Consts.引数キー.再開:
                             l_引数.A_Is再開 = true;
@@ -255,7 +216,7 @@ namespace Tsumiki.IO
         /// <returns>見つかれば理由、無ければ null</returns>
         public static string? Get_相反する指定(IReadOnlySet<string> p_指定済み, Parameters p_引数)
         {
-            return p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.メモリ予算) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.メモリ予算} cannot be used together: {Consts.引数キー.オンメモリ} keeps every k-mer counting run in memory, so the budget would only set the size of each counting pass and would not cap total memory" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.再開) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.再開} cannot be used together: {Consts.引数キー.オンメモリ} leaves no intermediate files to resume from" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.準備のみ) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.準備のみ} cannot be used together: {Consts.引数キー.準備のみ} keeps the prepared reads on disk for a later {Consts.引数キー.再開} run, and {Consts.引数キー.オンメモリ} would discard them" : p_指定済み.Contains(Consts.引数キー.最終段の入力元) && _最終段の入力元と併用できないキー群.FirstOrDefault(p_指定済み.Contains) is { } l_併用できないキー ? $"{Consts.引数キー.最終段の入力元} and {l_併用できないキー} cannot be used together: {Consts.引数キー.最終段の入力元} skips everything before the final stage" : p_指定済み.Contains(Consts.引数キー.マルチkなし) && p_引数.A_k長一覧.Count > 1 ? $"{Consts.引数キー.マルチkなし} cannot be used with more than one value for {Consts.引数キー.k長}: a comma-separated {Consts.引数キー.k長} asks to try each value and keep the best" : p_指定済み.Contains(Consts.引数キー.インサートサイズ) && p_引数.A_ライブラリ群.Count(x => !string.IsNullOrWhiteSpace(x.A_逆リード)) > 1 ? $"{Consts.引数キー.インサートサイズ} cannot be used with more than one paired library: a single insert size would be applied to every library; omit it to estimate each library separately" : p_引数.A_メモリ上限バイト数 is { } l_上限 && p_指定済み.Contains(Consts.引数キー.メモリ予算) && p_引数.A_メモリ予算バイト数 >= l_上限 ? $"{Consts.引数キー.メモリ予算} must be smaller than {Consts.引数キー.メモリ上限}: the k-mer counting budget is part of the memory under the limit" : null;
+            return p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.メモリ予算) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.メモリ予算} cannot be used together: {Consts.引数キー.オンメモリ} keeps every k-mer counting run in memory, so the budget would only set the size of each counting pass and would not cap total memory" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.再開) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.再開} cannot be used together: {Consts.引数キー.オンメモリ} leaves no intermediate files to resume from" : p_指定済み.Contains(Consts.引数キー.オンメモリ) && p_指定済み.Contains(Consts.引数キー.準備のみ) ? $"{Consts.引数キー.オンメモリ} and {Consts.引数キー.準備のみ} cannot be used together: {Consts.引数キー.準備のみ} keeps the prepared reads on disk for a later {Consts.引数キー.再開} run, and {Consts.引数キー.オンメモリ} would discard them" : p_指定済み.Contains(Consts.引数キー.最終段の入力元) && _最終段の入力元と併用できないキー群.FirstOrDefault(p_指定済み.Contains) is { } l_併用できないキー ? $"{Consts.引数キー.最終段の入力元} and {l_併用できないキー} cannot be used together: {Consts.引数キー.最終段の入力元} skips everything before the final stage" : p_指定済み.Contains(Consts.引数キー.インサートサイズ) && p_引数.A_ライブラリ群.Count(x => !string.IsNullOrWhiteSpace(x.A_逆リード)) > 1 ? $"{Consts.引数キー.インサートサイズ} cannot be used with more than one paired library: a single insert size would be applied to every library; omit it to estimate each library separately" : p_引数.A_メモリ上限バイト数 is { } l_上限 && p_指定済み.Contains(Consts.引数キー.メモリ予算) && p_引数.A_メモリ予算バイト数 >= l_上限 ? $"{Consts.引数キー.メモリ予算} must be smaller than {Consts.引数キー.メモリ上限}: the k-mer counting budget is part of the memory under the limit" : null;
         }
 
         #endregion
@@ -291,21 +252,6 @@ namespace Tsumiki.IO
                 Consts.ログ水準名.標準 => ログ水準.標準,
                 Consts.ログ水準名.詳細 => ログ水準.詳細,
                 _ => throw new ArgumentException($"Unknown log level \"{p_水準名}\": expected one of {Consts.ログ水準名.最小}, {Consts.ログ水準名.標準}, {Consts.ログ水準名.詳細}"),
-            };
-        }
-
-        /// <summary>
-        /// -cnb に渡された単一コピー基準の出所を解釈する
-        /// </summary>
-        /// <param name="p_出所名"></param>
-        /// <returns></returns>
-        private static コピー数基準の出所 Get_コピー数基準の出所(string p_出所名)
-        {
-            return p_出所名 switch
-            {
-                Consts.コピー数基準の出所.スペクトラム => コピー数基準の出所.Spectrum,
-                Consts.コピー数基準の出所.重みづけ => コピー数基準の出所.Weighted,
-                _ => throw new ArgumentException($"Unknown copy-number baseline \"{p_出所名}\": expected {Consts.コピー数基準の出所.スペクトラム} or {Consts.コピー数基準の出所.重みづけ}"),
             };
         }
 

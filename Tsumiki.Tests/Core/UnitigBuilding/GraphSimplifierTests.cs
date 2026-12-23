@@ -265,7 +265,7 @@ namespace Tsumiki.Tests.Core
             Logger.A_水準 = ログ水準.標準;
             try
             {
-                _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2, p_最大反復数: p_最大反復数, p_Is低カバレッジ端トリミング: false, p_最後のunitig群: l_最後のunitig群);
+                _ = GraphSimplifier.V_除去_tip(l_インデックス, C_k長, p_tip長閾値: C_k長 * 2, p_最大反復数: p_最大反復数, p_最後のunitig群: l_最後のunitig群);
             }
             finally
             {
@@ -275,27 +275,6 @@ namespace Tsumiki.Tests.Core
 
             Assert.Equal(p_Is警告, l_出力.ToString().Contains(Messages.Get_文言(メッセージID.グラフ単純化が収束しない, p_最大反復数, C_k長), StringComparison.Ordinal));
             Assert.Equal(p_Is警告, l_最後のunitig群.Count == 0);
-        }
-
-        /// <summary>
-        /// E2 では低カバレッジ端トリミングだけを独立に止められる: 浅い端の無いグラフでは、止めても止めなくても同じ tip を除き、残る k-mer の集合が同じ
-        /// </summary>
-        [Fact]
-        public void V_E2は端トリミングを止めてもtip除去の判定を変えない()
-        {
-            int l_前;
-            List<string> l_止めた残り;
-            using (var l_止めた索引 = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4))
-            {
-                l_前 = l_止めた索引.Get_信頼kmer一覧().Count();
-                _ = GraphSimplifier.V_除去_tip(l_止めた索引, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: false);
-                l_止めた残り = [.. l_止めた索引.Get_信頼kmer一覧().Select(Convert.ToHexString).Order(StringComparer.Ordinal)];
-            }
-
-            using var l_止めない索引 = this.V_構築_tip付き索引(C_主配列, C_k長, 20, 4);
-            _ = GraphSimplifier.V_除去_tip(l_止めない索引, C_k長, p_tip長閾値: C_k長 * 2, p_Is低カバレッジ端トリミング: true);
-            Assert.True(l_止めた残り.Count < l_前);
-            Assert.Equal(l_止めた残り, l_止めない索引.Get_信頼kmer一覧().Select(Convert.ToHexString).Order(StringComparer.Ordinal));
         }
 
         /// <summary>

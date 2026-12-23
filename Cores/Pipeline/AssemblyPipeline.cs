@@ -142,16 +142,12 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.kmerカットオフ適用);
             using (new StageTimer($"cutoff k={p_k長}"))
             {
-                l_kmerインデックス.V_適用_カットオフ(p_引数.A_kmerカットオフ, p_引数.A_Is救済kmer使用 ? LowCoverageBridger.C_控えの最小出現回数 : 0UL);
+                l_kmerインデックス.V_適用_カットオフ(p_引数.A_kmerカットオフ, LowCoverageBridger.C_控えの最小出現回数);
             }
 
             KmerHistogram.V_出力_スペクトル(l_kmerインデックス.A_出現回数ヒストグラム, p_k長, p_リード長);
-            if (p_引数.A_Is救済kmer使用)
-            {
-                Logger.V_出力(メッセージID.救済kmerの開始);
-                _ = MercyKmerRescuer.Get_救済数(p_引数, l_kmerインデックス, p_k長);
-            }
-
+            Logger.V_出力(メッセージID.救済kmerの開始);
+            _ = MercyKmerRescuer.Get_救済数(p_引数, l_kmerインデックス, p_k長);
             var l_引き継ぎ総数 = (p_引き継ぎ?.Count ?? 0) + (p_引き継ぐ合成リード?.A_本数 ?? 0);
             if (l_引き継ぎ総数 > 0)
             {
@@ -160,13 +156,9 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力(メッセージID.引き継ぎで追加したkmer数, l_追加数);
             }
 
-            if (p_引数.A_Is救済kmer使用)
-            {
-                Logger.V_出力(メッセージID.低カバレッジ架橋開始);
-                var l_延長下限 = ConfigurationManager.A_スペクトルモデル is { } l_モデル && l_モデル.A_カットオフ < p_引数.A_kmerカットオフ ? l_モデル.A_カットオフ : 0UL;
-                _ = LowCoverageBridger.Get_架橋kmer数(l_kmerインデックス, p_k長, p_リード長, l_延長下限);
-            }
-
+            Logger.V_出力(メッセージID.低カバレッジ架橋開始);
+            var l_延長下限 = ConfigurationManager.A_スペクトルモデル is { } l_モデル && l_モデル.A_カットオフ < p_引数.A_kmerカットオフ ? l_モデル.A_カットオフ : 0UL;
+            _ = LowCoverageBridger.Get_架橋kmer数(l_kmerインデックス, p_k長, p_リード長, l_延長下限);
             l_kmerインデックス.V_解放_控え();
             Logger.V_出力_タイムスタンプ();
             Logger.V_出力(メッセージID.tip除去開始);
@@ -174,7 +166,7 @@ namespace Tsumiki.Cores.Pipeline
             List<string> l_整理後のunitig群 = [];
             using (new StageTimer($"graph-simplify k={p_k長}"))
             {
-                l_開始kmer = GraphSimplifier.V_除去_tip(l_kmerインデックス, p_k長, p_リード長, p_Is低カバレッジ端トリミング: p_引数.A_Is低カバレッジ端トリミング, p_最後のunitig群: l_整理後のunitig群);
+                l_開始kmer = GraphSimplifier.V_除去_tip(l_kmerインデックス, p_k長, p_リード長, p_最後のunitig群: l_整理後のunitig群);
             }
 
             Logger.V_出力_タイムスタンプ();
@@ -192,7 +184,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_unitig長 = l_unitig配列.ToDictionary(x => x.Key, x => x.Value.Length);
             var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_kmerインデックス, l_unitig配列, p_k長);
             var l_グラフ = l_contig構築.Get_グラフ();
-            var l_コピー数推定 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_unitig長, l_グラフ, p_引数.A_コピー数基準の出所);
+            var l_コピー数推定 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_unitig長, l_グラフ);
             CopyNumberEstimator.V_出力_推定結果(l_コピー数推定, l_unitig長);
             Logger.V_出力_タイムスタンプ();
             using (new StageTimer($"read-mapping k={p_k長}"))
@@ -223,24 +215,21 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.Unitig結合開始);
             List<string> l_バブル敗者 = [];
             RepeatRMerVerifier? l_r_mer検証器 = null;
-            if (p_引数.A_Is反復rMer検証)
+            var l_r長 = p_k長 + C_rMer長のk超過分の既定値;
+            var l_窓数 = (p_リード長 ?? 0) - l_r長 + 1;
+            if (l_窓数 >= C_rMer検証に必要な窓数)
             {
-                var l_r長 = p_k長 + C_rMer長のk超過分の既定値;
-                var l_窓数 = (p_リード長 ?? 0) - l_r長 + 1;
-                if (l_窓数 >= C_rMer検証に必要な窓数)
-                {
-                    l_r_mer検証器 = RepeatRMerVerifier.V_構築(Get_全リードパス(p_原入力 ?? p_引数), l_r長, l_kmerインデックス, p_k長);
-                }
-                else
-                {
-                    Logger.V_出力(メッセージID.rMer検証の見送り, p_k長, l_r長);
-                }
+                l_r_mer検証器 = RepeatRMerVerifier.V_構築(Get_全リードパス(p_原入力 ?? p_引数), l_r長, l_kmerインデックス, p_k長);
+            }
+            else
+            {
+                Logger.V_出力(メッセージID.rMer検証の見送り, p_k長, l_r長);
             }
 
             var l_引き継ぎ経路群 = p_引き継ぎ?.Where(x => x.A_Is確定経路).Select(x => x.A_配列).ToList();
             using (new StageTimer($"contig-join k={p_k長}"))
             {
-                l_contig構築.V_結合_Contig(l_contigパス, p_引数.A_ペア結合閾値, p_引数.A_ペア支持数閾値, l_コピー数推定.A_コピー数, l_バブル敗者, p_リード長, l_r_mer検証器, p_引数.A_IsGFA出力 ? l_GFAパス : null, l_引き継ぎ経路群, l_コピー数推定.A_コピー数区間);
+                l_contig構築.V_結合_Contig(l_contigパス, p_引数.A_ペア結合閾値, p_引数.A_ペア支持数閾値, l_コピー数推定.A_コピー数, l_バブル敗者, p_リード長, l_r_mer検証器, l_GFAパス, l_引き継ぎ経路群, l_コピー数推定.A_コピー数区間);
                 l_contig構築.V_解放_kmer辞書();
             }
 
@@ -266,7 +255,7 @@ namespace Tsumiki.Cores.Pipeline
                 AssemblyValidator.V_出力_検査結果(C_項目_contigs, l_contig検査);
                 Logger.V_出力_タイムスタンプ();
                 V_用意_次段引き継ぎ(p_次への引き継ぎ, l_contigパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長);
-                var l_contigのみの結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, null, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, p_引数.A_IsGFA出力 ? l_GFAパス : null, l_contig検査, l_コピー数推定.A_基準の出所);
+                var l_contigのみの結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, null, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, l_GFAパス, l_contig検査);
                 V_保存_チェックポイント(l_作業ディレクトリ, p_k長);
                 return l_contigのみの結果;
             }
@@ -280,21 +269,18 @@ namespace Tsumiki.Cores.Pipeline
                 AssemblyStatsReporter.V_出力_統計(C_項目_scaffolds__gaps_filled, l_scaffoldパス);
             }
 
-            if (p_引数.A_Is局所アセンブリ)
+            var l_局所統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, p_引数.A_ライブラリ群, p_k長);
+            LocalAssembler.V_出力_統計(l_局所統計);
+            if (l_局所統計.A_埋めたギャップ数 > 0)
             {
-                var l_局所統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, p_引数.A_ライブラリ群, p_k長);
-                LocalAssembler.V_出力_統計(l_局所統計);
-                if (l_局所統計.A_埋めたギャップ数 > 0)
-                {
-                    AssemblyStatsReporter.V_出力_統計(C_項目_scaffolds__local_assembly, l_scaffoldパス);
-                }
+                AssemblyStatsReporter.V_出力_統計(C_項目_scaffolds__local_assembly, l_scaffoldパス);
             }
 
             var l_scaffoldの検査 = AssemblyValidator.Get_検査結果(l_scaffoldパス, l_kmerインデックス, p_k長, l_コピー数推定.A_単一コピー基準値);
             AssemblyValidator.V_出力_検査結果(C_項目_scaffolds, l_scaffoldの検査);
             Logger.V_出力_タイムスタンプ();
             V_用意_次段引き継ぎ(p_次への引き継ぎ, l_scaffoldパス, l_kmerインデックス, p_k長, p_引数, l_バブル敗者, p_合成リードの控え, l_contig構築.A_同一unitig標本, l_contig構築.A_分岐の継ぎ目, l_断片パス, p_原入力, p_リード長);
-            var l_結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, l_scaffoldパス, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, p_引数.A_IsGFA出力 ? l_GFAパス : null, l_scaffoldの検査, l_コピー数推定.A_基準の出所);
+            var l_結果 = new アセンブリ実行結果(p_k長, l_unitigパス, l_contigパス, l_scaffoldパス, p_引数.A_kmerカットオフ, l_コピー数推定.A_単一コピー基準値, l_GFAパス, l_scaffoldの検査);
             V_保存_チェックポイント(l_作業ディレクトリ, p_k長);
             return l_結果;
         }
@@ -464,7 +450,7 @@ namespace Tsumiki.Cores.Pipeline
 
             Logger.V_出力(メッセージID.引き継ぎの準備完了, p_次への引き継ぎ.Count);
             Logger.V_出力_タイムスタンプ();
-            if (!p_引数.A_IsSuperRead作成 || !p_引数.A_Hasペア)
+            if (!p_引数.A_Hasペア)
             {
                 return;
             }

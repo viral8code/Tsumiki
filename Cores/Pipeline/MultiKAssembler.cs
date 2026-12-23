@@ -119,8 +119,8 @@ namespace Tsumiki.Cores.Pipeline
 
                 Logger.V_出力_空行();
                 Logger.V_出力(メッセージID.kの開始見出し, l_k長);
-                var l_Is次段引き継ぎ必要 = Is次段引き継ぎ必要(p_引数, l_k候補, l_k長);
-                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, p_引数.A_Is引き継ぎ ? l_引き継ぎ : null, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, p_引数.A_Is引き継ぎ && l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null);
+                var l_Is次段引き継ぎ必要 = Is次段引き継ぎ必要(l_k候補, l_k長);
+                var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, l_引き継ぎ, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null);
                 if (l_結果 is null)
                 {
                     Logger.V_出力(メッセージID.kでアセンブリできず, l_k長);
@@ -131,7 +131,7 @@ namespace Tsumiki.Cores.Pipeline
                 l_直前 = l_結果;
                 if (l_Is次段引き継ぎ必要)
                 {
-                    l_Is次への引き継ぎに合成リード込み = p_引数.A_IsSuperRead作成 && p_引数.A_Hasペア && l_合成リードの控え.A_本数 > 0;
+                    l_Is次への引き継ぎに合成リード込み = p_引数.A_Hasペア && l_合成リードの控え.A_本数 > 0;
                 }
 
                 l_引き継ぎ = [.. l_次への引き継ぎ];
@@ -193,7 +193,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_最良 = AssemblySelector.Get_最良(l_候補, p_Is骨格: true)!.Value;
             AssemblySelector.V_出力_候補一覧(l_候補, l_最良.A_実行結果);
             Logger.V_出力(メッセージID.採用したk, l_最良.A_実行結果.A_k長);
-            var l_採用 = (p_引数.A_Isマージ ? Get_統合結果(l_最良, l_候補, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ, (p_原入力 ?? p_引数).A_ライブラリ群, p_引数.A_継ぎ目モデル) : null) ?? l_最良.A_実行結果 with
+            var l_採用 = Get_統合結果(l_最良, l_候補, l_アンカー, l_アンカーk長, l_解析, p_一時ディレクトリ, (p_原入力 ?? p_引数).A_ライブラリ群, p_引数.A_継ぎ目モデル) ?? l_最良.A_実行結果 with
             {
                 A_固定アンカー評価 = l_最良.A_評価
             };
@@ -201,46 +201,6 @@ namespace Tsumiki.Cores.Pipeline
             {
                 A_ほかのkのcontigパス群 = [.. l_候補.Where(x => x.A_実行結果.A_k長 != l_最良.A_実行結果.A_k長).Select(x => x.A_実行結果.A_contigパス)],
                 A_ほかのkのscaffoldパス群 = [.. l_候補.Where(x => x.A_実行結果.A_k長 != l_最良.A_実行結果.A_k長).Select(x => x.A_実行結果.A_scaffoldパス).OfType<string>()]
-            };
-        }
-
-        /// <summary>
-        /// 単一 k 指定 (マルチ k 不使用) で得た結果に、固定アンカー k-mer 集合による独立評価を付ける
-        /// </summary>
-        /// <param name="p_結果">単一 k で得たアセンブリ実行結果</param>
-        /// <param name="p_引数">実行時引数</param>
-        /// <param name="p_一時ディレクトリ">一時ディレクトリ</param>
-        /// <param name="p_リード長">代表リード長</param>
-        /// <returns>評価を付けた結果、アンカースペクトルが二峰でない等で測れなければ元の結果をそのまま返す</returns>
-        public static アセンブリ実行結果 Get_固定アンカー評価を付与(アセンブリ実行結果 p_結果, Parameters p_引数, string p_一時ディレクトリ, int? p_リード長)
-        {
-            var l_アンカーk長 = Get_アンカーk長([p_結果.A_k長]);
-            var l_アンカー作業ディレクトリ = Path.Combine(p_一時ディレクトリ, $"anchor{l_アンカーk長}");
-            _ = Directory.CreateDirectory(l_アンカー作業ディレクトリ);
-            Logger.V_出力_空行();
-            Logger.V_出力(メッセージID.アンカーkmer集合の構築, l_アンカーk長);
-            p_引数.Set_推定k長(l_アンカーk長);
-            using var l_アンカー = KmerCounting.Get_カットオフを決めた索引_リードペア(l_アンカー作業ディレクトリ, l_アンカーk長, p_引数);
-            l_アンカー.V_適用_カットオフ(p_引数.A_kmerカットオフ);
-            KmerHistogram.V_出力_スペクトル(l_アンカー.A_出現回数ヒストグラム, l_アンカーk長, p_リード長);
-            var l_解析 = KmerHistogram.Get_解析結果(l_アンカー.A_出現回数ヒストグラム);
-            if (l_解析 is null)
-            {
-                Logger.V_出力(メッセージID.アンカースペクトルが二峰でない);
-                Logger.V_出力(メッセージID.候補を評価できない);
-                return p_結果;
-            }
-
-            var l_評価 = AssemblyScorer.Get_評価(p_結果.A_最終パス, l_アンカー, l_アンカーk長, l_解析.A_単一コピー基準値, l_解析.A_推定ゲノムサイズ, l_解析.A_単一コピー上限);
-            if (l_評価 is null)
-            {
-                Logger.V_出力(メッセージID.候補を評価できない);
-                return p_結果;
-            }
-
-            return p_結果 with
-            {
-                A_固定アンカー評価 = l_評価
             };
         }
 
@@ -282,13 +242,12 @@ namespace Tsumiki.Cores.Pipeline
         /// <summary>
         /// 次段で使用する引き継ぎ配列を準備する必要があるか判定する
         /// </summary>
-        /// <param name="p_引数"></param>
         /// <param name="p_k候補"></param>
         /// <param name="p_現在k"></param>
         /// <returns></returns>
-        public static bool Is次段引き継ぎ必要(Parameters p_引数, IReadOnlyList<int> p_k候補, int p_現在k)
+        public static bool Is次段引き継ぎ必要(IReadOnlyList<int> p_k候補, int p_現在k)
         {
-            return p_引数.A_Is引き継ぎ && p_k候補.Any(x => x > p_現在k);
+            return p_k候補.Any(x => x > p_現在k);
         }
 
         /// <summary>

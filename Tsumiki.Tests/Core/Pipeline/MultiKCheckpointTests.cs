@@ -6,7 +6,6 @@ using Tsumiki.Cores.Preprocessing;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Reporting;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Tests.Core
 {
@@ -306,7 +305,7 @@ namespace Tsumiki.Tests.Core
                 File.WriteAllText(l_パス, C_書式_a_ACGT);
             }
 
-            return new アセンブリ実行結果(63, l_パス群[0], l_パス群[1], l_パス群[2], 11UL, 160.25D, l_パス群[3], new 整合性検査結果(1L, 2L, 3L, 4L, 5L, 6L), コピー数基準の出所.Weighted);
+            return new アセンブリ実行結果(63, l_パス群[0], l_パス群[1], l_パス群[2], 11UL, 160.25D, l_パス群[3], new 整合性検査結果(1L, 2L, 3L, 4L, 5L, 6L));
         }
 
         #endregion

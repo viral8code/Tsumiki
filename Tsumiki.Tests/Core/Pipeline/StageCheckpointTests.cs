@@ -4,7 +4,6 @@ using Tsumiki.Models.Foundation;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Commons;
 using System.Text.Json;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Tests.Core
 {
@@ -89,31 +88,6 @@ namespace Tsumiki.Tests.Core
         /// 項目 fail
         /// </summary>
         private const string C_項目_fail = "fail";
-
-        /// <summary>
-        /// 項目 Weighted
-        /// </summary>
-        private const string C_項目_Weighted = "Weighted";
-
-        /// <summary>
-        /// 項目 assembly settings
-        /// </summary>
-        private const string C_項目_assembly_settings = "assembly_settings";
-
-        /// <summary>
-        /// 項目 copy number baseline requested
-        /// </summary>
-        private const string C_項目_copy_number_baseline_requested = "copy_number_baseline_requested";
-
-        /// <summary>
-        /// 項目 copy number baseline actual
-        /// </summary>
-        private const string C_項目_copy_number_baseline_actual = "copy_number_baseline_actual";
-
-        /// <summary>
-        /// 項目 trim low coverage ends
-        /// </summary>
-        private const string C_項目_trim_low_coverage_ends = "trim_low_coverage_ends";
 
         /// <summary>
         /// ファイル名 assembly provenance json
@@ -306,7 +280,7 @@ namespace Tsumiki.Tests.Core
             try
             {
                 ConfigurationManager.A_実行時引数 = l_設定;
-                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L), A_実際のコピー数基準: コピー数基準の出所.Weighted);
+                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L));
                 FinalAssemblyPipeline.V_実行(l_結果, l_設定, l_出力, 100);
                 using var l_出所 = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, C_ファイル名_assembly_provenance_json)));
                 var l_入力群 = l_出所.RootElement.GetProperty(C_項目_inputs).EnumerateArray().Select(x => x.GetProperty(C_項目_path).GetString()).ToList();
@@ -344,7 +318,7 @@ namespace Tsumiki.Tests.Core
             try
             {
                 ConfigurationManager.A_実行時引数 = l_設定;
-                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L), A_実際のコピー数基準: コピー数基準の出所.Weighted);
+                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L));
                 FinalAssemblyPipeline.V_実行(l_結果, l_設定, l_出力, 100);
                 using var l_出所 = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, C_ファイル名_assembly_provenance_json)));
                 Assert.Equal([Path.GetFullPath(l_入力)], l_出所.RootElement.GetProperty(C_項目_inputs).EnumerateArray().Select(x => x.GetProperty(C_項目_path).GetString()).ToList());
@@ -374,27 +348,19 @@ namespace Tsumiki.Tests.Core
             {
                 A_順リードのパス = l_入力,
                 A_k長 = 31,
-                A_スレッド数 = 1,
-                A_コピー数基準の出所 = コピー数基準の出所.Weighted,
-                A_Is低カバレッジ端トリミング = false
+                A_スレッド数 = 1
             };
             try
             {
                 ConfigurationManager.A_実行時引数 = l_設定;
-                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L), A_実際のコピー数基準: コピー数基準の出所.Weighted);
+                var l_結果 = new アセンブリ実行結果(31, l_配列, l_配列, null, 2UL, 100D, A_整合性検査: new 整合性検査結果(1L, 1L, 1L, 0L, 0L, 0L));
                 FinalAssemblyPipeline.V_実行(l_結果, l_設定, l_出力, 100);
                 using var l_レポート = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, Consts.レポートファイル名)));
                 Assert.False(l_レポート.RootElement.GetProperty(C_項目_complete).GetBoolean());
                 Assert.True(l_レポート.RootElement.GetProperty(C_項目_self_check).GetProperty(C_項目_missing_kmers).GetInt64() > 0L);
                 Assert.Contains(l_レポート.RootElement.GetProperty(C_項目_checks).EnumerateArray(), x => x.GetProperty(C_項目_name).GetString() == C_項目_read_support && x.GetProperty(C_項目_result).GetString() == C_項目_fail);
-                Assert.Equal(C_項目_Weighted, l_レポート.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_copy_number_baseline_requested).GetString());
-                Assert.Equal(C_項目_Weighted, l_レポート.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_copy_number_baseline_actual).GetString());
-                Assert.False(l_レポート.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_trim_low_coverage_ends).GetBoolean());
                 using var l_出所 = JsonDocument.Parse(File.ReadAllText(Path.Combine(l_出力, C_ファイル名_assembly_provenance_json)));
                 Assert.Equal(StageCheckpoint.Get_ハッシュ(Path.Combine(l_出力, C_ファイル名_assembly_fasta)), l_出所.RootElement.GetProperty(C_項目_assembly_sha256).GetString());
-                Assert.Equal(C_項目_Weighted, l_出所.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_copy_number_baseline_requested).GetString());
-                Assert.Equal(C_項目_Weighted, l_出所.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_copy_number_baseline_actual).GetString());
-                Assert.False(l_出所.RootElement.GetProperty(C_項目_assembly_settings).GetProperty(C_項目_trim_low_coverage_ends).GetBoolean());
             }
             finally
             {

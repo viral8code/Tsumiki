@@ -1,5 +1,4 @@
 ﻿using Tsumiki.Cores.UnitigBuilding;
-using Tsumiki.Models.UnitigBuilding;
 
 namespace Tsumiki.Tests.Core
 {
@@ -41,7 +40,7 @@ namespace Tsumiki.Tests.Core
         public void V_被覆が4倍変動しても単一コピーのまま()
         {
             var (l_カバレッジ, l_長さ) = Get_単一コピー群();
-            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ, p_基準の出所: コピー数基準の出所.Weighted);
+            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ);
             Assert.All(l_カバレッジ.Keys, x => Assert.Equal(1, l_結果.A_コピー数[x]));
         }
 
@@ -58,7 +57,7 @@ namespace Tsumiki.Tests.Core
             var l_反復ID = C_単一コピーの本数 + 1;
             l_カバレッジ[l_反復ID] = p_倍率 * l_カバレッジ.Values.Order().ElementAt(C_単一コピーの本数 / 2);
             l_長さ[l_反復ID] = C_unitig長;
-            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ, p_基準の出所: コピー数基準の出所.Weighted);
+            var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ);
             Assert.Equal(p_倍率, l_結果.A_コピー数[l_反復ID]);
         }
 

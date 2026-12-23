@@ -124,21 +124,6 @@ namespace Tsumiki.Cores.Pipeline
         private const string C_項目_assembly_settings = "assembly_settings";
 
         /// <summary>
-        /// 項目 copy number baseline requested
-        /// </summary>
-        private const string C_項目_copy_number_baseline_requested = "copy_number_baseline_requested";
-
-        /// <summary>
-        /// 項目 copy number baseline actual
-        /// </summary>
-        private const string C_項目_copy_number_baseline_actual = "copy_number_baseline_actual";
-
-        /// <summary>
-        /// 項目 trim low coverage ends
-        /// </summary>
-        private const string C_項目_trim_low_coverage_ends = "trim_low_coverage_ends";
-
-        /// <summary>
         /// 項目 junction risk model
         /// </summary>
         private const string C_項目_junction_risk_model = "junction_risk_model";
@@ -989,7 +974,7 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 最終配列の継ぎ目 (未確認の繋ぎ目の印と N の連続) を、両側を跨ぐリードの品質を見た多数決で埋める (局所アセンブリが有効なときだけ)<br/>
+        /// 最終配列の継ぎ目 (未確認の繋ぎ目の印と N の連続) を、両側を跨ぐリードの品質を見た多数決で埋める<br/>
         /// リードは、間引いたときは間引く前の全リードを使う<br/>
         /// 埋めた継ぎ目が 1 以上なら、同じパスに書き戻す
         /// </summary>
@@ -997,11 +982,6 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_原入力">ライブラリ群 (間引いたときは間引く前のものも) と Phred オフセットを保持した設定</param>
         private static void V_埋める_リードの合意で継ぎ目(string p_最終パス, Parameters p_原入力)
         {
-            if (!p_原入力.A_Is局所アセンブリ)
-            {
-                return;
-            }
-
             using var l_計測 = new StageTimer("junction-consensus");
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
             var l_ライブラリ群 = p_原入力.A_間引き前ライブラリ群.Count > 0 ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群;
@@ -1149,7 +1129,7 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 最後まで残った N の列を、両脇に触れるリードとその相方の k-mer の道で埋める (局所アセンブリが有効なときだけ)<br/>
+        /// 最後まで残った N の列を、両脇に触れるリードとその相方の k-mer の道で埋める<br/>
         /// 変えたときだけ同じパスに書き戻す
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
@@ -1158,7 +1138,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns>配列名ごとの、長さ不明のギャップの N の列の番号 (埋めた後)</returns>
         private static Dictionary<string, HashSet<int>> Get_両脇のリードの道で埋めた後の番号(string p_最終パス, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力)
         {
-            if (!p_原入力.A_Is局所アセンブリ || !File.Exists(p_最終パス))
+            if (!File.Exists(p_最終パス))
             {
                 return p_長さ不明の番号;
             }
@@ -1626,9 +1606,6 @@ namespace Tsumiki.Cores.Pipeline
             l_JSON.WriteNumber(C_項目_thread_count, p_原入力.A_スレッド数);
             l_JSON.WriteString(C_項目_settings, p_原入力.ToString());
             l_JSON.WriteStartObject(C_項目_assembly_settings);
-            l_JSON.WriteString(C_項目_copy_number_baseline_requested, p_原入力.A_コピー数基準の出所.ToString());
-            l_JSON.WriteString(C_項目_copy_number_baseline_actual, p_結果.A_実際のコピー数基準.ToString());
-            l_JSON.WriteBoolean(C_項目_trim_low_coverage_ends, p_原入力.A_Is低カバレッジ端トリミング);
             l_JSON.WriteStartObject(C_項目_junction_risk_model);
             l_JSON.WriteString(C_項目_name, p_原入力.A_継ぎ目モデル.A_名前);
             l_JSON.WriteString(C_項目_source, p_原入力.A_継ぎ目モデル.A_出所);
@@ -1711,14 +1688,9 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_引数">実行時引数</param>
         /// <param name="p_一時ディレクトリ">一時ディレクトリ</param>
         /// <param name="p_最終パス">磨く対象の最終成果物パス</param>
-        /// <returns>ポリッシュ統計、実行しなければ null</returns>
+        /// <returns>ポリッシュ統計、磨けなければ null</returns>
         private static ポリッシュ統計? V_磨く(Parameters p_引数, string p_一時ディレクトリ, string p_最終パス)
         {
-            if (!p_引数.A_Isポリッシュ)
-            {
-                return null;
-            }
-
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.ポリッシュ開始);
             var l_出力先 = Path.Combine(p_一時ディレクトリ, C_ポリッシュ済みファイル名);
@@ -1910,14 +1882,9 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         /// <param name="p_引数">実行時引数</param>
         /// <param name="p_最終パス">検証対象の最終成果物パス</param>
-        /// <returns>検証結果、実行しなければ null</returns>
-        private static IReadOnlyList<環状閉鎖検証結果>? V_検証_環状閉鎖(Parameters p_引数, string p_最終パス)
+        /// <returns>検証結果</returns>
+        private static IReadOnlyList<環状閉鎖検証結果> V_検証_環状閉鎖(Parameters p_引数, string p_最終パス)
         {
-            if (!p_引数.A_Is環状閉鎖検証)
-            {
-                return null;
-            }
-
             Logger.V_出力_空行();
             var l_検証 = CircularClosureVerifier.Get_検証結果(p_最終パス, p_引数.A_ライブラリ群);
             CircularClosureVerifier.V_出力_検証結果(l_検証);
@@ -1945,10 +1912,10 @@ namespace Tsumiki.Cores.Pipeline
             var l_レポートパス = Path.Combine(p_出力ディレクトリ, Consts.レポートファイル名);
             var l_曖昧箇所パス = Path.Combine(p_出力ディレクトリ, Consts.曖昧箇所ファイル名);
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス).Select(x => x.A_配列).ToList();
-            ReportWriter.V_書き出し_レポート(l_レポートパス, p_結果.A_k長, AssemblyStatsReporter.Get_統計(l_配列群), l_未解決ギャップ数, l_環状本数, l_判定, p_結果.A_整合性検査, p_閉鎖検証, p_ポリッシュ統計, l_曖昧箇所, AssemblyStatsReporter.Get_N分割統計(l_配列群, C_統計の最小長), C_統計の最小長, p_原入力.A_コピー数基準の出所.ToString(), p_結果.A_実際のコピー数基準.ToString(), p_原入力.A_Is低カバレッジ端トリミング, AssemblyStatsReporter.Get_統計(l_配列群.Where(x => x.Length >= C_統計の最小長)), p_結果.A_固定アンカー評価, PhaseTimingRecorder.Get_記録());
+            ReportWriter.V_書き出し_レポート(l_レポートパス, p_結果.A_k長, AssemblyStatsReporter.Get_統計(l_配列群), l_未解決ギャップ数, l_環状本数, l_判定, p_結果.A_整合性検査, p_閉鎖検証, p_ポリッシュ統計, l_曖昧箇所, AssemblyStatsReporter.Get_N分割統計(l_配列群, C_統計の最小長), C_統計の最小長, AssemblyStatsReporter.Get_統計(l_配列群.Where(x => x.Length >= C_統計の最小長)), p_結果.A_固定アンカー評価, PhaseTimingRecorder.Get_記録());
             Logger.V_出力(メッセージID.レポートを書き出した, l_レポートパス);
             var l_Markdownパス = Path.Combine(p_出力ディレクトリ, C_統計表ファイル名);
-            ReportWriter.V_書き出し_Markdownレポート(l_Markdownパス, p_結果.A_k長, AssemblyStatsReporter.Get_統計表(Get_最終成果物群(p_出力ディレクトリ, p_最終パス)), l_判定, l_未解決ギャップ数, l_環状本数, l_曖昧箇所.Count, p_原入力.A_コピー数基準の出所.ToString(), p_結果.A_実際のコピー数基準.ToString(), p_結果.A_整合性検査, p_結果.A_固定アンカー評価, p_ポリッシュ統計, p_支持検査, p_閉鎖検証, PhaseTimingRecorder.Get_記録());
+            ReportWriter.V_書き出し_Markdownレポート(l_Markdownパス, p_結果.A_k長, AssemblyStatsReporter.Get_統計表(Get_最終成果物群(p_出力ディレクトリ, p_最終パス)), l_判定, l_未解決ギャップ数, l_環状本数, l_曖昧箇所.Count, p_結果.A_整合性検査, p_結果.A_固定アンカー評価, p_ポリッシュ統計, p_支持検査, p_閉鎖検証, PhaseTimingRecorder.Get_記録());
             Logger.V_出力(メッセージID.統計表を書き出した, l_Markdownパス);
             ReportWriter.V_書き出し_曖昧箇所(l_曖昧箇所パス, l_曖昧箇所);
             Logger.V_出力(メッセージID.曖昧箇所を書き出した, l_曖昧箇所.Count, l_曖昧箇所パス);

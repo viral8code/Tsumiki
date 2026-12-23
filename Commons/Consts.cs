@@ -289,11 +289,6 @@
             public const string インサートサイズ = "-i";
 
             /// <summary>
-            /// 外した曖昧塩基の許容 (渡されたら止める)
-            /// </summary>
-            public const string 外した_曖昧塩基を許容 = "-ab";
-
-            /// <summary>
             /// ヘルプ
             /// </summary>
             public const string ヘルプ = "-h";
@@ -359,74 +354,14 @@
             public const string メモリ上限 = "-maxmem";
 
             /// <summary>
-            /// マルチ k を行わない
-            /// </summary>
-            public const string マルチkなし = "-nmk";
-
-            /// <summary>
-            /// マージ
-            /// </summary>
-            public const string マージ = "-mg";
-
-            /// <summary>
-            /// 引き継ぎなし
-            /// </summary>
-            public const string 引き継ぎなし = "-nc";
-
-            /// <summary>
-            /// 合成リードを作らない
-            /// </summary>
-            public const string SuperReadなし = "-nsr";
-
-            /// <summary>
-            /// 反復の r-mer 検証を行わない
-            /// </summary>
-            public const string 反復r_mer検証なし = "-nrv";
-
-            /// <summary>
-            /// 局所アセンブリを行わない
-            /// </summary>
-            public const string 局所アセンブリなし = "-nla";
-
-            /// <summary>
             /// 積極性モード
             /// </summary>
             public const string 積極性モード = "-mode";
 
             /// <summary>
-            /// GFA を出力しない
-            /// </summary>
-            public const string GFA出力なし = "-ngfa";
-
-            /// <summary>
-            /// ポリッシュを行わない
-            /// </summary>
-            public const string ポリッシュなし = "-npo";
-
-            /// <summary>
-            /// 環状閉鎖検証を行わない
-            /// </summary>
-            public const string 環状閉鎖検証なし = "-ncc";
-
-            /// <summary>
             /// 継ぎ目の誤り確率モデルのファイル
             /// </summary>
             public const string 継ぎ目モデル = "-jm";
-
-            /// <summary>
-            /// 低頻度 k-mer を救済しない
-            /// </summary>
-            public const string 救済kmerなし = "-nmy";
-
-            /// <summary>
-            /// コピー数基準
-            /// </summary>
-            public const string コピー数基準 = "-cnb";
-
-            /// <summary>
-            /// 低カバレッジ端トリミングなし
-            /// </summary>
-            public const string 低カバレッジ端トリミングなし = "-nt";
 
             /// <summary>
             /// 再開
@@ -588,26 +523,6 @@
             /// 積極的
             /// </summary>
             public const string 積極的 = "bold";
-
-            #endregion
-        }
-
-        /// <summary>
-        /// -cnb に指定できる基準
-        /// </summary>
-        public static class コピー数基準の出所
-        {
-            #region 定数
-
-            /// <summary>
-            /// k-mer スペクトル混合モデル
-            /// </summary>
-            public const string スペクトラム = "spectrum";
-
-            /// <summary>
-            /// unitig カバレッジの長さ加重中央値
-            /// </summary>
-            public const string 重みづけ = "weighted";
 
             #endregion
         }

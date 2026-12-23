@@ -100,15 +100,10 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <param name="p_カバレッジ"></param>
         /// <param name="p_unitig長"></param>
         /// <param name="p_グラフ"></param>
-        /// <param name="p_基準の出所"></param>
         /// <returns></returns>
-        public static コピー数推定結果 Get_推定結果(IReadOnlyDictionary<int, double> p_カバレッジ, IReadOnlyDictionary<int, int> p_unitig長, UnitigGraph? p_グラフ = null, コピー数基準の出所? p_基準の出所 = null)
+        public static コピー数推定結果 Get_推定結果(IReadOnlyDictionary<int, double> p_カバレッジ, IReadOnlyDictionary<int, int> p_unitig長, UnitigGraph? p_グラフ = null)
         {
-            var l_希望する出所 = p_基準の出所 ?? コピー数基準の出所.Spectrum;
-            var l_モデル基準値 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均;
-            var l_モデルを使える = l_モデル基準値 is { } l_値 && l_値 > 0D;
-            var l_実際の出所 = l_希望する出所 == コピー数基準の出所.Spectrum && l_モデルを使える ? コピー数基準の出所.Spectrum : コピー数基準の出所.Weighted;
-            var l_基準値 = l_実際の出所 == コピー数基準の出所.Spectrum ? l_モデル基準値!.Value : Get_長さ加重中央値(p_カバレッジ, p_unitig長);
+            var l_基準値 = Get_長さ加重中央値(p_カバレッジ, p_unitig長);
             var l_コピー数 = Get_比によるコピー数(p_カバレッジ, l_基準値, C_多コピーとみなす比の下限);
             if (l_基準値 > 0D && Get_分散診断(p_カバレッジ, p_unitig長, l_コピー数) is { A_Is過分散: true } l_初回診断)
             {
@@ -125,7 +120,7 @@ namespace Tsumiki.Cores.UnitigBuilding
 
             var l_分散診断 = Get_分散診断(p_カバレッジ, p_unitig長, l_コピー数);
             var l_コピー数区間 = Get_コピー数区間(p_カバレッジ, l_基準値, l_分散診断, l_コピー数);
-            return new コピー数推定結果(l_基準値, l_実際の出所, p_カバレッジ, l_コピー数, l_分散診断, l_コピー数区間);
+            return new コピー数推定結果(l_基準値, p_カバレッジ, l_コピー数, l_分散診断, l_コピー数区間);
         }
 
         /// <summary>
@@ -136,7 +131,6 @@ namespace Tsumiki.Cores.UnitigBuilding
         public static void V_出力_推定結果(コピー数推定結果 p_推定結果, IReadOnlyDictionary<int, int> p_unitig長)
         {
             Logger.V_出力(メッセージID.単一コピー基準値, p_推定結果.A_単一コピー基準値);
-            Logger.V_出力_そのまま($"[Copy number] baseline_source={p_推定結果.A_基準の出所}");
             if (p_推定結果.A_分散診断 is { } l_診断)
             {
                 var l_注記 = l_診断.A_Is過分散 ? C_項目_overdispersed_for_a_Pois_ss_reliable_here : string.Empty;
