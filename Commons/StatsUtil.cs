@@ -5,7 +5,27 @@
     /// </summary>
     internal static class StatsUtil
     {
+        #region 定数
+
+        /// <summary>
+        /// 割合を閾値と比べるときに残す小数の桁数 (double の計算の誤差が出ない桁)
+        /// </summary>
+        private const int C_割合の桁数 = 15;
+
+        #endregion
+
         #region 公開メソッド
+
+        /// <summary>
+        /// 閾値と比べる割合を、double の計算の誤差を丸めて返す
+        /// </summary>
+        /// <param name="p_値">分子</param>
+        /// <param name="p_合計">分母 (0 より大きい)</param>
+        /// <returns>割合</returns>
+        public static decimal Get_割合(double p_値, double p_合計)
+        {
+            return decimal.Round((decimal)(p_値 / p_合計), C_割合の桁数);
+        }
 
         /// <summary>
         /// 中央値を返す

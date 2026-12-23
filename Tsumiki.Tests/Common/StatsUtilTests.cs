@@ -32,6 +32,19 @@ namespace Tsumiki.Tests.Common
             Assert.Equal(0D, StatsUtil.Get_中央値(Array.Empty<double>()));
         }
 
+        /// <summary>
+        /// 同じ期待値で割って正規化した 4 対 1 の割合は、期待値がいくつでもちょうど 0.8 になる (double のまま割ると 0.8 をわずかに下回ることがある)
+        /// </summary>
+        [Fact]
+        public void V_割合は計算の誤差で閾値を下回らない()
+        {
+            Assert.All(Enumerable.Range(1, 1000), static x =>
+            {
+                var l_期待値 = x / 7D;
+                Assert.Equal(0.8M, StatsUtil.Get_割合(4D / l_期待値, (4D / l_期待値) + (1D / l_期待値)));
+            });
+        }
+
         #endregion
     }
 }

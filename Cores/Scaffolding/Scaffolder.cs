@@ -477,7 +477,7 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_合計 = l_候補.Sum(x => x.A_期待に対する比);
             var l_最良 = l_候補.OrderByDescending(x => x.A_期待に対する比).First();
-            return l_合計 <= 0D || (decimal)(l_最良.A_期待に対する比 / l_合計) < p_優勢閾値 ? null : l_最良;
+            return l_合計 <= 0D || StatsUtil.Get_割合(l_最良.A_期待に対する比, l_合計) < p_優勢閾値 ? null : l_最良;
         }
 
         /// <summary>

@@ -379,7 +379,7 @@ namespace Tsumiki.Cores.UnitigBuilding
             }
 
             var l_合計 = l_順位.Sum(x => Math.Max(0D, x.Value.A_正規化));
-            if (l_合計 <= 0D || (decimal)(l_首位.Value.A_正規化 / l_合計) < p_優勢閾値)
+            if (l_合計 <= 0D || StatsUtil.Get_割合(l_首位.Value.A_正規化, l_合計) < p_優勢閾値)
             {
                 AmbiguityRecorder.V_記録(l_打ち切りにより終了 ? 曖昧箇所の種別.探索打切り : 曖昧箇所の種別.僅差, AmbiguityRecorder.Get_場所名(p_分岐元), l_首位.Value.A_正規化, l_次点, l_首位.Value.A_生);
                 return null;
