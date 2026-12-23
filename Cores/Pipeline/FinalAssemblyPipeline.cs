@@ -596,6 +596,11 @@ namespace Tsumiki.Cores.Pipeline
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
             V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0, l_長さ不明の番号);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
+            using (new StageTimer("final-gfa"))
+            {
+                FinalGfaWriter.V_出力(l_最終パス, Path.Combine(p_一時ディレクトリ, Consts.最終の配列のGFAファイル名));
+            }
+
             V_評価_継ぎ目(p_原入力, p_一時ディレクトリ, l_最終パス);
             var l_閉鎖検証 = V_検証_環状閉鎖(p_原入力, l_最終パス);
             var l_支持検査 = V_検査_リード支持(p_原入力, l_最終パス);

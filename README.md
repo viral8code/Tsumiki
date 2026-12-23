@@ -144,7 +144,7 @@ Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -k 31,51,71 -th 16 -mem 4G
 | `assembly.fasta` | 最終的なアセンブリ結果 |
 | `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの |
 | `assembly.junctions.tsv` | 継ぎ目ごとの、繋ぐ相手を誤っている確率 ([継ぎ目の誤り確率](docs/junctions.md)) |
-| `assembly.gfa` | アセンブリグラフ (GFA1)。[Bandage](https://rrwick.github.io/Bandage/) などで可視化できます |
+| `assembly.final.gfa` | `assembly.fasta` の配列を、端どうしの重なりで結んだグラフ (GFA1)。[Bandage](https://rrwick.github.io/Bandage/) などで可視化できます |
 | `Tsumiki.log` | 実行ログ (`-log` の設定に関係なく全ログを保存) |
 
 ほかの出力ファイルは [docs/outputs.md](docs/outputs.md) にあります。

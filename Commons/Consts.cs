@@ -133,6 +133,11 @@
         public const string GFAファイル名 = "assembly.gfa";
 
         /// <summary>
+        /// 最終の配列のグラフの GFA ファイル名
+        /// </summary>
+        public const string 最終の配列のGFAファイル名 = "assembly.final.gfa";
+
+        /// <summary>
         /// ロングリードで決めた橋の TSV ファイル名
         /// </summary>
         public const string ロングリードの橋ファイル名 = "longread_bridges.tsv";
