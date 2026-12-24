@@ -2,6 +2,7 @@
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.Core;
 using Tsumiki.IO;
+using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Utilities;
 
@@ -50,7 +51,12 @@ namespace Tsumiki.Tests.Core
         private const string C_ファイル名_revcomp_fasta = "revcomp.fasta";
 
         /// <summary>
-        /// ファイル名 repeat twice fasta
+        /// 欠けや余分な写しを混ぜた FASTA のファイル名
+        /// </summary>
+        private const string C_ファイル名_mixed_fasta = "mixed.fasta";
+
+        /// <summary>
+        /// 反復を 2 回出した FASTA のファイル名
         /// </summary>
         private const string C_ファイル名_repeat_twice_fasta = "repeat_twice.fasta";
 
@@ -176,6 +182,60 @@ namespace Tsumiki.Tests.Core
             var l_結果 = AssemblyValidator.Get_検査結果(l_パス, l_インデックス, C_k長, p_単一コピー基準値: 20D)!.Value;
             Assert.Equal(0L, l_結果.A_取りこぼし数);
             Assert.Equal(0L, l_結果.A_余分な延べ数);
+        }
+
+        /// <summary>
+        /// 欠け、余分な写し、N、集合に無い配列が混ざったアセンブリで、5 つの数が辞書で数えた値と同じになる
+        /// </summary>
+        /// <param name="p_k長"></param>
+        [Theory]
+        [InlineData(21)]
+        [InlineData(55)]
+        [InlineData(97)]
+        [InlineData(191)]
+        [InlineData(263)]
+        public void V_混ざったアセンブリの検査結果は辞書で数えた値と同じ(int p_k長)
+        {
+            var l_正解 = V_乱数配列(1_500, p_シード: 111);
+            var l_反復 = V_乱数配列(500, p_シード: 112);
+            var l_無い配列 = V_乱数配列(400, p_シード: 113);
+            ConfigurationManager.A_実行時引数 = new Parameters
+            {
+                A_k長 = p_k長,
+                A_スレッド数 = 3
+            };
+            using var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, p_k長);
+            foreach (var (l_配列, l_深さ) in new[] { (l_正解, 20), (l_反復, 41) })
+            {
+                var l_塩基列 = Util.V_変換_塩基列(l_配列);
+                for (var l_位置 = 0; l_位置 + p_k長 <= l_塩基列.Length; l_位置++)
+                {
+                    for (var l_回 = 0; l_回 < l_深さ; l_回++)
+                    {
+                        l_インデックス.V_登録(l_塩基列.AsSpan(l_位置, p_k長));
+                    }
+                }
+            }
+
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            string[] l_アセンブリ = [l_正解[..900] + "NNN" + l_無い配列, Util.V_逆相補(l_正解[..600]), l_反復, l_反復, l_反復, "ACGT"];
+            Dictionary<UInt128, int> l_観測 = [];
+            foreach (var l_配列 in l_アセンブリ)
+            {
+                for (var l_位置 = 0; l_位置 + p_k長 <= l_配列.Length; l_位置++)
+                {
+                    if (KmerPacking.Is成功_正規化キー(l_配列, l_位置, p_k長, out var l_鍵))
+                    {
+                        l_観測[l_鍵] = l_観測.GetValueOrDefault(l_鍵) + 1;
+                    }
+                }
+            }
+
+            var l_信頼群 = l_インデックス.Get_信頼kmer一覧().Select(x => (A_出現数: l_観測.GetValueOrDefault(KmerPacking.Get_正規化キー(x)), A_期待: Math.Max(1, (int)Math.Round(l_インデックス.Get_カバレッジ(x) / 20D)))).ToList();
+            var l_期待 = new 整合性検査結果(l_信頼群.Count, l_観測.Values.Sum(), l_観測.Count, l_信頼群.Count(static x => x.A_出現数 == 0), l_信頼群.Count(static x => x.A_出現数 > x.A_期待), l_信頼群.Sum(static x => (long)Math.Max(0, x.A_出現数 - x.A_期待)));
+            var l_パス = this.V_書き出し_Fasta(C_ファイル名_mixed_fasta, l_アセンブリ);
+            Assert.Equal(l_期待, AssemblyValidator.Get_検査結果(l_パス, l_インデックス, p_k長, p_単一コピー基準値: 20D));
+            Assert.True(l_期待.A_取りこぼし数 > 0L && l_期待.A_余分な延べ数 > 0L);
         }
 
         #endregion

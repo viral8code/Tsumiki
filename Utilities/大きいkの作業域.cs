@@ -140,6 +140,48 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 末尾に 1 塩基を足した k-mer とその逆相補を、候補に書く
+        /// </summary>
+        /// <param name="p_順">元の k-mer</param>
+        /// <param name="p_逆">その逆相補</param>
+        /// <param name="p_値">足す塩基の 2 bit 値</param>
+        public void V_書く_後ろの候補(ulong[] p_順, ulong[] p_逆, int p_値)
+        {
+            this.V_後ろへ足す(p_順, p_値, this.A_候補);
+            this.V_前へ足す(p_逆, 3 - p_値, this.A_候補の逆);
+        }
+
+        /// <summary>
+        /// 先頭に 1 塩基を足した k-mer とその逆相補を、候補に書く
+        /// </summary>
+        /// <param name="p_順">元の k-mer</param>
+        /// <param name="p_逆">その逆相補</param>
+        /// <param name="p_値">足す塩基の 2 bit 値</param>
+        public void V_書く_前の候補(ulong[] p_順, ulong[] p_逆, int p_値)
+        {
+            this.V_前へ足す(p_順, p_値, this.A_候補);
+            this.V_後ろへ足す(p_逆, 3 - p_値, this.A_候補の逆);
+        }
+
+        /// <summary>
+        /// 候補の正規形を、引くだけに使う鍵にする
+        /// </summary>
+        /// <returns>候補の並びを指す鍵 (次に候補を書くまで使える)</returns>
+        public KmerKey Get_候補の鍵()
+        {
+            return this.Get_小さい方の鍵(this.A_候補, this.A_候補の逆);
+        }
+
+        /// <summary>
+        /// 候補が正規形の向きか (逆相補と同じときも true)
+        /// </summary>
+        /// <returns></returns>
+        public bool Is候補が正規()
+        {
+            return this.A_候補.AsSpan().SequenceCompareTo(this.A_候補の逆) <= 0;
+        }
+
+        /// <summary>
         /// 2 つの並びのうち塩基の並びで小さい方を、引くだけに使う鍵にする (KmerKey.Get_正規形 と同じ選び方、並びはそのまま使うので登録には使わない)
         /// </summary>
         /// <param name="p_順">比べる並び</param>

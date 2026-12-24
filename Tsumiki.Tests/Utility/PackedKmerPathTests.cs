@@ -212,13 +212,12 @@ namespace Tsumiki.Tests.Utility
             }
 
             var l_開始点 = l_索引.V_カットオフ(2UL);
-            var l_高速 = new UnitigWalk(l_索引, p_k長);
+            var l_高速 = new UnitigWalk(l_索引);
             var l_参照 = new UnitigMaker(l_索引);
-            HashSet<(UInt128 A_上位, UInt128 A_下位)> l_訪問済み = [];
             foreach (var l_開始 in l_開始点)
             {
                 var l_期待 = l_参照.Get_Unitig(l_開始).A_配列;
-                var l_実際 = new string([..l_高速.Get_塩基列_長(l_開始, l_訪問済み).Select(Util.Get_塩基文字)]);
+                var l_実際 = l_高速.Get_走査結果(l_開始).A_配列;
                 Assert.Equal(l_期待, l_実際);
             }
         }

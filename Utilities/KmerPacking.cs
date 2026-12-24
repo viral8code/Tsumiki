@@ -129,16 +129,7 @@ namespace Tsumiki.Utilities
         /// <returns>逆相補をパックした値</returns>
         public static UInt128 Get_逆相補(UInt128 p_パック済み, int p_長さ)
         {
-            var l_残り = p_パック済み;
-            UInt128 l_逆相補 = 0;
-            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
-            {
-                var l_コドン = l_残り & 3;
-                l_逆相補 = (l_逆相補 << 2) | (l_コドン ^ 3);
-                l_残り >>= 2;
-            }
-
-            return l_逆相補;
+            return TrustedKmerIndex.Get_逆相補_中(p_パック済み, p_長さ);
         }
 
         /// <summary>

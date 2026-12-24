@@ -29,13 +29,32 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <returns>覆い残しが無ければ空</returns>
         public static List<byte[]> Get_閉路開始kmer(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_walk結果, int p_k長)
         {
-            var l_覆済み = new 正規形集合(p_k長);
-            foreach (var l_配列 in p_walk結果)
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            _ = SequenceKmerScanner.V_数える(p_kmerインデックス, p_walk結果, l_スレッド数);
+            try
             {
-                V_記録_覆った範囲(l_覆済み, l_配列, p_k長);
+                return Get_覆われない閉路(p_kmerインデックス, p_k長);
             }
+            finally
+            {
+                SequenceKmerScanner.V_戻す_数(p_kmerインデックス, p_walk結果, l_スレッド数);
+            }
+        }
 
-            var l_未覆 = p_kmerインデックス.Get_信頼kmer一覧().AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Where(x => !l_覆済み.Haskmer(x)).ToList();
+        #endregion
+
+        #region 内部メソッド
+
+        /// <summary>
+        /// 数えた配列に出ない k-mer から辿れる閉路それぞれについて、開始点を 1 つずつ返す
+        /// </summary>
+        /// <param name="p_kmerインデックス">走査で得た配列の k-mer を数えた集合</param>
+        /// <param name="p_k長"></param>
+        /// <returns>覆い残しが無ければ空</returns>
+        private static List<byte[]> Get_覆われない閉路(TrustedKmerIndex p_kmerインデックス, int p_k長)
+        {
+            var l_覆済み = new 正規形集合(p_kmerインデックス, p_k長);
+            var l_未覆 = p_kmerインデックス.Get_配列に出ないkmer一覧();
             List<byte[]> l_開始kmer = [];
             foreach (var l_kmer in l_未覆)
             {
@@ -51,59 +70,6 @@ namespace Tsumiki.Cores.UnitigBuilding
             }
 
             return l_開始kmer;
-        }
-
-        #endregion
-
-        #region 内部メソッド
-
-        /// <summary>
-        /// 走査で得た配列が覆った k-mer を記録する
-        /// </summary>
-        /// <param name="p_覆済み"></param>
-        /// <param name="p_配列"></param>
-        /// <param name="p_k長"></param>
-        private static void V_記録_覆った範囲(正規形集合 p_覆済み, string p_配列, int p_k長)
-        {
-            if (p_配列.Length < p_k長)
-            {
-                return;
-            }
-
-            if (p_k長 > 64)
-            {
-                var l_塩基列 = Util.V_変換_塩基列(p_配列);
-                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
-                {
-                    p_覆済み.V_追加(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
-                }
-
-                return;
-            }
-
-            var l_マスク = p_k長 >= 64 ? UInt128.MaxValue : (UInt128.One << (2 * p_k長)) - 1;
-            var l_上位シフト = 2 * (p_k長 - 1);
-            UInt128 l_順鎖 = 0;
-            UInt128 l_逆鎖 = 0;
-            var l_直近の曖昧位置 = -1;
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
-            {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
-                var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
-                var l_コドン = (UInt128)(l_Is有効 ? l_塩基ID - 1 : 0);
-                l_順鎖 = ((l_順鎖 << 2) | l_コドン) & l_マスク;
-                l_逆鎖 = (l_逆鎖 >> 2) | ((3 - l_コドン) << l_上位シフト);
-                if (!l_Is有効)
-                {
-                    l_直近の曖昧位置 = l_配列の位置;
-                }
-
-                var l_開始 = l_配列の位置 - p_k長 + 1;
-                if (l_開始 >= 0 && l_直近の曖昧位置 < l_開始)
-                {
-                    p_覆済み.V_追加(l_順鎖 < l_逆鎖 ? l_順鎖 : l_逆鎖);
-                }
-            }
         }
 
         /// <summary>

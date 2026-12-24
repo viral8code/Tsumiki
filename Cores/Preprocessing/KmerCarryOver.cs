@@ -66,16 +66,12 @@ namespace Tsumiki.Cores.Preprocessing
             var l_エントリ群 = FastaReader.Get_全エントリ(p_FASTAパス).Where(x => x.A_配列.Length >= Math.Max(C_引き継ぐ配列の最小長, p_k長)).ToArray();
             var l_引き継ぎ群 = new 引き継ぎ配列[l_エントリ群.Length];
             var l_度数の明細群 = new 連続長の度数?[l_エントリ群.Length];
-            _ = Parallel.For(0, l_エントリ群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, i =>
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_カバレッジ群 = SequenceKmerScanner.Get_カバレッジ列群(p_kmerインデックス, [.. l_エントリ群.Select(static x => x.A_配列)], l_スレッド数);
+            _ = Parallel.For(0, l_エントリ群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
             {
                 var (l_ID, l_配列) = l_エントリ群[i];
-                var l_塩基列 = l_配列.Select(Util.Get_塩基ID).ToArray();
-                var l_カバレッジ = new int[l_配列.Length - p_k長 + 1];
-                for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
-                {
-                    l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
-                }
-
+                var l_カバレッジ = l_カバレッジ群[i];
                 var l_継ぎ目位置 = Get_継ぎ目位置(l_配列, p_分岐の継ぎ目, p_k長);
                 l_度数の明細群[i] = l_度数 is null ? null : new 連続長の度数();
                 l_引き継ぎ群[i] = new 引き継ぎ配列(l_配列, l_カバレッジ, p_k長, A_Is確定経路: true, A_分岐の継ぎ目位置: l_継ぎ目位置, A_未観測の連続範囲: Get_未観測の連続範囲(l_配列, p_検証器, l_継ぎ目位置, p_k長, l_度数の明細群[i], l_ID.TrimStart('>'), l_カバレッジ));

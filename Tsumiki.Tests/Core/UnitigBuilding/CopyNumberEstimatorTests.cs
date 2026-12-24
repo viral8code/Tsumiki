@@ -101,7 +101,7 @@ namespace Tsumiki.Tests.Core
                 [4] = l_四重配列,
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.InRange(l_結果.A_単一コピー基準値, 15D, 25D);
             Assert.Equal(1, l_結果.A_コピー数[1]);
@@ -133,7 +133,7 @@ namespace Tsumiki.Tests.Core
                 [2] = l_微増配列
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(1, l_結果.A_コピー数[2]);
         }
@@ -160,7 +160,7 @@ namespace Tsumiki.Tests.Core
                 [2] = l_短すぎる配列
             };
             var l_長さ一覧 = l_unitig群.ToDictionary(l_組 => l_組.Key, l_組 => l_組.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群, C_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_インデックス, l_unitig群);
             var l_結果 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_長さ一覧);
             Assert.Equal(0D, l_カバレッジ[2]);
             Assert.Equal(1, l_結果.A_コピー数[2]);

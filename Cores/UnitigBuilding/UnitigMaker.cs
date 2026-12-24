@@ -41,12 +41,24 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <returns></returns>
         public static string[] Get_walk結果(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<byte[]> p_開始kmer)
         {
-            var l_結果 = new string[p_開始kmer.Count];
+            return [.. Get_走査結果群(p_kmerインデックス, p_開始kmer).Select(static x => x.A_配列)];
+        }
+
+        /// <summary>
+        /// 各開始 k-mer からの walk を並列に実行し、開始 k-mer と同じ順で、配列と平均カバレッジを返す
+        /// </summary>
+        /// <param name="p_kmerインデックス"></param>
+        /// <param name="p_開始kmer"></param>
+        /// <returns></returns>
+        public static 走査結果[] Get_走査結果群(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<byte[]> p_開始kmer)
+        {
+            p_kmerインデックス.V_用意_隣の印();
+            var l_結果 = new 走査結果[p_開始kmer.Count];
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            _ = Parallel.For(0, p_開始kmer.Count, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => new 走査状態(p_kmerインデックス), (i, _, l_状態) =>
+            _ = Parallel.For(0, p_開始kmer.Count, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => new UnitigWalk(p_kmerインデックス), (i, _, l_walk) =>
             {
-                l_結果[i] = l_状態.Get_配列(p_開始kmer[i]);
-                return l_状態;
+                l_結果[i] = l_walk.Get_走査結果(p_開始kmer[i]);
+                return l_walk;
             }, _ =>
             {
             });

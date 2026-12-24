@@ -56,7 +56,7 @@ namespace Tsumiki.Cores.UnitigBuilding
             for (var l_反復 = 1; l_反復 <= p_最大反復数; l_反復++)
             {
                 var l_unitig配列群 = Get_Unitig群(p_kmerインデックス, l_開始kmer);
-                var l_unitig群 = Get_Unitig情報(p_kmerインデックス, l_unitig配列群, p_k長);
+                var l_unitig群 = Get_Unitig情報(l_unitig配列群);
                 var l_基準値 = Get_長さ加重中央カバレッジ(l_unitig群);
                 var l_信頼下限 = ConfigurationManager.A_スペクトルモデル?.A_信頼下限;
                 var l_判定群 = l_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(x => Get_判定(p_kmerインデックス, x.A_塩基列, x.A_平均カバレッジ, p_k長, l_tip長閾値, l_基準値, l_信頼下限, p_低カバレッジ比, p_tipカバレッジ比)).OfType<整理判定>().ToArray();
@@ -87,7 +87,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                 Logger.V_出力(メッセージID.グラフ単純化の反復, l_反復, l_unitig群.Length, l_tip長閾値, l_基準値, l_除去tip数, l_剥がしたkmer数, l_トリミングしたunitig数);
                 if (l_除去tip数 == 0 && l_剥がしたkmer数 == 0)
                 {
-                    p_最後のunitig群?.AddRange(l_unitig配列群);
+                    p_最後のunitig群?.AddRange(l_unitig配列群.Select(static x => x.A_配列));
                     return l_開始kmer;
                 }
 
@@ -107,22 +107,22 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// </summary>
         /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
         /// <param name="p_開始kmer">walk を始める k-mer</param>
-        /// <returns>unitig の配列</returns>
-        private static List<string> Get_Unitig群(TrustedKmerIndex p_kmerインデックス, List<byte[]> p_開始kmer)
+        /// <returns>unitig の配列と平均カバレッジ</returns>
+        private static List<走査結果> Get_Unitig群(TrustedKmerIndex p_kmerインデックス, List<byte[]> p_開始kmer)
         {
-            var l_walk結果 = UnitigMaker.Get_walk結果(p_kmerインデックス, p_開始kmer);
-            List<string> l_unitig群 = [];
+            var l_walk結果 = UnitigMaker.Get_走査結果群(p_kmerインデックス, p_開始kmer);
+            List<走査結果> l_unitig群 = [];
             HashSet<string> l_既出 = [];
-            foreach (var l_配列 in l_walk結果)
+            foreach (var l_結果 in l_walk結果)
             {
-                if (l_既出.Contains(l_配列) || l_既出.Contains(Util.V_逆相補(l_配列)))
+                if (l_既出.Contains(l_結果.A_配列))
                 {
                     continue;
                 }
 
-                _ = l_既出.Add(l_配列);
-                _ = l_既出.Add(Util.V_逆相補(l_配列));
-                l_unitig群.Add(l_配列);
+                _ = l_既出.Add(l_結果.A_配列);
+                _ = l_既出.Add(Util.V_逆相補(l_結果.A_配列));
+                l_unitig群.Add(l_結果);
             }
 
             return l_unitig群;
@@ -392,39 +392,13 @@ namespace Tsumiki.Cores.UnitigBuilding
         }
 
         /// <summary>
-        /// unitig を構成する全 k-mer のカバレッジの単純平均
-        /// </summary>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_塩基列"></param>
-        /// <param name="p_k長"></param>
-        /// <returns></returns>
-        private static double Get_平均カバレッジ(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, int p_k長)
-        {
-            var l_合計 = 0UL;
-            var l_件数 = 0;
-            for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= p_塩基列.Length; l_塩基列の位置++)
-            {
-                l_合計 += p_kmerインデックス.Get_カバレッジ(p_塩基列.AsSpan(l_塩基列の位置, p_k長));
-                l_件数++;
-            }
-
-            return l_件数 == 0 ? 0D : (double)l_合計 / l_件数;
-        }
-
-        /// <summary>
         /// 各 unitig の塩基列と平均カバレッジ
         /// </summary>
-        /// <param name="p_kmerインデックス"></param>
         /// <param name="p_unitig群"></param>
-        /// <param name="p_k長"></param>
         /// <returns></returns>
-        private static (byte[] A_塩基列, double A_平均カバレッジ)[] Get_Unitig情報(TrustedKmerIndex p_kmerインデックス, List<string> p_unitig群, int p_k長)
+        private static (byte[] A_塩基列, double A_平均カバレッジ)[] Get_Unitig情報(List<走査結果> p_unitig群)
         {
-            return [..p_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(x =>
-            {
-                var l_塩基列 = Util.V_変換_塩基列(x);
-                return (l_塩基列, Get_平均カバレッジ(p_kmerインデックス, l_塩基列, p_k長));
-            })];
+            return [.. p_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(static x => (Util.V_変換_塩基列(x.A_配列), x.A_平均カバレッジ))];
         }
 
         /// <summary>

@@ -7,7 +7,7 @@ namespace Tsumiki.Models.UnitigBuilding
     /// 逆相補を同一視して k-mer を覚える集合
     /// </summary>
     /// <param name="p_k長">k 長</param>
-    internal sealed class 正規形集合(int p_k長)
+    internal sealed class 正規形集合(TrustedKmerIndex p_kmerインデックス, int p_k長)
     {
         #region 内部変数
 
@@ -29,15 +29,6 @@ namespace Tsumiki.Models.UnitigBuilding
         #endregion
 
         #region 公開メソッド
-
-        /// <summary>
-        /// 訪問済みとして正規形を覚える
-        /// </summary>
-        /// <param name="p_正規形">k-mer の正規形</param>
-        public void V_追加(UInt128 p_正規形)
-        {
-            _ = this._小!.Add(p_正規形);
-        }
 
         /// <summary>
         /// 訪問済みとして k-mer を覚える
@@ -67,7 +58,7 @@ namespace Tsumiki.Models.UnitigBuilding
         /// <returns>訪問済みなら true</returns>
         public bool Haskmer(ReadOnlySpan<byte> p_kmer)
         {
-            return this._小 is { } l_小 ? l_小.Contains(KmerPacking.Get_正規化パック(p_kmer)) : this._長 is { } l_長 ? l_長.Contains(TrustedKmerIndex.Get_正規形_長(p_kmer)) : this._大!.Contains(KmerKey.Get_正規形(p_kmer));
+            return p_kmerインデックス.Is配列に出た(p_kmer) || (this._小 is { } l_小 ? l_小.Contains(KmerPacking.Get_正規化パック(p_kmer)) : this._長 is { } l_長 ? l_長.Contains(TrustedKmerIndex.Get_正規形_長(p_kmer)) : this._大!.Contains(KmerKey.Get_正規形(p_kmer)));
         }
 
         /// <summary>

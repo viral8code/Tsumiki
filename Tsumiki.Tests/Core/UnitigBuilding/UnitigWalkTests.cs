@@ -23,11 +23,6 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const string C_GUID書式 = "N";
 
-        /// <summary>
-        /// k長
-        /// </summary>
-        private const int C_k長 = 31;
-
         #endregion
 
         #region 内部変数
@@ -74,6 +69,10 @@ namespace Tsumiki.Tests.Core
         [InlineData(31)]
         [InlineData(33)]
         [InlineData(63)]
+        [InlineData(129)]
+        [InlineData(160)]
+        [InlineData(191)]
+        [InlineData(263)]
         public void V_直鎖配列で転がし実装と従来実装が一致する(int p_kmer長)
         {
             this.V_両実装が一致する(p_kmer長, V_生成_乱数配列(3_000, p_乱数種: 801));
@@ -88,6 +87,9 @@ namespace Tsumiki.Tests.Core
         [InlineData(32)]
         [InlineData(33)]
         [InlineData(64)]
+        [InlineData(65)]
+        [InlineData(128)]
+        [InlineData(129)]
         public void V_内部表現の境界で転がし実装と従来実装が一致する(int p_kmer長)
         {
             this.V_両実装が一致する(p_kmer長, V_生成_乱数配列(2_000, p_乱数種: 802));
@@ -96,62 +98,86 @@ namespace Tsumiki.Tests.Core
         /// <summary>
         /// 分岐がある場合、両実装が同じ位置で walk を止めること
         /// </summary>
-        [Fact]
-        public void V_分岐がある場合に転がし実装と従来実装が一致する()
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(97)]
+        [InlineData(191)]
+        [InlineData(263)]
+        public void V_分岐がある場合に転がし実装と従来実装が一致する(int p_kmer長)
         {
             var l_共通 = V_生成_乱数配列(1_000, p_乱数種: 811);
             var l_枝1 = V_生成_乱数配列(800, p_乱数種: 812);
             var l_枝2 = V_生成_乱数配列(800, p_乱数種: 813);
-            this.V_両実装が一致する(31, l_共通 + l_枝1, l_共通 + l_枝2);
+            this.V_両実装が一致する(p_kmer長, l_共通 + l_枝1, l_共通 + l_枝2);
         }
 
         /// <summary>
         /// 反復配列を含む場合
         /// </summary>
-        [Fact]
-        public void V_反復配列を含む場合に転がし実装と従来実装が一致する()
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(97)]
+        [InlineData(191)]
+        [InlineData(263)]
+        public void V_反復配列を含む場合に転がし実装と従来実装が一致する(int p_kmer長)
         {
             var l_先頭配列 = V_生成_乱数配列(800, p_乱数種: 821);
             var l_反復配列 = V_生成_乱数配列(300, p_乱数種: 822);
             var l_中間配列 = V_生成_乱数配列(800, p_乱数種: 823);
             var l_末尾配列 = V_生成_乱数配列(800, p_乱数種: 824);
-            this.V_両実装が一致する(31, l_先頭配列 + l_反復配列 + l_中間配列 + l_反復配列 + l_末尾配列);
+            this.V_両実装が一致する(p_kmer長, l_先頭配列 + l_反復配列 + l_中間配列 + l_反復配列 + l_末尾配列);
         }
 
         /// <summary>
         /// 環状配列
         /// </summary>
-        [Fact]
-        public void V_環状配列で転がし実装と従来実装が一致する()
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(63)]
+        [InlineData(97)]
+        [InlineData(191)]
+        [InlineData(263)]
+        public void V_環状配列で転がし実装と従来実装が一致する(int p_kmer長)
         {
             var l_環 = V_生成_乱数配列(1_500, p_乱数種: 831);
-            var l_配列 = l_環 + l_環[..(C_k長 - 1)];
-            using var l_索引 = this.V_構築_索引(C_k長, l_配列);
+            var l_配列 = l_環 + l_環[..(p_kmer長 - 1)];
+            using var l_索引 = this.V_構築_索引(p_kmer長, l_配列);
             Assert.Empty(l_索引.Get_開始kmer一覧());
-            var l_開始 = l_配列[..C_k長].Select(Util.Get_塩基ID).ToArray();
+            var l_開始 = l_配列[..p_kmer長].Select(Util.Get_塩基ID).ToArray();
             var l_期待 = new UnitigMaker(l_索引).Get_Unitig(l_開始).A_配列;
-            var l_実際 = string.Concat(new UnitigWalk(l_索引, C_k長).Get_塩基列(l_開始, []).Select(Util.Get_塩基文字));
+            var l_実際 = new UnitigWalk(l_索引).Get_走査結果(l_開始).A_配列;
             Assert.Equal(l_期待, l_実際);
         }
 
         /// <summary>
         /// 逆相補側から始めても一致すること (正規形の判定が転がしでも正しいこと)
         /// </summary>
-        [Fact]
-        public void V_逆相補側から始めても転がし実装と従来実装が一致する()
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(191)]
+        [InlineData(263)]
+        public void V_逆相補側から始めても転がし実装と従来実装が一致する(int p_kmer長)
         {
             var l_配列 = V_生成_乱数配列(2_000, p_乱数種: 841);
-            this.V_両実装が一致する(31, l_配列, Util.V_逆相補(l_配列));
+            this.V_両実装が一致する(p_kmer長, l_配列, Util.V_逆相補(l_配列));
         }
 
         /// <summary>
-        /// 内部表現の上限を超える k 長では、扱えないと判定される
+        /// 折り返しを含む配列 (X と X の逆相補を繋いだもの) でも、両実装が同じ位置で walk を止めること
         /// </summary>
-        [Fact]
-        public void V_内部表現の上限を超えるk長では扱えないと判定される()
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(97)]
+        [InlineData(191)]
+        public void V_折り返しを含む配列で転がし実装と従来実装が一致する(int p_kmer長)
         {
-            Assert.True(UnitigWalk.Is対応k長(128));
-            Assert.False(UnitigWalk.Is対応k長(129));
+            var l_半分 = V_生成_乱数配列(700, p_乱数種: 851);
+            this.V_両実装が一致する(p_kmer長, l_半分 + Util.V_逆相補(l_半分));
         }
 
         #endregion
@@ -213,13 +239,14 @@ namespace Tsumiki.Tests.Core
             var l_開始kmer = l_索引.Get_開始kmer一覧();
             Assert.NotEmpty(l_開始kmer);
             var l_従来 = new UnitigMaker(l_索引);
-            var l_転がし = new UnitigWalk(l_索引, p_k長);
-            HashSet<UInt128> l_訪問済み = [];
+            var l_転がし = new UnitigWalk(l_索引);
             foreach (var l_開始 in l_開始kmer)
             {
                 var l_期待 = l_従来.Get_Unitig(l_開始).A_配列;
-                var l_実際 = string.Concat(l_転がし.Get_塩基列(l_開始, l_訪問済み).Select(Util.Get_塩基文字));
-                Assert.Equal(l_期待, l_実際);
+                var l_実際 = l_転がし.Get_走査結果(l_開始);
+                Assert.Equal(l_期待, l_実際.A_配列);
+                var l_塩基列 = Util.V_変換_塩基列(l_期待);
+                Assert.Equal(Enumerable.Range(0, l_期待.Length - p_k長 + 1).Average(i => (double)l_索引.Get_カバレッジ(l_塩基列.AsSpan(i, p_k長))), l_実際.A_平均カバレッジ, 9);
             }
         }
 

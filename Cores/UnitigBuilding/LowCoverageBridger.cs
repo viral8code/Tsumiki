@@ -58,7 +58,7 @@ namespace Tsumiki.Cores.UnitigBuilding
 
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_歩数上限 = C_歩数上限のリード長倍率 * Math.Max(p_リード長 ?? 0, p_k長);
-            var l_行き止まり = p_kmerインデックス.Get_信頼kmer一覧().AsParallel().AsOrdered().WithDegreeOfParallelism(l_スレッド数).SelectMany(x => Get_行き止まりの向き(p_kmerインデックス, x)).ToList();
+            var l_行き止まり = p_kmerインデックス.Get_行き止まり一覧();
             var l_経路群 = l_行き止まり.AsParallel().AsOrdered().WithDegreeOfParallelism(l_スレッド数).Select(x => Get_架橋経路(p_kmerインデックス, x, p_k長, l_歩数上限)).Where(x => x is not null).ToList();
             var l_追加数 = Get_追加数(p_kmerインデックス, l_経路群!);
             Logger.V_出力(メッセージID.低カバレッジ架橋結果, l_経路群.Count, l_行き止まり.Count, l_追加数);
@@ -291,26 +291,6 @@ namespace Tsumiki.Cores.UnitigBuilding
         private static bool Is優勢(ulong p_最多, ulong p_次点)
         {
             return p_次点 == 0UL || p_最多 >= p_次点 * C_優勢とみなす比;
-        }
-
-        /// <summary>
-        /// k-mer の両方の向きのうち、出次数 0 のものを返す
-        /// </summary>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_kmer"></param>
-        /// <returns></returns>
-        private static IEnumerable<byte[]> Get_行き止まりの向き(TrustedKmerIndex p_kmerインデックス, byte[] p_kmer)
-        {
-            if (p_kmerインデックス.Get_出次数(p_kmer) == 0)
-            {
-                yield return p_kmer;
-            }
-
-            var l_逆相補 = Util.V_逆相補(p_kmer).ToArray();
-            if (p_kmerインデックス.Get_出次数(l_逆相補) == 0)
-            {
-                yield return l_逆相補;
-            }
         }
 
         #endregion

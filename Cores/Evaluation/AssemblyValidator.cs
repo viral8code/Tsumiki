@@ -24,28 +24,17 @@ namespace Tsumiki.Cores.Evaluation
         public static 整合性検査結果? Get_検査結果(string p_FASTAパス, TrustedKmerIndex p_kmerインデックス, int p_k長, double p_単一コピー基準値)
         {
             using var l_計測 = new StageTimer($"assembly-validation k={p_k長}");
-            Dictionary<UInt128, int> l_観測 = [];
-            var l_延べ数 = 0L;
-            using (var l_読み込み = new FastaReader(p_FASTAパス))
+            var l_配列群 = FastaReader.Get_全エントリ(p_FASTAパス).Select(static x => x.A_配列).ToList();
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var (l_延べ数, l_集合に無い種類数) = SequenceKmerScanner.V_数える(p_kmerインデックス, l_配列群, l_スレッド数);
+            try
             {
-                while (l_読み込み.Has続き())
-                {
-                    var l_配列 = l_読み込み.Get_次の配列().A_配列;
-                    for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= l_配列.Length; l_配列の位置++)
-                    {
-                        if (!KmerPacking.Is成功_正規化キー(l_配列, l_配列の位置, p_k長, out var l_正規形))
-                        {
-                            continue;
-                        }
-
-                        l_観測[l_正規形] = l_観測.GetValueOrDefault(l_正規形) + 1;
-                        l_延べ数++;
-                    }
-                }
+                return Get_集計(p_kmerインデックス, l_延べ数, l_集合に無い種類数, p_単一コピー基準値);
             }
-
-            var (l_信頼kmer数, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数) = p_kmerインデックス.Get_信頼kmer一覧().AsParallel().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Aggregate(() => (0L, 0L, 0L, 0L), (l_途中, l_kmer) => Get_突き合わせた集計(l_途中, l_kmer, l_観測, p_kmerインデックス, p_単一コピー基準値), (l_左, l_右) => (l_左.Item1 + l_右.Item1, l_左.Item2 + l_右.Item2, l_左.Item3 + l_右.Item3, l_左.Item4 + l_右.Item4), l_合計 => l_合計);
-            return new 整合性検査結果(l_信頼kmer数, l_延べ数, l_観測.Count, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数);
+            finally
+            {
+                SequenceKmerScanner.V_戻す_数(p_kmerインデックス, l_配列群, l_スレッド数);
+            }
         }
 
         /// <summary>
@@ -70,31 +59,37 @@ namespace Tsumiki.Cores.Evaluation
         #region 内部メソッド
 
         /// <summary>
-        /// 信頼できる k-mer 1 つをアセンブリ内の出現数と突き合わせ、途中の集計 (信頼 k-mer 数・取りこぼし数・出しすぎ種類数・余分な延べ数) に足す
+        /// 信頼できる k-mer ごとに、アセンブリに出た数を、カバレッジから見積もったコピー数と突き合わせる
         /// </summary>
-        /// <param name="p_途中">ここまでの集計</param>
-        /// <param name="p_kmer">信頼できる k-mer</param>
-        /// <param name="p_観測">アセンブリ内の正規化キーごとの出現数</param>
-        /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
+        /// <param name="p_kmerインデックス">アセンブリの k-mer を数えた集合</param>
+        /// <param name="p_延べ数">アセンブリの k-mer の延べ数</param>
+        /// <param name="p_集合に無い種類数">アセンブリの k-mer のうち、信頼できる k-mer 集合に無いものの種類数</param>
         /// <param name="p_単一コピー基準値">その k-mer が何回現れてよいかをカバレッジから見積もるための基準値</param>
-        /// <returns>足した後の集計</returns>
-        private static (long, long, long, long) Get_突き合わせた集計((long, long, long, long) p_途中, byte[] p_kmer, Dictionary<UInt128, int> p_観測, TrustedKmerIndex p_kmerインデックス, double p_単一コピー基準値)
+        /// <returns>自己検査の結果</returns>
+        private static 整合性検査結果 Get_集計(TrustedKmerIndex p_kmerインデックス, long p_延べ数, long p_集合に無い種類数, double p_単一コピー基準値)
         {
-            var (l_信頼kmer数, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数) = p_途中;
-            l_信頼kmer数++;
-            var l_出現数 = p_観測.GetValueOrDefault(KmerPacking.Get_正規化キー(p_kmer));
-            if (l_出現数 == 0)
+            var l_信頼kmer数 = 0L;
+            var l_取りこぼし数 = 0L;
+            var l_出しすぎ種類数 = 0L;
+            var l_余分な延べ数 = 0L;
+            foreach (var (l_カバレッジ, l_出現数) in p_kmerインデックス.Get_カバレッジと配列の数一覧())
             {
-                return (l_信頼kmer数, l_取りこぼし数 + 1L, l_出しすぎ種類数, l_余分な延べ数);
+                l_信頼kmer数++;
+                if (l_出現数 == 0L)
+                {
+                    l_取りこぼし数++;
+                    continue;
+                }
+
+                var l_期待コピー数 = p_単一コピー基準値 <= 0D ? long.MaxValue : Math.Max(1, (int)Math.Round(l_カバレッジ / p_単一コピー基準値));
+                if (l_出現数 > l_期待コピー数)
+                {
+                    l_出しすぎ種類数++;
+                    l_余分な延べ数 += l_出現数 - l_期待コピー数;
+                }
             }
 
-            if (p_単一コピー基準値 <= 0D)
-            {
-                return (l_信頼kmer数, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数);
-            }
-
-            var l_期待コピー数 = Math.Max(1, (int)Math.Round(p_kmerインデックス.Get_カバレッジ(p_kmer) / p_単一コピー基準値));
-            return l_出現数 > l_期待コピー数 ? (l_信頼kmer数, l_取りこぼし数, l_出しすぎ種類数 + 1L, l_余分な延べ数 + l_出現数 - l_期待コピー数) : (l_信頼kmer数, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数);
+            return new 整合性検査結果(l_信頼kmer数, p_延べ数, l_信頼kmer数 - l_取りこぼし数 + p_集合に無い種類数, l_取りこぼし数, l_出しすぎ種類数, l_余分な延べ数);
         }
 
         #endregion

@@ -183,7 +183,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.リードのマッピング開始);
             var l_contig構築 = new ContigMaker(l_unitigパス);
             var l_unitig長 = l_unitig配列.ToDictionary(x => x.Key, x => x.Value.Length);
-            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_kmerインデックス, l_unitig配列, p_k長);
+            var l_カバレッジ = CopyNumberEstimator.Get_カバレッジ(l_kmerインデックス, l_unitig配列);
             var l_グラフ = l_contig構築.Get_グラフ();
             var l_コピー数推定 = CopyNumberEstimator.Get_推定結果(l_カバレッジ, l_unitig長, l_グラフ);
             CopyNumberEstimator.V_出力_推定結果(l_コピー数推定, l_unitig長);
@@ -669,14 +669,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns></returns>
         private static 引き継ぎ配列 Get_引き継ぎ配列(string p_配列, TrustedKmerIndex p_kmerインデックス, int p_k長)
         {
-            var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
-            var l_カバレッジ = new int[p_配列.Length - p_k長 + 1];
-            for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
-            {
-                l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
-            }
-
-            return new 引き継ぎ配列(p_配列, l_カバレッジ, p_k長);
+            return new 引き継ぎ配列(p_配列, SequenceKmerScanner.Get_カバレッジ列(p_kmerインデックス, p_配列), p_k長);
         }
 
         /// <summary>

@@ -66,29 +66,15 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// </summary>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_unitig配列"></param>
-        /// <param name="p_k長"></param>
         /// <returns></returns>
-        public static Dictionary<int, double> Get_カバレッジ(TrustedKmerIndex p_kmerインデックス, IReadOnlyDictionary<int, string> p_unitig配列, int p_k長)
+        public static Dictionary<int, double> Get_カバレッジ(TrustedKmerIndex p_kmerインデックス, IReadOnlyDictionary<int, string> p_unitig配列)
         {
-            Dictionary<int, double> l_カバレッジ = [];
-            foreach (var (l_ID, l_配列) in p_unitig配列)
+            var l_ID群 = p_unitig配列.Keys.ToArray();
+            var l_平均群 = SequenceKmerScanner.Get_平均カバレッジ群(p_kmerインデックス, [.. l_ID群.Select(x => p_unitig配列[x])], Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数));
+            Dictionary<int, double> l_カバレッジ = new(l_ID群.Length);
+            for (var l_番号 = 0; l_番号 < l_ID群.Length; l_番号++)
             {
-                if (l_配列.Length < p_k長)
-                {
-                    l_カバレッジ[l_ID] = 0D;
-                    continue;
-                }
-
-                var l_塩基列 = Util.V_変換_塩基列(l_配列);
-                var l_合計 = 0UL;
-                var l_件数 = 0;
-                for (var l_塩基列の位置 = 0; l_塩基列の位置 + p_k長 <= l_塩基列.Length; l_塩基列の位置++)
-                {
-                    l_合計 += p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長));
-                    l_件数++;
-                }
-
-                l_カバレッジ[l_ID] = l_件数 == 0 ? 0D : (double)l_合計 / l_件数;
+                l_カバレッジ[l_ID群[l_番号]] = l_平均群[l_番号];
             }
 
             return l_カバレッジ;

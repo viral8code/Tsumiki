@@ -445,14 +445,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>次の k へ渡す引き継ぎ配列</returns>
         private static 引き継ぎ配列 Get_引き継ぎ配列(string p_配列, TrustedKmerIndex p_kmerインデックス, int p_k長)
         {
-            var l_塩基列 = p_配列.Select(Util.Get_塩基ID).ToArray();
-            var l_カバレッジ = new int[p_配列.Length - p_k長 + 1];
-            for (var l_カバレッジの番号 = 0; l_カバレッジの番号 < l_カバレッジ.Length; l_カバレッジの番号++)
-            {
-                l_カバレッジ[l_カバレッジの番号] = (int)Math.Min(int.MaxValue, p_kmerインデックス.Get_カバレッジ(l_塩基列.AsSpan(l_カバレッジの番号, p_k長)));
-            }
-
-            return new 引き継ぎ配列(p_配列, l_カバレッジ, p_k長);
+            return new 引き継ぎ配列(p_配列, SequenceKmerScanner.Get_カバレッジ列(p_kmerインデックス, p_配列), p_k長);
         }
 
         #endregion
