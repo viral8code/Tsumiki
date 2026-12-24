@@ -347,12 +347,12 @@ namespace Tsumiki.Cores.Scaffolding
             var l_ふるい = new ブルームフィルタ((long)p_kmer数 * C_種のふるいの余裕);
             foreach (var l_配列 in p_配列群)
             {
-                var l_窓 = new RollingKmer(p_種長);
+                var l_窓 = new SmallRollingKmer(p_種長);
                 foreach (var l_塩基 in l_配列)
                 {
                     if (l_窓.Is成功_追加(l_塩基, out var l_キー))
                     {
-                        l_ふるい.V_追加(ブルームフィルタ.Get_混合((ulong)l_キー.A_下位));
+                        l_ふるい.V_追加(ブルームフィルタ.Get_混合(l_キー));
                     }
                 }
             }
@@ -369,10 +369,10 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>当たる種が無ければ、まれに誤って true</returns>
         private static bool Has種の候補(string p_リード, ブルームフィルタ p_種のふるい, int p_種長)
         {
-            var l_窓 = new RollingKmer(p_種長);
+            var l_窓 = new SmallRollingKmer(p_種長);
             foreach (var l_塩基 in p_リード)
             {
-                if (l_窓.Is成功_追加(l_塩基, out var l_キー) && p_種のふるい.Has候補(ブルームフィルタ.Get_混合((ulong)l_キー.A_下位)))
+                if (l_窓.Is成功_追加(l_塩基, out var l_キー) && p_種のふるい.Has候補(ブルームフィルタ.Get_混合(l_キー)))
                 {
                     return true;
                 }

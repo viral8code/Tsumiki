@@ -812,7 +812,7 @@ namespace Tsumiki.Utilities
                     }
                     else
                     {
-                        var l_キー = new KmerKey(Get_復元_塩基列(l_パック済み, l_k長)).Get_正規形();
+                        var l_キー = Get_読み替え_大(l_パック済み, l_k長);
                         (l_Is採用 ? l_採用_大 : l_控え_大).Add((l_キー, l_出現回数));
                     }
                 });
@@ -1297,7 +1297,26 @@ namespace Tsumiki.Utilities
                 return (0, l_値 < l_逆 ? l_値 : l_逆);
             }
 
-            return Get_正規形_長(Get_復元_長(Get_読み替え_長(p_パック済み, p_余りビット), p_k長));
+            var l_長い値 = Get_読み替え_長(p_パック済み, p_余りビット);
+            var l_長い逆 = Get_逆相補_長(l_長い値, p_k長);
+            return l_長い値.A_上位 < l_長い逆.A_上位 || (l_長い値.A_上位 == l_長い逆.A_上位 && l_長い値.A_下位 <= l_長い逆.A_下位) ? l_長い値 : l_長い逆;
+        }
+
+        /// <summary>
+        /// ファイル上のパック済みバイト列を、語の並びの鍵に読み替える (k &gt; 128、登録するときに正規形にしてある)
+        /// </summary>
+        /// <param name="p_パック済み"></param>
+        /// <param name="p_k長"></param>
+        /// <returns></returns>
+        private static KmerKey Get_読み替え_大(ReadOnlySpan<byte> p_パック済み, int p_k長)
+        {
+            var l_語群 = new ulong[(p_k長 + 31) >> 5];
+            for (var l_位置 = 0; l_位置 < p_パック済み.Length; l_位置++)
+            {
+                l_語群[l_位置 >> 3] |= (ulong)p_パック済み[l_位置] << (56 - ((l_位置 & 7) << 3));
+            }
+
+            return new KmerKey(p_k長, l_語群);
         }
 
         /// <summary>
@@ -1417,25 +1436,6 @@ namespace Tsumiki.Utilities
             }
 
             return l_ハッシュ;
-        }
-
-        /// <summary>
-        /// パック済みバイト列から塩基 ID 列を復元する (k &gt; 128 の経路用)
-        /// </summary>
-        /// <param name="p_パック済み"></param>
-        /// <param name="p_k長"></param>
-        /// <returns></returns>
-        private static byte[] Get_復元_塩基列(ReadOnlySpan<byte> p_パック済み, int p_k長)
-        {
-            var l_塩基列 = new byte[p_k長];
-            for (var l_位置 = 0; l_位置 < p_k長; l_位置++)
-            {
-                var l_バイト = p_パック済み[l_位置 / 4];
-                var l_ずらし = 6 - (2 * (l_位置 % 4));
-                l_塩基列[l_位置] = (byte)(((l_バイト >> l_ずらし) & 3) + 1);
-            }
-
-            return l_塩基列;
         }
 
         /// <summary>

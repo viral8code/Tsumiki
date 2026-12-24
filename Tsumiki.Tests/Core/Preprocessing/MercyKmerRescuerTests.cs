@@ -2,6 +2,7 @@
 using Tsumiki.Cores.Preprocessing;
 using Tsumiki.Core;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Core
@@ -218,6 +219,38 @@ namespace Tsumiki.Tests.Core
             {
                 Assert.True(Haskmer(l_インデックス, l_配列, C_長いkの穴の開始 + l_位置, p_k長), $"穴の窓 {l_位置} が救済されていない");
             }
+        }
+
+        /// <summary>
+        /// 行き止まりの k-mer を含むリードの見分けが、窓を 1 つずつ比べた結果と同じになる (N を含むリード、逆鎖、短いリードも)
+        /// </summary>
+        /// <param name="p_k長"></param>
+        [Theory]
+        [InlineData(9)]
+        [InlineData(13)]
+        [InlineData(21)]
+        [InlineData(55)]
+        [InlineData(97)]
+        [InlineData(191)]
+        public void Is含む_窓を1つずつ比べた結果と同じ(int p_k長)
+        {
+            var l_乱数 = new Random(p_k長);
+            var l_配列 = Get_乱数配列(6_000, p_k長);
+            var l_行き止まり群 = Enumerable.Range(0, 12).Select(_ => l_配列.Substring(l_乱数.Next(l_配列.Length - p_k長), p_k長)).Select((x, i) => i % 2 == 0 ? x : Util.V_逆相補(x)).ToList();
+            var l_集合 = new 行き止まりの集合([.. l_行き止まり群.Select(Util.V_変換_塩基列)], p_k長);
+            var l_両向き = l_行き止まり群.SelectMany(static x => new[] { x, Util.V_逆相補(x) }).ToHashSet();
+            var l_含む数 = 0;
+            for (var l_回 = 0; l_回 < 800; l_回++)
+            {
+                var l_長さ = l_乱数.Next(p_k長 - 1, p_k長 + 80);
+                var l_リード = l_配列.Substring(l_乱数.Next(l_配列.Length - l_長さ), l_長さ);
+                l_リード = l_回 % 5 == 0 ? l_リード[..(l_長さ / 2)] + "N" + l_リード[((l_長さ / 2) + 1)..] : l_回 % 3 == 0 ? Util.V_逆相補(l_リード) : l_リード;
+                var l_期待 = l_リード.Length >= p_k長 + 2 && Enumerable.Range(0, l_リード.Length - p_k長 + 1).Any(i => l_両向き.Contains(l_リード.Substring(i, p_k長)));
+                Assert.Equal(l_期待, l_集合.Is含む(l_リード));
+                l_含む数 += l_期待 ? 1 : 0;
+            }
+
+            Assert.InRange(l_含む数, 5, 795);
         }
 
         /// <summary>
