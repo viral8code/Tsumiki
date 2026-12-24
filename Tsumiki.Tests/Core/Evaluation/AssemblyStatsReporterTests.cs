@@ -101,6 +101,20 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 大文字・小文字・N・ほかの曖昧塩基を混ぜた配列でも、GC 率が 1 文字ずつ数えた値と同じ
+        /// </summary>
+        [Fact]
+        public void V_GC率は1文字ずつ数えた値と同じ()
+        {
+            var l_乱数 = new Random(25);
+            var l_配列群 = Enumerable.Range(0, 40).Select(x => string.Concat(Enumerable.Range(0, 37 * x).Select(_ => "ACGTacgtNnRYSK"[l_乱数.Next(14)]))).ToArray();
+            var l_数える文字 = string.Concat(l_配列群).Where(static x => x is not ('N' or 'n')).ToArray();
+            var l_統計 = AssemblyStatsReporter.Get_統計(l_配列群);
+            Assert.Equal(100D * l_数える文字.Count(static x => x is 'G' or 'g' or 'C' or 'c') / l_数える文字.Length, l_統計.A_GC率);
+            Assert.Equal(l_配列群.Sum(static x => (long)x.Length), l_統計.A_総延長);
+        }
+
+        /// <summary>
         /// N の連続で分けた断片だけから contig N50 を求めることを確かめる
         /// </summary>
         [Fact]

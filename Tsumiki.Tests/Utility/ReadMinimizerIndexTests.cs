@@ -213,6 +213,34 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 続く塩基ごとの数が、その塩基を足した配列を総当たりで数えた数と一致する (逆鎖・反復・リードの端・N を含むリード・G の連なり・逆相補が自分と同じ配列)
+        /// </summary>
+        /// <param name="p_窓の種数"></param>
+        [Theory]
+        [InlineData(17)]
+        [InlineData(ReadMinimizerIndex.C_窓の種数)]
+        public void V_続く塩基の数は塩基を足して総当たりで数えた数と一致する(int p_窓の種数)
+        {
+            var (l_リード群, l_調べる, _) = Get_照合データ(33, 0.01, 45);
+            var (l_G_リード群, l_G_問い合わせ群) = Get_G_の連なりのデータ(34);
+            var l_半分 = l_調べる.First(static x => x.Length >= 45)[..30];
+            var l_回文 = l_半分 + Get_逆相補(l_半分);
+            string[] l_全リード群 = [.. l_リード群, .. l_G_リード群, "ACGTT" + l_回文 + "GAT", l_回文 + "G", "T" + l_回文];
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_全リード群, p_窓の種数);
+            var l_数えた = 0;
+            foreach (var l_配列 in l_調べる.Take(400).Concat(l_G_問い合わせ群).Concat(l_G_問い合わせ群.Select(static x => x[..^3])).Append(l_回文))
+            {
+                var l_期待 = Consts.塩基文字.Select(x => Get_総当たりの数([.. l_全リード群], l_配列 + x)).ToArray();
+                Assert.Equal(l_期待, l_索引.Get_続く塩基の数(l_配列));
+                Assert.Equal(l_期待, Consts.塩基文字.Select(x => l_索引.Get_出現数(l_配列 + x, int.MaxValue)));
+                l_数えた += l_期待.Count(static x => x > 0);
+            }
+
+            Assert.True(l_数えた > 300);
+            Assert.True(l_索引.Get_続く塩基の数(l_回文).Sum() >= 4);
+        }
+
+        /// <summary>
         /// 最初の窓の種の束が C_窓を替える束の大きさ を超える問い合わせ (G が 45 続いたあとに 20 塩基) も、Get_出現数・Has出現 がリードを総当たりで数えた数と一致する<br/>
         /// リードは、末尾に G が 60〜110 続く 300 本 (G の 15-mer の束が 4,096 項目を超える) と、問い合わせを 0〜5 本ずつ両方の向きで含む 160 本
         /// </summary>

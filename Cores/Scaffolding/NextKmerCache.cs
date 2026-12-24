@@ -37,6 +37,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private readonly ConcurrentDictionary<string, (string A_kmer, int A_数)[]> _数えた続き = [];
 
+        /// <summary>
+        /// 覚えた k-mer の数
+        /// </summary>
+        private int _覚えた数;
+
         #endregion
 
         #region 公開メソッド
@@ -62,10 +67,10 @@ namespace Tsumiki.Cores.Scaffolding
         {
             if (!this._数えた続き.TryGetValue(p_kmer, out var l_続き群))
             {
-                l_続き群 = [.. Consts.塩基文字.ToArray().Select(x => string.Concat(p_kmer.AsSpan(1), [x])).Select(x => (A_kmer: x, A_数: p_索引.Get_出現数(x, C_出現数の上限))).Where(static x => x.A_数 > 0)];
-                if (this._数えた続き.Count < C_覚える数の上限)
+                l_続き群 = [.. p_索引.Get_続く塩基の数(p_kmer.AsSpan(1)).Select((x, i) => (A_塩基: Consts.塩基文字[i], A_数: Math.Min(x, C_出現数の上限))).Where(static x => x.A_数 > 0).Select(x => (string.Concat(p_kmer.AsSpan(1), [x.A_塩基]), x.A_数))];
+                if (Volatile.Read(ref this._覚えた数) < C_覚える数の上限 && this._数えた続き.TryAdd(p_kmer, l_続き群))
                 {
-                    _ = this._数えた続き.TryAdd(p_kmer, l_続き群);
+                    _ = Interlocked.Increment(ref this._覚えた数);
                 }
             }
 

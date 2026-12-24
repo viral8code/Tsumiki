@@ -51,19 +51,8 @@ namespace Tsumiki.Cores.Evaluation
             {
                 l_長さ一覧.Add(l_配列.Length);
                 l_総延長 += l_配列.Length;
-                foreach (var l_文字 in l_配列)
-                {
-                    if (l_文字 is 'N' or 'n')
-                    {
-                        continue;
-                    }
-
-                    l_塩基数++;
-                    if (l_文字 is 'G' or 'g' or 'C' or 'c')
-                    {
-                        l_GC数++;
-                    }
-                }
+                l_塩基数 += l_配列.Length - l_配列.AsSpan().Count('N') - l_配列.AsSpan().Count('n');
+                l_GC数 += (long)l_配列.AsSpan().Count('G') + l_配列.AsSpan().Count('g') + l_配列.AsSpan().Count('C') + l_配列.AsSpan().Count('c');
             }
 
             if (l_長さ一覧.Count == 0)
@@ -128,11 +117,12 @@ namespace Tsumiki.Cores.Evaluation
                 return;
             }
 
-            var l_統計 = Get_統計_FASTA(p_FASTAパス);
+            var l_配列群 = Get_配列群(p_FASTAパス).ToList();
+            var l_統計 = Get_統計(l_配列群);
             Logger.V_出力(メッセージID.統計, p_ラベル, l_統計);
-            var l_絞り込み統計 = Get_統計(Get_配列群(p_FASTAパス).Where(x => x.Length >= C_比較用の最小長));
+            var l_絞り込み統計 = Get_統計(l_配列群.Where(x => x.Length >= C_比較用の最小長));
             Logger.V_出力(メッセージID.統計_長さで絞り込み, p_ラベル, C_比較用の最小長, l_絞り込み統計);
-            var l_N分割統計 = Get_N分割統計(Get_配列群(p_FASTAパス), C_比較用の最小長);
+            var l_N分割統計 = Get_N分割統計(l_配列群, C_比較用の最小長);
             Logger.V_出力_そのまま($"[Stats] {p_ラベル} (N-split, >= {C_比較用の最小長}bp): {l_N分割統計}");
             Logger.V_出力_画面だけ(Get_画面の統計行($"{p_ラベル} (>={C_比較用の最小長}bp)", l_絞り込み統計));
             if (l_N分割統計 != l_絞り込み統計)

@@ -289,26 +289,28 @@ namespace Tsumiki.Utilities
         /// <returns>出てくる箇所の数 (上限で頭打ち)</returns>
         public int Get_出現数(ReadOnlySpan<char> p_配列, int p_上限)
         {
-            if (p_配列.Length < this.A_最短の問い合わせ長)
-            {
-                throw new ArgumentException($"配列は {this.A_最短の問い合わせ長} 塩基以上が要る");
-            }
+            return this.Get_出現場所群_小さい束で(p_配列, p_上限).Count;
+        }
 
-            Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
-            Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
-            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+        /// <summary>
+        /// 配列がリードかその逆相補に出てくる箇所ごとに、リードで配列の次に続く塩基を種類ごとに数える (リードの端で終わる箇所は数えない)
+        /// </summary>
+        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上、A・C・G・T だけ)</param>
+        /// <returns>A・C・G・T の順の数 (その塩基を足した配列の出現数と同じ)</returns>
+        public int[] Get_続く塩基の数(ReadOnlySpan<char> p_配列)
+        {
+            var l_数群 = new int[C_塩基の並び.Length];
+            foreach (var (l_開始, l_Is逆鎖) in this.Get_出現場所群_小さい束で(p_配列, int.MaxValue))
             {
-                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
-                if (l_値 < 0L)
+                var l_位置 = l_Is逆鎖 ? l_開始 - 1L : l_開始 + p_配列.Length;
+                if (l_位置 >= 0L && l_位置 < this.A_塩基数 && !this.Is区間の末尾(l_Is逆鎖 ? l_位置 : l_位置 - 1L))
                 {
-                    return 0;
+                    var l_値 = Get_文字(this._語, l_位置);
+                    l_数群[l_Is逆鎖 ? C_塩基の並び.Length - 1 - l_値 : l_値]++;
                 }
-
-                l_正準値[l_窓の種] = (uint)l_値;
-                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
             }
 
-            return this.Get_出現場所群_束を選んで(p_配列, l_ハッシュ, l_正準値, p_上限).Count;
+            return l_数群;
         }
 
         /// <summary>
@@ -418,6 +420,36 @@ namespace Tsumiki.Utilities
 
             var (l_最小, l_種) = Get_最小の種(l_ハッシュ, l_正準値);
             return this.Get_出現場所群_束から(p_配列, l_ハッシュ, l_最小, l_種, Get_下限(this._種, l_種), 0, p_上限);
+        }
+
+        /// <summary>
+        /// 配列がリードかその逆相補に出てくる場所を、照らす束がいちばん小さい窓を選んで、上限まで集める
+        /// </summary>
+        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上)</param>
+        /// <param name="p_上限">ここまで集めたら打ち切る</param>
+        /// <returns>(詰めた配列上の始まり, 逆相補で出てきたか) 、窓に A・C・G・T でない文字があれば空</returns>
+        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_小さい束で(ReadOnlySpan<char> p_配列, int p_上限)
+        {
+            if (p_配列.Length < this.A_最短の問い合わせ長)
+            {
+                throw new ArgumentException($"配列は {this.A_最短の問い合わせ長} 塩基以上が要る");
+            }
+
+            Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
+            Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
+            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+            {
+                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
+                if (l_値 < 0L)
+                {
+                    return [];
+                }
+
+                l_正準値[l_窓の種] = (uint)l_値;
+                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
+            }
+
+            return this.Get_出現場所群_束を選んで(p_配列, l_ハッシュ, l_正準値, p_上限);
         }
 
         /// <summary>
