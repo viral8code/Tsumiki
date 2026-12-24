@@ -38,6 +38,11 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_局所リード選択の乱数種 = 20_260_914;
 
         /// <summary>
+        /// 種のふるいを、k-mer の種類数の何倍の種が入る大きさにするか (リード 1 本で 100 回以上引くので、誤って残る割合を下げる)
+        /// </summary>
+        private const int C_種のふるいの余裕 = 3;
+
+        /// <summary>
         /// 近傍 thread 拡張回収の reservoir sampling に使う乱数のシード値
         /// </summary>
         private const int C_近傍拡張の乱数シード値 = 20_260_915;
@@ -70,23 +75,8 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_アンカー索引 = Get_アンカー索引(l_ギャップ一覧, p_k長);
             var l_種長 = Math.Min(31, p_k長);
-            HashSet<ulong> l_種集合 = [];
-            foreach (var l_ギャップ in l_ギャップ一覧)
-            {
-                foreach (var l_アンカー in new[] { l_ギャップ.A_左アンカー, l_ギャップ.A_右アンカー, })
-                {
-                    var l_窓 = new RollingKmer(l_種長);
-                    foreach (var l_塩基 in l_アンカー)
-                    {
-                        if (l_窓.Is成功_追加(l_塩基, out var l_キー))
-                        {
-                            _ = l_種集合.Add((ulong)l_キー.A_下位);
-                        }
-                    }
-                }
-            }
-
-            var l_局所リード = Get_局所リード(l_アンカー索引, p_ライブラリ群, p_k長, l_ギャップ一覧.Count, l_種集合, l_種長);
+            var l_種のふるい = Get_種のふるい(l_ギャップ一覧.SelectMany(static x => new[] { x.A_左アンカー, x.A_右アンカー }), l_アンカー索引.A_キー数, l_種長);
+            var l_局所リード = Get_局所リード(l_アンカー索引, p_ライブラリ群, p_k長, l_ギャップ一覧.Count, l_種のふるい, l_種長);
             var l_結果 = new string?[l_ギャップ一覧.Count];
             var l_判定群 = new ギャップ充填判定?[l_ギャップ一覧.Count];
             var l_並列設定 = new ParallelOptions
@@ -184,11 +174,11 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_集合 = new LocalKmerSet(p_k長);
-            V_登録_全kmer(l_集合, p_ギャップ.A_左アンカー, p_k長);
-            V_登録_全kmer(l_集合, p_ギャップ.A_右アンカー, p_k長);
+            l_集合.V_登録_配列(p_ギャップ.A_左アンカー);
+            l_集合.V_登録_配列(p_ギャップ.A_右アンカー);
             foreach (var l_証拠 in p_局所リード)
             {
-                V_登録_全kmer(l_集合, l_証拠.A_配列, p_k長);
+                l_集合.V_登録_配列(l_証拠.A_配列);
             }
 
             var l_左のkmer = Get_kmerバイト列(p_ギャップ.A_左アンカー, p_ギャップ.A_左アンカー.Length - p_k長, p_k長);
@@ -209,7 +199,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// リードがアンカーと短い完全一致キーを共有するか調べる
         /// </summary>
         /// <param name="p_リード">リードの配列</param>
-        /// <param name="p_種集合">アンカーの正準キー集合</param>
+        /// <param name="p_種のふるい">アンカーの正準キー集合</param>
         /// <param name="p_種長">キーの長さ</param>
         /// <returns>候補になれば true</returns>
         public static bool Has種一致(string p_リード, HashSet<ulong> p_種集合, int p_種長)
@@ -237,7 +227,7 @@ namespace Tsumiki.Cores.Scaffolding
         public static string? Get_適応kの局所結果(局所ギャップ p_ギャップ, List<読取証拠> p_局所リード, int p_k長, out ギャップ充填判定 p_判定, int p_長さの余裕幅 = Consts.ギャップ充填の長さの余裕幅)
         {
             var l_異なるリード = p_局所リード.DistinctBy(x => x.A_配列, StringComparer.Ordinal).ToList();
-            var l_経路 = Get_固定kの局所結果(p_ギャップ, p_局所リード, p_k長, out p_判定, p_長さの余裕幅);
+            var l_経路 = Get_固定kの局所結果(p_ギャップ, l_異なるリード, p_k長, out p_判定, p_長さの余裕幅);
             if (l_経路 is not null && Has経路支持(p_ギャップ, l_経路, l_異なるリード, p_k長))
             {
                 return l_経路;
@@ -346,6 +336,52 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 配列の種を入れたふるいを作る
+        /// </summary>
+        /// <param name="p_配列群">種を取る配列</param>
+        /// <param name="p_kmer数">同じ配列の k-mer の種類数、種の種類数の目安に使う</param>
+        /// <param name="p_種長">種の長さ (32 以下)</param>
+        /// <returns></returns>
+        private static ブルームフィルタ Get_種のふるい(IEnumerable<string> p_配列群, int p_kmer数, int p_種長)
+        {
+            var l_ふるい = new ブルームフィルタ((long)p_kmer数 * C_種のふるいの余裕);
+            foreach (var l_配列 in p_配列群)
+            {
+                var l_窓 = new RollingKmer(p_種長);
+                foreach (var l_塩基 in l_配列)
+                {
+                    if (l_窓.Is成功_追加(l_塩基, out var l_キー))
+                    {
+                        l_ふるい.V_追加(ブルームフィルタ.Get_混合((ulong)l_キー.A_下位));
+                    }
+                }
+            }
+
+            return l_ふるい;
+        }
+
+        /// <summary>
+        /// リードの種のいずれかが、ふるいに残るか
+        /// </summary>
+        /// <param name="p_リード">リードの配列</param>
+        /// <param name="p_種のふるい"></param>
+        /// <param name="p_種長">種の長さ (32 以下)</param>
+        /// <returns>当たる種が無ければ、まれに誤って true</returns>
+        private static bool Has種の候補(string p_リード, ブルームフィルタ p_種のふるい, int p_種長)
+        {
+            var l_窓 = new RollingKmer(p_種長);
+            foreach (var l_塩基 in p_リード)
+            {
+                if (l_窓.Is成功_追加(l_塩基, out var l_キー) && p_種のふるい.Has候補(ブルームフィルタ.Get_混合((ulong)l_キー.A_下位)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// 全ギャップの左右アンカーから k-mer 索引を作る
         /// </summary>
         /// <param name="p_ギャップ一覧"></param>
@@ -364,36 +400,16 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// 指定した範囲に曖昧塩基が含まれるか
-        /// </summary>
-        /// <param name="p_配列">元の配列</param>
-        /// <param name="p_開始">調べ始める位置</param>
-        /// <param name="p_長さ">調べる長さ</param>
-        /// <returns>含まれれば true</returns>
-        private static bool Has曖昧塩基(string p_配列, int p_開始, int p_長さ)
-        {
-            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
-            {
-                if (Util.Is曖昧塩基(p_配列[p_開始 + l_位置]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// 生リードを 1 回走査し、アンカーに触れたリードをギャップごとに集める
         /// </summary>
         /// <param name="p_アンカー索引"></param>
         /// <param name="p_ライブラリ群">ライブラリごとのリードの組</param>
         /// <param name="p_k長"></param>
         /// <param name="p_ギャップ数"></param>
-        /// <param name="p_種集合">アンカー内の短い正準キー</param>
+        /// <param name="p_種のふるい">アンカー内の短い正準キー</param>
         /// <param name="p_種長">種の長さ</param>
         /// <returns></returns>
-        private static List<読取証拠>[] Get_局所リード(ギャップkmer索引 p_アンカー索引, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_k長, int p_ギャップ数, HashSet<ulong> p_種集合, int p_種長)
+        private static List<読取証拠>[] Get_局所リード(ギャップkmer索引 p_アンカー索引, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_k長, int p_ギャップ数, ブルームフィルタ p_種のふるい, int p_種長)
         {
             var l_局所リード = new List<読取証拠>[p_ギャップ数];
             for (var l_ギャップ = 0; l_ギャップ < p_ギャップ数; l_ギャップ++)
@@ -407,7 +423,7 @@ namespace Tsumiki.Cores.Scaffolding
             {
                 if (!string.IsNullOrWhiteSpace(l_順リードのパス) && !string.IsNullOrWhiteSpace(l_逆リードのパス) && 中間データ置き場.Is存在(l_順リードのパス) && 中間データ置き場.Is存在(l_逆リードのパス))
                 {
-                    foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, p_アンカー索引, p_k長, p_種集合, p_種長))
+                    foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, p_アンカー索引, p_k長, p_種のふるい, p_種長))
                     {
                         if (l_一致1.Count == 0 && l_一致2.Count == 0)
                         {
@@ -461,7 +477,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                         foreach (var l_リード in FastqReader.Get_生リード列(l_パス))
                         {
-                            V_追加_局所リード(l_局所リード, l_遭遇数, l_乱数, Get_一致するギャップ_候補選別付き(p_アンカー索引, l_リード, p_k長, p_種集合, p_種長), new 読取証拠(l_リード, string.Empty));
+                            V_追加_局所リード(l_局所リード, l_遭遇数, l_乱数, Get_一致するギャップ_候補選別付き(p_アンカー索引, l_リード, p_k長, p_種のふるい, p_種長), new 読取証拠(l_リード, string.Empty));
                         }
                     }
                 }
@@ -481,20 +497,11 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_拡張索引 = new ギャップkmer索引(p_k長);
             var l_種長 = Math.Min(31, p_k長);
-            HashSet<ulong> l_種集合 = [];
             for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
                 foreach (var l_証拠 in p_局所リード[p_未解決gap[l_未解決gapの番号]])
                 {
                     l_拡張索引.V_登録_配列(l_証拠.A_配列, l_未解決gapの番号);
-                    var l_窓 = new RollingKmer(l_種長);
-                    foreach (var l_塩基 in l_証拠.A_配列)
-                    {
-                        if (l_窓.Is成功_追加(l_塩基, out var l_キー))
-                        {
-                            _ = l_種集合.Add((ulong)l_キー.A_下位);
-                        }
-                    }
                 }
             }
 
@@ -503,6 +510,7 @@ namespace Tsumiki.Cores.Scaffolding
                 return;
             }
 
+            var l_種のふるい = Get_種のふるい(p_未解決gap.SelectMany(x => p_局所リード[x]).Select(static x => x.A_配列), l_拡張索引.A_キー数, l_種長);
             var l_拡張プール = new List<読取証拠>[p_未解決gap.Count];
             for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
@@ -515,7 +523,7 @@ namespace Tsumiki.Cores.Scaffolding
             {
                 if (!string.IsNullOrWhiteSpace(l_順リードのパス) && !string.IsNullOrWhiteSpace(l_逆リードのパス) && 中間データ置き場.Is存在(l_順リードのパス) && 中間データ置き場.Is存在(l_逆リードのパス))
                 {
-                    foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, l_拡張索引, p_k長, l_種集合, l_種長))
+                    foreach (var (l_ID1, l_基準配列, l_一致1, l_ID2, l_比較配列, l_一致2) in Get_照合済みペア列(l_順リードのパス, l_逆リードのパス, l_拡張索引, p_k長, l_種のふるい, l_種長))
                     {
                         if (l_一致1.Count == 0 && l_一致2.Count == 0)
                         {
@@ -540,7 +548,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                         foreach (var l_リード in FastqReader.Get_生リード列(l_パス))
                         {
-                            V_追加_局所リード(l_拡張プール, l_遭遇数, l_乱数, Get_一致するギャップ_候補選別付き(l_拡張索引, l_リード, p_k長, l_種集合, l_種長), new 読取証拠(l_リード, string.Empty));
+                            V_追加_局所リード(l_拡張プール, l_遭遇数, l_乱数, Get_一致するギャップ_候補選別付き(l_拡張索引, l_リード, p_k長, l_種のふるい, l_種長), new 読取証拠(l_リード, string.Empty));
                         }
                     }
                 }
@@ -577,10 +585,10 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_逆リードのパス"></param>
         /// <param name="p_索引"></param>
         /// <param name="p_k長"></param>
-        /// <param name="p_種集合"></param>
+        /// <param name="p_種のふるい"></param>
         /// <param name="p_種長"></param>
         /// <returns></returns>
-        private static IEnumerable<(string A_ID1, string A_順リード配列, IReadOnlySet<int> A_一致1, string A_ID2, string A_逆リード配列, IReadOnlySet<int> A_一致2)> Get_照合済みペア列(string p_順リードのパス, string p_逆リードのパス, ギャップkmer索引 p_索引, int p_k長, HashSet<ulong> p_種集合, int p_種長)
+        private static IEnumerable<(string A_ID1, string A_順リード配列, IReadOnlySet<int> A_一致1, string A_ID2, string A_逆リード配列, IReadOnlySet<int> A_一致2)> Get_照合済みペア列(string p_順リードのパス, string p_逆リードのパス, ギャップkmer索引 p_索引, int p_k長, ブルームフィルタ p_種のふるい, int p_種長)
         {
             var l_並列設定 = new ParallelOptions
             {
@@ -605,8 +613,8 @@ namespace Tsumiki.Cores.Scaffolding
                         var l_項目 = l_バッチ[i];
                         l_バッチ[i] = l_項目 with
                         {
-                            A_一致1 = Get_一致するギャップ_候補選別付き(p_索引, l_項目.A_順リード配列, p_k長, p_種集合, p_種長),
-                            A_一致2 = Get_一致するギャップ_候補選別付き(p_索引, l_項目.A_逆リード配列, p_k長, p_種集合, p_種長),
+                            A_一致1 = Get_一致するギャップ_候補選別付き(p_索引, l_項目.A_順リード配列, p_k長, p_種のふるい, p_種長),
+                            A_一致2 = Get_一致するギャップ_候補選別付き(p_索引, l_項目.A_逆リード配列, p_k長, p_種のふるい, p_種長),
                         };
                     });
                     foreach (var l_項目 in l_バッチ)
@@ -670,12 +678,12 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_アンカー索引"></param>
         /// <param name="p_リード"></param>
         /// <param name="p_k長"></param>
-        /// <param name="p_種集合"></param>
+        /// <param name="p_種のふるい"></param>
         /// <param name="p_種長"></param>
         /// <returns></returns>
-        private static IReadOnlySet<int> Get_一致するギャップ_候補選別付き(ギャップkmer索引 p_アンカー索引, string p_リード, int p_k長, HashSet<ulong> p_種集合, int p_種長)
+        private static IReadOnlySet<int> Get_一致するギャップ_候補選別付き(ギャップkmer索引 p_アンカー索引, string p_リード, int p_k長, ブルームフィルタ p_種のふるい, int p_種長)
         {
-            return p_リード.Length >= p_k長 && Has種一致(p_リード, p_種集合, p_種長) ? p_アンカー索引.Get_一致するギャップ(p_リード) ?? C_一致なし : C_一致なし;
+            return p_リード.Length >= p_k長 && Has種の候補(p_リード, p_種のふるい, p_種長) ? p_アンカー索引.Get_一致するギャップ(p_リード) ?? C_一致なし : C_一致なし;
         }
 
         /// <summary>
@@ -751,29 +759,6 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             return true;
-        }
-
-        /// <summary>
-        /// 配列のすべての k-mer を索引へ登録する
-        /// </summary>
-        /// <param name="p_索引">登録先の索引</param>
-        /// <param name="p_配列">元の配列</param>
-        /// <param name="p_k長">k 長</param>
-        private static void V_登録_全kmer(LocalKmerSet p_索引, string p_配列, int p_k長)
-        {
-            for (var l_配列の位置 = 0; l_配列の位置 + p_k長 <= p_配列.Length; l_配列の位置++)
-            {
-                if (Has曖昧塩基(p_配列, l_配列の位置, p_k長))
-                {
-                    continue;
-                }
-
-                var l_kmer = Get_kmerバイト列(p_配列, l_配列の位置, p_k長);
-                if (l_kmer is not null)
-                {
-                    p_索引.V_登録(l_kmer);
-                }
-            }
         }
 
         /// <summary>

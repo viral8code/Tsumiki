@@ -31,9 +31,9 @@ namespace Tsumiki.Cores.Scaffolding
         private readonly Dictionary<ulong, int>? _短い索引;
 
         /// <summary>
-        /// k が 32 を超えるときの索引
+        /// k が 32 を超えるときの索引 (キーは 128 bit に詰めるか混ぜた値)
         /// </summary>
-        private readonly Dictionary<KmerKey, int>? _長い索引;
+        private readonly Dictionary<UInt128, int>? _長い索引;
 
         /// <summary>
         /// ギャップが 2 つ以上あるキーの番号の一覧 (値はこの番号のビット反転)
@@ -130,7 +130,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 1 つのキーにギャップの番号を足す
         /// </summary>
-        /// <param name="p_窓の鍵">窓の鍵 (k が 64 を超えるときは窓の作業領域を指すので、新しく入れるときだけ写す)</param>
+        /// <param name="p_窓の鍵">窓の鍵 (k が 64 を超えるときは窓の作業領域を指す)</param>
         /// <param name="p_ギャップ番号">ギャップの番号</param>
         private void V_登録(KmerKey p_窓の鍵, int p_ギャップ番号)
         {
@@ -142,7 +142,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
                 else
                 {
-                    this._長い索引![p_窓の鍵.Get_複製()] = p_ギャップ番号;
+                    this._長い索引![Get_詰めた鍵(p_窓の鍵)] = p_ギャップ番号;
                 }
 
                 return;
@@ -174,7 +174,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>登録されていれば真</returns>
         private bool Is登録済み(KmerKey p_鍵, out int p_値)
         {
-            return this._短い索引 is { } l_短い ? l_短い.TryGetValue(p_鍵.Get_語(0), out p_値) : this._長い索引!.TryGetValue(p_鍵, out p_値);
+            return this._短い索引 is { } l_短い ? l_短い.TryGetValue(p_鍵.Get_語(0), out p_値) : this._長い索引!.TryGetValue(Get_詰めた鍵(p_鍵), out p_値);
         }
 
         /// <summary>
@@ -190,8 +190,31 @@ namespace Tsumiki.Cores.Scaffolding
             }
             else
             {
-                CollectionsMarshal.GetValueRefOrNullRef(this._長い索引!, p_鍵) = p_値;
+                CollectionsMarshal.GetValueRefOrNullRef(this._長い索引!, Get_詰めた鍵(p_鍵)) = p_値;
             }
+        }
+
+        /// <summary>
+        /// 鍵を 128 bit にする (k &lt;= 64 はそのままの値、k &gt; 64 は 2 通りに混ぜた 64 bit の値の組)
+        /// </summary>
+        /// <param name="p_鍵"></param>
+        /// <returns></returns>
+        private static UInt128 Get_詰めた鍵(KmerKey p_鍵)
+        {
+            if (p_鍵.A_長さ <= 2 * C_1語のk長の上限)
+            {
+                return new UInt128(p_鍵.Get_語(0), p_鍵.Get_語(1));
+            }
+
+            var l_上位 = KmerKey.C_ハッシュの初期値;
+            var l_下位 = KmerKey.C_ハッシュの乗数;
+            for (var l_語 = 0; l_語 < (p_鍵.A_長さ + C_1語のk長の上限 - 1) / C_1語のk長の上限; l_語++)
+            {
+                l_上位 = ブルームフィルタ.Get_混合(l_上位 ^ p_鍵.Get_語(l_語));
+                l_下位 = ブルームフィルタ.Get_混合(l_下位 + (p_鍵.Get_語(l_語) * KmerKey.C_ハッシュの初期値));
+            }
+
+            return new UInt128(l_上位, l_下位);
         }
 
         #endregion
