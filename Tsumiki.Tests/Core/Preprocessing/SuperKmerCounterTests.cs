@@ -1,5 +1,6 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Cores.Preprocessing;
+using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Tests.Utility;
 using Tsumiki.Utilities;
@@ -10,7 +11,7 @@ namespace Tsumiki.Tests.Core.Preprocessing
     /// 1 回の門をつけて数えても、度数分布・固有 k-mer 数・採用した k-mer と数が、門なしで数えたときと同じになることの検証
     /// </summary>
     [Collection(中間データ置き場の集まり.C_名前)]
-    public class KmerCountingGateTests : IDisposable
+    public class SuperKmerCounterTests : IDisposable
     {
         #region 定数
 
@@ -50,12 +51,12 @@ namespace Tsumiki.Tests.Core.Preprocessing
         private const string C_FASTQ品質区切り = "+";
 
         /// <summary>
-        /// 門つきの索引の置き場
+        /// 束に分けて数えた索引の置き場
         /// </summary>
         private const string C_項目_gate = "gate";
 
         /// <summary>
-        /// 門なしの索引の置き場
+        /// 1 つずつ数えた索引の置き場
         /// </summary>
         private const string C_項目_plain = "plain";
 
@@ -100,14 +101,14 @@ namespace Tsumiki.Tests.Core.Preprocessing
         private const ulong C_カットオフ = 2UL;
 
         /// <summary>
-        /// 門を使わない明示のカットオフ
+        /// 1 回だけの k-mer も残す明示のカットオフ
         /// </summary>
-        private const ulong C_門を使わないカットオフ = 1UL;
+        private const ulong C_1回だけも残すカットオフ = 1UL;
 
         /// <summary>
-        /// 門を使う明示のカットオフ
+        /// 1 回だけの k-mer を残さない明示のカットオフ
         /// </summary>
-        private const ulong C_門を使う明示のカットオフ = 3UL;
+        private const ulong C_1回だけを残さない明示のカットオフ = 3UL;
 
         /// <summary>
         /// k長
@@ -150,7 +151,7 @@ namespace Tsumiki.Tests.Core.Preprocessing
         /// <summary>
         /// 作業ディレクトリを用意する
         /// </summary>
-        public KmerCountingGateTests()
+        public SuperKmerCounterTests()
         {
             _ = Directory.CreateDirectory(this._作業ディレクトリ);
         }
@@ -160,32 +161,31 @@ namespace Tsumiki.Tests.Core.Preprocessing
         #region 公開メソッド
 
         /// <summary>
-        /// 門つきと門なしで、度数分布 (キーの並びも)・固有 k-mer 数・採用した k-mer と数が同じで、置いた k-mer が期待どおりに数えられる
+        /// 束に分けた数えと 1 つずつの数えで、度数分布 (キーの並びも)・固有 k-mer 数・採用した k-mer と数が同じで、置いた k-mer が期待どおりに数えられる
         /// </summary>
         /// <param name="p_k長">数える k-mer の長さ</param>
         [Theory]
         [InlineData(21)]
         [InlineData(63)]
         [InlineData(139)]
-        public void V_門つきと門なしで数えが同じ(int p_k長)
+        public void V_束に分けても1つずつ数えた結果と同じ(int p_k長)
         {
             ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = p_k長, A_スレッド数 = 4 };
             var (l_ファイル群, l_リード群, l_置いた) = this.Get_入力(p_k長);
-            using var l_門つき = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, p_k長);
-            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, p_k長);
-            KmerCounting.V_読込_リードファイル群_門つき(l_ファイル群, l_門つき);
+            using var l_束分け = KmerCounting.Get_数えた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, p_k長, l_ファイル群, p_Is1回も残す: false);
+            using var l_1つずつ = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, p_k長);
             foreach (var (l_パス, l_Phred) in l_ファイル群)
             {
-                KmerCounting.V_読込_リードファイル(l_パス, l_門なし, l_Phred);
+                KmerCounting.V_読込_リードファイル(l_パス, l_1つずつ, l_Phred);
             }
 
-            Assert.True(l_門つき.A_門で落とした数 > 0L);
-            Assert.Equal(0L, l_門なし.A_門で落とした数);
-            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_門つき.Get_出現回数ヒストグラム().ToList());
-            l_門つき.V_適用_カットオフ(C_カットオフ);
-            l_門なし.V_適用_カットオフ(C_カットオフ);
-            Assert.Equal(l_門なし.A_出現回数ヒストグラム.ToList(), l_門つき.A_出現回数ヒストグラム.ToList());
-            Assert.True(l_門つき.A_門で落とした数 <= l_門なし.A_出現回数ヒストグラム.GetValueOrDefault(1UL, 0L));
+            Assert.True(l_束分け.A_残さなかった数 > 0L);
+            Assert.Equal(0L, l_1つずつ.A_残さなかった数);
+            Assert.Equal(l_1つずつ.Get_出現回数ヒストグラム().ToList(), l_束分け.Get_出現回数ヒストグラム().ToList());
+            l_束分け.V_適用_カットオフ(C_カットオフ);
+            l_1つずつ.V_適用_カットオフ(C_カットオフ);
+            Assert.Equal(l_1つずつ.A_出現回数ヒストグラム.ToList(), l_束分け.A_出現回数ヒストグラム.ToList());
+            Assert.Equal(l_1つずつ.A_出現回数ヒストグラム.GetValueOrDefault(1UL, 0L), l_束分け.A_残さなかった数);
             foreach (var l_配列 in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
@@ -193,23 +193,81 @@ namespace Tsumiki.Tests.Core.Preprocessing
                 {
                     if (!l_塩基列.AsSpan(l_塩基列の位置, p_k長).Contains(Consts.無効な塩基))
                     {
-                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)));
+                        Assert.Equal(l_1つずつ.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)), l_束分け.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, p_k長)));
                     }
                 }
             }
 
-            Assert.Equal(2UL, l_門つき.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_R1とR2)));
-            Assert.Equal(2UL, l_門つき.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_順と逆)));
-            Assert.Equal(2UL, l_門つき.Get_カバレッジ(Util.V_変換_塩基列(Util.V_逆相補_曖昧塩基あり(l_置いた.A_順と逆))));
-            Assert.Equal(2UL, l_門つき.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_ライブラリをまたぐ)));
-            Assert.Equal(0UL, l_門つき.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_1回だけ)));
+            Assert.Equal(2UL, l_束分け.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_R1とR2)));
+            Assert.Equal(2UL, l_束分け.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_順と逆)));
+            Assert.Equal(2UL, l_束分け.Get_カバレッジ(Util.V_変換_塩基列(Util.V_逆相補_曖昧塩基あり(l_置いた.A_順と逆))));
+            Assert.Equal(2UL, l_束分け.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_ライブラリをまたぐ)));
+            Assert.Equal(0UL, l_束分け.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_1回だけ)));
         }
 
         /// <summary>
-        /// 中間データの置き場 (-inmem) にだけあるファイルも、門つきで門なしと同じ度数分布に数えられる
+        /// 束を組に分けてリードを読み直しても、1 回だけの k-mer を残しても残さなくても、信頼できる k-mer の並び・深さ・度数分布・種類数が、1 つずつ数えた結果と同じになる
+        /// </summary>
+        /// <param name="p_k長">数える k-mer の長さ</param>
+        /// <param name="p_組の数">束を分ける組の数</param>
+        [Theory]
+        [InlineData(9, 1)]
+        [InlineData(21, 1)]
+        [InlineData(21, 3)]
+        [InlineData(32, 1)]
+        [InlineData(33, 1)]
+        [InlineData(64, 2)]
+        [InlineData(65, 1)]
+        [InlineData(128, 1)]
+        [InlineData(129, 1)]
+        [InlineData(191, 3)]
+        [InlineData(263, 1)]
+        public void V_組に分けて読み直しても1つずつ数えた結果と同じ(int p_k長, int p_組の数)
+        {
+            ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = p_k長, A_スレッド数 = 3 };
+            var (l_ファイル群, _, _) = this.Get_入力(p_k長);
+            foreach (var l_Is1回も残す in new[] { false, true })
+            {
+                var l_カットオフ = l_Is1回も残す ? C_1回だけも残すカットオフ : C_カットオフ;
+                using var l_1つずつ = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, p_k長);
+                foreach (var (l_パス, l_Phred) in l_ファイル群)
+                {
+                    KmerCounting.V_読込_リードファイル(l_パス, l_1つずつ, l_Phred);
+                }
+
+                var l_レコード群 = l_ファイル群.Select(static x => ((Func<IEnumerable<(string A_配列, string A_クオリティ)>>)(() => Get_レコード列(x.A_パス)), x.A_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ)).ToList();
+                var l_数えた結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, false, this._作業ディレクトリ);
+                var l_度数だけ = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, true, this._作業ディレクトリ);
+                Assert.Equal(p_組の数, l_数えた結果.A_通しの数);
+                Assert.Null(l_度数だけ.A_シャード別);
+                Assert.Equal(l_1つずつ.Get_出現回数ヒストグラム().ToList(), l_数えた結果.A_度数分布.ToList());
+                Assert.Equal(l_数えた結果.A_度数分布.ToList(), l_度数だけ.A_度数分布.ToList());
+                using var l_束分け = new TrustedKmerIndex(this._作業ディレクトリ, p_k長, l_数えた結果);
+                l_1つずつ.V_適用_カットオフ(l_カットオフ, 1UL);
+                l_束分け.V_適用_カットオフ(l_カットオフ, 1UL);
+                Assert.Equal(l_1つずつ.A_出現回数ヒストグラム.ToList(), l_束分け.A_出現回数ヒストグラム.ToList());
+                var l_期待 = l_1つずつ.Get_信頼kmer一覧().Select(x => (string.Concat(x.Select(Util.Get_塩基文字)), l_1つずつ.Get_カバレッジ(x))).ToList();
+                Assert.NotEmpty(l_期待);
+                Assert.Equal(l_期待, l_束分け.Get_信頼kmer一覧().Select(x => (string.Concat(x.Select(Util.Get_塩基文字)), l_束分け.Get_カバレッジ(x))));
+            }
+        }
+
+        /// <summary>
+        /// 組の数は、見込みの大きさが予算に収まれば 1 で、超えた分だけ増える
         /// </summary>
         [Fact]
-        public void V_置き場にだけあるファイルも門つきで数えられる()
+        public void V_組の数は予算を超えた分だけ増える()
+        {
+            Assert.Equal(1, SuperKmerCounter.Get_組の数(1_000_000L, 2_000_000L));
+            Assert.Equal(3, SuperKmerCounter.Get_組の数(1_000_000L, 500_000L));
+            Assert.Equal(1, SuperKmerCounter.Get_組の数(1_000_000L, 0L));
+        }
+
+        /// <summary>
+        /// 中間データの置き場 (-inmem) にだけあるファイルも、束に分けて、1 つずつ数えたときと同じ度数分布に数えられる
+        /// </summary>
+        [Fact]
+        public void V_置き場にだけあるファイルも束に分けて数えられる()
         {
             ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4 };
             var (l_ファイル群, _, _) = this.Get_入力(C_k長);
@@ -220,56 +278,55 @@ namespace Tsumiki.Tests.Core.Preprocessing
                 File.Delete(l_パス);
             }
 
-            using var l_門つき = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長);
-            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, C_k長);
-            KmerCounting.V_読込_リードファイル群_門つき(l_ファイル群, l_門つき);
+            using var l_束分け = KmerCounting.Get_数えた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, l_ファイル群, p_Is1回も残す: false);
+            using var l_1つずつ = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, C_k長);
             foreach (var (l_パス, l_Phred) in l_ファイル群)
             {
-                KmerCounting.V_読込_リードファイル(l_パス, l_門なし, l_Phred);
+                KmerCounting.V_読込_リードファイル(l_パス, l_1つずつ, l_Phred);
             }
 
-            Assert.True(l_門つき.A_門で落とした数 > 0L);
-            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_門つき.Get_出現回数ヒストグラム().ToList());
+            Assert.True(l_束分け.A_残さなかった数 > 0L);
+            Assert.Equal(l_1つずつ.Get_出現回数ヒストグラム().ToList(), l_束分け.Get_出現回数ヒストグラム().ToList());
         }
 
         /// <summary>
-        /// カットオフ 1 を明示すると門を使わず、1 回しか出ない k-mer も採用する
+        /// カットオフ 1 を明示すると、1 回しか出ない k-mer も採用する
         /// </summary>
         [Fact]
-        public void V_カットオフ1の明示では門を使わない()
+        public void V_カットオフ1の明示では1回だけのkmerも残す()
         {
-            var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_門を使わないカットオフ };
+            var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_1回だけも残すカットオフ };
             ConfigurationManager.A_実行時引数 = l_設定;
             var (l_ファイル群, _, l_置いた) = this.Get_入力(C_k長);
             using var l_索引 = KmerCounting.Get_カットオフを決めた索引(this._作業ディレクトリ, C_k長, l_ファイル群, l_設定);
-            Assert.Equal(0L, l_索引.A_門で落とした数);
-            Assert.Equal(C_門を使わないカットオフ, l_設定.A_kmerカットオフ);
+            Assert.Equal(0L, l_索引.A_残さなかった数);
+            Assert.Equal(C_1回だけも残すカットオフ, l_設定.A_kmerカットオフ);
             l_索引.V_適用_カットオフ(l_設定.A_kmerカットオフ);
             Assert.Equal(1UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_置いた.A_1回だけ)));
         }
 
         /// <summary>
-        /// 2 以上のカットオフを明示すると門を使い、カットオフはそのまま
+        /// 2 以上のカットオフを明示すると 1 回しか出ない k-mer を残さず、カットオフはそのまま
         /// </summary>
         [Fact]
-        public void V_カットオフ3の明示では門を使う()
+        public void V_カットオフ3の明示では1回だけのkmerを残さない()
         {
-            var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_門を使う明示のカットオフ };
+            var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_1回だけを残さない明示のカットオフ };
             ConfigurationManager.A_実行時引数 = l_設定;
             var (l_ファイル群, _, _) = this.Get_入力(C_k長);
             using var l_索引 = KmerCounting.Get_カットオフを決めた索引(this._作業ディレクトリ, C_k長, l_ファイル群, l_設定);
-            Assert.True(l_索引.A_門で落とした数 > 0L);
-            Assert.Equal(C_門を使う明示のカットオフ, l_設定.A_kmerカットオフ);
+            Assert.True(l_索引.A_残さなかった数 > 0L);
+            Assert.Equal(C_1回だけを残さない明示のカットオフ, l_設定.A_kmerカットオフ);
         }
 
         /// <summary>
-        /// 設定のリードを門つきで数えた索引が、門なしの V_読込_リードペア で数えた索引と、度数分布・採用した k-mer と数が同じ
+        /// 設定のリードを束に分けて数えた索引が、1 つずつ数える V_読込_リードペア で数えた索引と、度数分布・採用した k-mer と数が同じ
         /// </summary>
         /// <param name="p_Isペアエンド">2 つのライブラリのペアで数えるか (偽なら R1 の 1 本だけ)</param>
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void V_リードペアの門つきと門なしで数えが同じ(bool p_Isペアエンド)
+        public void V_リードペアを束に分けても1つずつ数えた結果と同じ(bool p_Isペアエンド)
         {
             var (l_ファイル群, l_リード群, _) = this.Get_入力(C_k長);
             var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4, A_kmerカットオフ = C_カットオフ, A_順リードのパス = p_Isペアエンド ? l_ファイル群[0].A_パス + C_パスの区切り + l_ファイル群[2].A_パス : l_ファイル群[0].A_パス };
@@ -279,14 +336,14 @@ namespace Tsumiki.Tests.Core.Preprocessing
             }
 
             ConfigurationManager.A_実行時引数 = l_設定;
-            using var l_門つき = KmerCounting.Get_カットオフを決めた索引_リードペア(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, l_設定, p_Is進行状況出力: true);
-            using var l_門なし = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, C_k長);
-            KmerCounting.V_読込_リードペア(l_設定, l_門なし);
-            Assert.True(l_門つき.A_門で落とした数 > 0L);
-            Assert.Equal(l_門なし.Get_出現回数ヒストグラム().ToList(), l_門つき.Get_出現回数ヒストグラム().ToList());
-            l_門つき.V_適用_カットオフ(l_設定.A_kmerカットオフ);
-            l_門なし.V_適用_カットオフ(l_設定.A_kmerカットオフ);
-            Assert.Equal(l_門なし.A_出現回数ヒストグラム.ToList(), l_門つき.A_出現回数ヒストグラム.ToList());
+            using var l_束分け = KmerCounting.Get_カットオフを決めた索引_リードペア(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, l_設定, p_Is進行状況出力: true);
+            using var l_1つずつ = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_plain)).FullName, C_k長);
+            KmerCounting.V_読込_リードペア(l_設定, l_1つずつ);
+            Assert.True(l_束分け.A_残さなかった数 > 0L);
+            Assert.Equal(l_1つずつ.Get_出現回数ヒストグラム().ToList(), l_束分け.Get_出現回数ヒストグラム().ToList());
+            l_束分け.V_適用_カットオフ(l_設定.A_kmerカットオフ);
+            l_1つずつ.V_適用_カットオフ(l_設定.A_kmerカットオフ);
+            Assert.Equal(l_1つずつ.A_出現回数ヒストグラム.ToList(), l_束分け.A_出現回数ヒストグラム.ToList());
             foreach (var l_配列 in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
@@ -294,21 +351,21 @@ namespace Tsumiki.Tests.Core.Preprocessing
                 {
                     if (!l_塩基列.AsSpan(l_塩基列の位置, C_k長).Contains(Consts.無効な塩基))
                     {
-                        Assert.Equal(l_門なし.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_門つき.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
+                        Assert.Equal(l_1つずつ.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_束分け.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
                     }
                 }
             }
         }
 
         /// <summary>
-        /// 明示でないカットオフは門つきで数え、2 未満に決まると門なしで数え直して 1 回しか出ない k-mer も採用し、2 回目の決定でカットオフが変わらない
+        /// 明示でないカットオフは 1 回だけの k-mer を残さずに数え、2 未満に決まると残して数え直して 1 回しか出ない k-mer も採用し、2 回目の決定でカットオフが変わらない
         /// </summary>
         /// <param name="p_期待のカットオフ">決まるはずのカットオフ</param>
-        /// <param name="p_Is数え直す">門なしで数え直すはずか (誤りの無いリードを足すと混合モデルが 1 に決め、足さなければ決まらずに既定の 2 になる)</param>
+        /// <param name="p_Is数え直す">残して数え直すはずか (誤りの無いリードを足すと混合モデルが 1 に決め、足さなければ決まらずに既定の 2 になる)</param>
         [Theory]
         [InlineData(1UL, true)]
         [InlineData(2UL, false)]
-        public void V_自動のカットオフが2未満なら門なしで数え直す(ulong p_期待のカットオフ, bool p_Is数え直す)
+        public void V_自動のカットオフが2未満なら1回だけのkmerも残して数え直す(ulong p_期待のカットオフ, bool p_Is数え直す)
         {
             var l_設定 = new Parameters { A_k長 = C_k長, A_スレッド数 = 4 };
             ConfigurationManager.A_実行時引数 = l_設定;
@@ -329,7 +386,7 @@ namespace Tsumiki.Tests.Core.Preprocessing
             using var l_索引 = KmerCounting.Get_カットオフを決めた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, [(l_パス, C_Phred)], l_設定);
             Assert.False(l_設定.A_Iskmerカットオフ明示指定);
             Assert.Equal(p_期待のカットオフ, l_設定.A_kmerカットオフ);
-            Assert.Equal(p_Is数え直す ? 0L : 1L, l_索引.A_門で落とした数);
+            Assert.Equal(p_Is数え直す ? 0L : 1L, l_索引.A_残さなかった数);
             l_索引.V_適用_カットオフ(l_設定.A_kmerカットオフ);
             Assert.Equal(p_Is数え直す ? 1UL : 0UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_1回だけ)));
             Assert.Equal(2UL, l_索引.Get_カバレッジ(Util.V_変換_塩基列(l_2回)));
@@ -373,6 +430,21 @@ namespace Tsumiki.Tests.Core.Preprocessing
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// FASTQ の配列と品質を順に返す
+        /// </summary>
+        /// <param name="p_パス"></param>
+        /// <returns></returns>
+        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_レコード列(string p_パス)
+        {
+            using var l_読み込み = new FastqReader(p_パス);
+            while (l_読み込み.Has続き())
+            {
+                var (_, l_配列, l_クオリティ) = l_読み込み.Get_次のレコード();
+                yield return (l_配列, l_クオリティ);
+            }
+        }
 
         /// <summary>
         /// 長さ k の乱数の配列を作る

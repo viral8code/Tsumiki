@@ -45,12 +45,12 @@ namespace Tsumiki.Tests.IO
         private const string C_項目_cache = "cache";
 
         /// <summary>
-        /// 控えから門つきで数えた索引の置き場所の名前
+        /// 控えから束に分けて数えた索引の置き場所の名前
         /// </summary>
         private const string C_項目_gate = "gate";
 
         /// <summary>
-        /// FASTQ から門つきで数えた索引の置き場所の名前
+        /// FASTQ から束に分けて数えた索引の置き場所の名前
         /// </summary>
         private const string C_項目_gate_fastq = "gate_fastq";
 
@@ -214,7 +214,7 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
-        /// k-mer の数えが、門なし同士・門つき同士で控えから読んでも FASTQ から読んでも同じ (品質の下限より下の塩基があれば FASTQ を読む)
+        /// k-mer の数えが、1 つずつ数える形と束に分けて数える形のそれぞれで控えから読んでも FASTQ から読んでも同じ (品質の下限より下の塩基があれば FASTQ を読む)
         /// </summary>
         /// <param name="p_品質カットオフ">品質の下限 (Phred)</param>
         /// <param name="p_Is低い品質あり">Phred 2 の塩基を混ぜるか</param>
@@ -244,28 +244,26 @@ namespace Tsumiki.Tests.IO
             this.V_書く_FASTQ(l_パス, l_リード群);
             using var l_FASTQから = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_fastq)).FullName, C_k長);
             KmerCounting.V_読込_リードファイル(l_パス, l_FASTQから, C_Phredオフセット);
-            using var l_門つきFASTQから = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate_fastq)).FullName, C_k長);
-            KmerCounting.V_読込_リードファイル群_門つき([(l_パス, C_Phredオフセット)], l_門つきFASTQから);
+            using var l_束分けFASTQから = KmerCounting.Get_数えた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate_fastq)).FullName, C_k長, [(l_パス, C_Phredオフセット)], p_Is1回も残す: false);
             塩基列控え.A_置き場所 = Path.Combine(this._作業ディレクトリ, C_項目_bases);
             _ = 塩基列控え.Get_塩基列(l_パス).Count();
             Assert.Equal(p_Is控えを使う, 塩基列控え.Get_品質の下限を満たす控えの塩基列(l_パス, C_Phredオフセット + p_品質カットオフ) is not null);
             using var l_控えから = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_cache)).FullName, C_k長);
             KmerCounting.V_読込_リードファイル(l_パス, l_控えから, C_Phredオフセット);
-            using var l_門つき控えから = new TrustedKmerIndex(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長);
-            KmerCounting.V_読込_リードファイル群_門つき([(l_パス, C_Phredオフセット)], l_門つき控えから);
-            Assert.True(l_門つき控えから.A_門で落とした数 > 0L);
-            Assert.Equal(l_門つきFASTQから.A_門で落とした数, l_門つき控えから.A_門で落とした数);
+            using var l_束分け控えから = KmerCounting.Get_数えた索引(Directory.CreateDirectory(Path.Combine(this._作業ディレクトリ, C_項目_gate)).FullName, C_k長, [(l_パス, C_Phredオフセット)], p_Is1回も残す: false);
+            Assert.True(l_束分け控えから.A_残さなかった数 > 0L);
+            Assert.Equal(l_束分けFASTQから.A_残さなかった数, l_束分け控えから.A_残さなかった数);
             Assert.Equal(l_FASTQから.Get_出現回数ヒストグラム().ToList(), l_控えから.Get_出現回数ヒストグラム().ToList());
-            Assert.Equal(l_門つきFASTQから.Get_出現回数ヒストグラム().ToList(), l_門つき控えから.Get_出現回数ヒストグラム().ToList());
-            Assert.Equal(l_FASTQから.Get_出現回数ヒストグラム().OrderBy(static x => x.Key).ToList(), l_門つき控えから.Get_出現回数ヒストグラム().OrderBy(static x => x.Key).ToList());
-            TrustedKmerIndex[] l_索引群 = [l_FASTQから, l_控えから, l_門つきFASTQから, l_門つき控えから];
+            Assert.Equal(l_束分けFASTQから.Get_出現回数ヒストグラム().ToList(), l_束分け控えから.Get_出現回数ヒストグラム().ToList());
+            Assert.Equal(l_FASTQから.Get_出現回数ヒストグラム().OrderBy(static x => x.Key).ToList(), l_束分け控えから.Get_出現回数ヒストグラム().OrderBy(static x => x.Key).ToList());
+            TrustedKmerIndex[] l_索引群 = [l_FASTQから, l_控えから, l_束分けFASTQから, l_束分け控えから];
             foreach (var l_索引 in l_索引群)
             {
                 l_索引.V_適用_カットオフ(C_カットオフ);
             }
 
             Assert.Equal(l_FASTQから.A_出現回数ヒストグラム.ToList(), l_控えから.A_出現回数ヒストグラム.ToList());
-            Assert.Equal(l_門つきFASTQから.A_出現回数ヒストグラム.ToList(), l_門つき控えから.A_出現回数ヒストグラム.ToList());
+            Assert.Equal(l_束分けFASTQから.A_出現回数ヒストグラム.ToList(), l_束分け控えから.A_出現回数ヒストグラム.ToList());
             foreach (var (_, l_配列, _) in l_リード群)
             {
                 var l_塩基列 = Util.V_変換_塩基列(l_配列);
@@ -274,7 +272,7 @@ namespace Tsumiki.Tests.IO
                     if (!l_塩基列.AsSpan(l_塩基列の位置, C_k長).Contains(Consts.無効な塩基))
                     {
                         Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_控えから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
-                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_門つき控えから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
+                        Assert.Equal(l_FASTQから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)), l_束分け控えから.Get_カバレッジ(l_塩基列.AsSpan(l_塩基列の位置, C_k長)));
                     }
                 }
             }

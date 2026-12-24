@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 
 namespace Tsumiki.Utilities
 {
@@ -31,7 +32,7 @@ namespace Tsumiki.Utilities
         /// <summary>
         /// ヒストグラムを配列で数える出現回数の上限
         /// </summary>
-        private const int C_配列で数える出現回数の上限 = 1 << 16;
+        internal const int C_配列で数える出現回数の上限 = 1 << 16;
 
         /// <summary>
         /// 出現回数の値のうち、配列に出た数を置く桁の始まり
@@ -139,9 +140,9 @@ namespace Tsumiki.Utilities
         private Dictionary<ulong, long>? _統合時のヒストグラム;
 
         /// <summary>
-        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数 (どれも出現回数 1 の別々の k-mer)
+        /// 1 回しか出ないので残さなかった k-mer の種類数
         /// </summary>
-        private long _門で落とした数;
+        private readonly long _残さなかった数;
 
         /// <summary>
         /// k 長
@@ -188,9 +189,9 @@ namespace Tsumiki.Utilities
         public int A_k長 => this._k長;
 
         /// <summary>
-        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数
+        /// 1 回しか出ないので残さなかった k-mer の種類数
         /// </summary>
-        public long A_門で落とした数 => Interlocked.Read(ref this._門で落とした数);
+        public long A_残さなかった数 => this._残さなかった数;
 
         #endregion
 
@@ -219,6 +220,25 @@ namespace Tsumiki.Utilities
                 this._シャードロック[l_シャード] = new Lock();
                 this._預かり[l_シャード] = new ConcurrentQueue<((UInt128 A_上位, UInt128 A_下位)[] A_束, int A_件数)>();
             }
+        }
+
+        /// <summary>
+        /// 数え終えた結果を受け取って作る (このあと k-mer を登録しても数えない)
+        /// </summary>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_数えた結果">シャードごとの件を持つ、数えた結果</param>
+        public TrustedKmerIndex(string p_一時ディレクトリ, int p_k長, 数えた結果 p_数えた結果)
+        {
+            this._k長 = p_k長;
+            this._Is小経路使用 = this._k長 <= 32;
+            this._Is中経路使用 = this._k長 is > 32 and <= 64;
+            this._Is長経路使用 = this._k長 is > 64 and <= C_パック値のk上限;
+            this._辿り = p_k長 <= C_パック値のk上限 ? new PackedKmerStepper(p_k長) : null;
+            this._一時ディレクトリ = p_一時ディレクトリ;
+            this._統合結果群 = [.. p_数えた結果.A_シャード別!];
+            this._統合時のヒストグラム = p_数えた結果.A_度数分布;
+            this._残さなかった数 = p_数えた結果.A_残さなかった数;
         }
 
         #endregion
@@ -284,15 +304,6 @@ namespace Tsumiki.Utilities
             {
                 this.V_数える_預かり(l_インデックス, true);
             }
-        }
-
-        /// <summary>
-        /// 1 回しか出ないとして門で数えの表に入れなかった k-mer の件数を足す (度数分布の 1 の欄と種類数に戻す)
-        /// </summary>
-        /// <param name="p_件数">門で落とした件数</param>
-        public void V_足す_門で落とした数(long p_件数)
-        {
-            _ = Interlocked.Add(ref this._門で落とした数, p_件数);
         }
 
         /// <summary>
@@ -848,8 +859,8 @@ namespace Tsumiki.Utilities
                 }
             }
 
-            l_シャード別ヒストグラム[0].A_配列[1] += this.A_門で落とした数;
-            Logger.V_出力(メッセージID.kmer種類数, (ulong)(l_シャード別種類数.Sum() + this.A_門で落とした数));
+            l_シャード別ヒストグラム[0].A_配列[1] += this.A_残さなかった数;
+            Logger.V_出力(メッセージID.kmer種類数, (ulong)(l_シャード別種類数.Sum() + this.A_残さなかった数));
             Logger.V_出力(メッセージID.採用kmer数, (ulong)l_採用数);
             this.A_出現回数ヒストグラム = Get_合算ヒストグラム(l_シャード別ヒストグラム);
             this.V_作り直し_ふるい();
@@ -1311,7 +1322,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_配列">小さい出現回数を数える配列</param>
         /// <param name="p_大きい回数">配列に収まらない出現回数</param>
         /// <param name="p_出現回数"></param>
-        private static void V_加算_ヒストグラム(long[] p_配列, Dictionary<ulong, long> p_大きい回数, ulong p_出現回数)
+        internal static void V_加算_ヒストグラム(long[] p_配列, Dictionary<ulong, long> p_大きい回数, ulong p_出現回数)
         {
             if (p_出現回数 < (ulong)p_配列.Length)
             {
@@ -1327,7 +1338,7 @@ namespace Tsumiki.Utilities
         /// </summary>
         /// <param name="p_シャード別"></param>
         /// <returns></returns>
-        private static Dictionary<ulong, long> Get_合算ヒストグラム((long[] A_配列, Dictionary<ulong, long> A_大きい回数)[] p_シャード別)
+        internal static Dictionary<ulong, long> Get_合算ヒストグラム((long[] A_配列, Dictionary<ulong, long> A_大きい回数)[] p_シャード別)
         {
             Dictionary<ulong, long> l_結果 = [];
             foreach (var (l_配列, l_大きい回数) in p_シャード別)
@@ -1580,7 +1591,6 @@ namespace Tsumiki.Utilities
             });
             this._カウンタ群 = null;
             this._統合結果群 = p_Is結果を残す ? [.. l_結果群] : null;
-            l_シャード別[0].A_配列[1] += this.A_門で落とした数;
             this._統合時のヒストグラム = Get_合算ヒストグラム(l_シャード別);
         }
 

@@ -106,6 +106,16 @@ namespace Tsumiki.Utilities
             return true;
         }
 
+        /// <summary>
+        /// 足した塩基を捨てて、初めの状態に戻す
+        /// </summary>
+        public void V_空にする()
+        {
+            Array.Clear(this._順);
+            Array.Clear(this._逆);
+            this._有効数 = 0;
+        }
+
         #endregion
 
         #region 内部メソッド

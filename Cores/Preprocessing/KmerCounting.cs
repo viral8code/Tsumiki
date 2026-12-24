@@ -2,6 +2,7 @@
 using Tsumiki.Commons;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Preprocessing
@@ -14,9 +15,9 @@ namespace Tsumiki.Cores.Preprocessing
         #region 定数
 
         /// <summary>
-        /// 門を使うのに要るカットオフの下限 (これより小さいカットオフでは 1 回しか出ない k-mer も残す)
+        /// 1 回しか出ない k-mer を残さずに数えてよいカットオフの下限
         /// </summary>
-        public const ulong C_門を使うカットオフの下限 = 2UL;
+        public const ulong C_1回だけのkmerを残さないカットオフの下限 = 2UL;
 
         /// <summary>
         /// 圧縮したリードのファイルの拡張子
@@ -32,16 +33,6 @@ namespace Tsumiki.Cores.Preprocessing
         /// 圧縮していないファイルの、k-mer 1 件あたりのバイト数の見込み
         /// </summary>
         private const long C_平文の延べ1件あたりのバイト数 = 2L;
-
-        /// <summary>
-        /// 同時に読むファイルの数
-        /// </summary>
-        private const int C_同時に読むファイル数 = 2;
-
-        /// <summary>
-        /// ワーカーごとの数えを離して置く間隔 (同じキャッシュ線を取り合わない)
-        /// </summary>
-        private const int C_ワーカーの間隔 = 8;
 
         #endregion
 
@@ -62,8 +53,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_ファイルパス"></param>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_Phredオフセット"></param>
-        /// <param name="p_門">印を付け終えた門 (通らない k-mer は数えずに件数だけ索引へ渡す)、null なら全部数える</param>
-        public static void V_読込_リードファイル(string p_ファイルパス, TrustedKmerIndex p_kmerインデックス, int p_Phredオフセット, SingletonKmerGate? p_門 = null)
+        public static void V_読込_リードファイル(string p_ファイルパス, TrustedKmerIndex p_kmerインデックス, int p_Phredオフセット)
         {
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_総リード数 = 0UL;
@@ -71,12 +61,17 @@ namespace Tsumiki.Cores.Preprocessing
             var l_Isパック値 = l_k長 <= TrustedKmerIndex.C_パック値のk上限;
             var l_束群 = l_Isパック値 ? Enumerable.Range(0, l_スレッド数).Select(_ => new KmerCountBatch(p_kmerインデックス)).ToArray() : null;
             var l_長い束群 = l_Isパック値 ? null : Enumerable.Range(0, l_スレッド数).Select(_ => new WideKmerCountBatch(p_kmerインデックス)).ToArray();
-            var l_落とした数 = new long[l_スレッド数 * C_ワーカーの間隔];
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス, p_Phredオフセット), (l_レコード, l_ワーカー番号) =>
             {
-                l_落とした数[l_ワーカー番号 * C_ワーカーの間隔] += l_束群 is not null
-                    ? V_登録_1リード_パック値(l_レコード.A_配列, l_レコード.A_クオリティ, l_束群[l_ワーカー番号], l_k長, p_Phredオフセット, p_門)
-                    : V_登録_1リード_長いk(l_レコード.A_配列, l_レコード.A_クオリティ, l_長い束群![l_ワーカー番号], l_k長, p_Phredオフセット, p_門);
+                if (l_束群 is not null)
+                {
+                    V_登録_1リード_パック値(l_レコード.A_配列, l_レコード.A_クオリティ, l_束群[l_ワーカー番号], l_k長, p_Phredオフセット);
+                }
+                else
+                {
+                    V_登録_1リード_長いk(l_レコード.A_配列, l_レコード.A_クオリティ, l_長い束群![l_ワーカー番号], l_k長, p_Phredオフセット);
+                }
+
                 var l_件数 = Interlocked.Increment(ref l_総リード数);
                 if (l_件数 % Consts.進捗ログ間隔 == 0UL)
                 {
@@ -93,36 +88,24 @@ namespace Tsumiki.Cores.Preprocessing
                 l_束.V_吐き出し();
             }
 
-            p_kmerインデックス.V_足す_門で落とした数(l_落とした数.Sum());
             p_kmerインデックス.V_数える_預かり_全部();
             Logger.V_出力(メッセージID.リード読込完了, l_総リード数, Path.GetFileName(p_ファイルパス));
         }
 
         /// <summary>
-        /// ファイル群の全部を 1 回目に通して門に印を付け、2 回目に門を通る k-mer だけを数える
+        /// リードの k-mer を数え、出現回数ごとの種類数だけを返す
         /// </summary>
-        /// <param name="p_ファイル群">リードのファイルのパスと Phred オフセット (R1・R2・全ライブラリ)</param>
-        /// <param name="p_kmerインデックス">数え上げ先</param>
-        public static void V_読込_リードファイル群_門つき(IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, TrustedKmerIndex p_kmerインデックス)
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_ファイル群">リードのファイルと、その Phred オフセット</param>
+        /// <returns>度数分布</returns>
+        public static Dictionary<ulong, long> Get_度数分布(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群)
         {
-            var l_k長 = p_kmerインデックス.A_k長;
-            var l_門 = new SingletonKmerGate(SingletonKmerGate.Get_位置数(Get_延べ数の見込み(p_ファイル群), ConfigurationManager.A_実行時引数.A_メモリ予算バイト数));
-            var l_並列 = new ParallelOptions { MaxDegreeOfParallelism = C_同時に読むファイル数 };
-            using (new StageTimer($"kmer-gate k={l_k長}"))
-            {
-                _ = Parallel.ForEach(p_ファイル群, l_並列, x => V_印_リードファイル(x.A_パス, l_k長, l_門, x.A_Phredオフセット));
-            }
-
-            using (new StageTimer($"kmer-count k={l_k長}"))
-            {
-                _ = Parallel.ForEach(p_ファイル群, l_並列, x => V_読込_リードファイル(x.A_パス, p_kmerインデックス, x.A_Phredオフセット, l_門));
-            }
-
-            Logger.V_出力(メッセージID.門で落としたkmer数, l_門.A_位置数, p_kmerインデックス.A_門で落とした数);
+            return Get_数えた結果(p_一時ディレクトリ, p_k長, p_ファイル群, p_Is1回も残す: false, p_Is度数だけ: true).A_度数分布;
         }
 
         /// <summary>
-        /// k-mer を数えてカットオフを決めた索引を作る (カットオフが 2 未満で明示されていなければ門つきで数え、決まったカットオフが 2 未満なら門なしで数え直す)
+        /// k-mer を数えてカットオフを決めた索引を作る (カットオフが 2 未満で明示されていなければ 1 回しか出ない k-mer を残さずに数え、決まったカットオフが 2 未満なら残して数え直す)
         /// </summary>
         /// <param name="p_一時ディレクトリ">カウンタの置き場</param>
         /// <param name="p_k長">数える k-mer の長さ</param>
@@ -131,16 +114,16 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>カットオフを決めた (まだ掛けていない) 索引</returns>
         public static TrustedKmerIndex Get_カットオフを決めた索引(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, Parameters p_設定)
         {
-            var l_Is門 = !p_設定.A_Iskmerカットオフ明示指定 || p_設定.A_kmerカットオフ >= C_門を使うカットオフの下限;
-            var l_索引 = Get_数えた索引(p_一時ディレクトリ, p_k長, p_ファイル群, l_Is門);
+            var l_Is残さない = !p_設定.A_Iskmerカットオフ明示指定 || p_設定.A_kmerカットオフ >= C_1回だけのkmerを残さないカットオフの下限;
+            var l_索引 = Get_数えた索引(p_一時ディレクトリ, p_k長, p_ファイル群, !l_Is残さない);
             KmerCutoffSelector.V_解決_kmerカットオフ(p_設定, l_索引);
-            if (!l_Is門 || p_設定.A_kmerカットオフ >= C_門を使うカットオフの下限)
+            if (!l_Is残さない || p_設定.A_kmerカットオフ >= C_1回だけのkmerを残さないカットオフの下限)
             {
                 return l_索引;
             }
 
             l_索引.Dispose();
-            l_索引 = Get_数えた索引(p_一時ディレクトリ, p_k長, p_ファイル群, false);
+            l_索引 = Get_数えた索引(p_一時ディレクトリ, p_k長, p_ファイル群, true);
             KmerCutoffSelector.V_解決_kmerカットオフ(p_設定, l_索引);
             return l_索引;
         }
@@ -194,7 +177,7 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// リード 1 (・指定があればリード 2) を、門なしで TrustedKmerIndex へ読み込む
+        /// リード 1 (・指定があればリード 2) の k-mer を、1 つずつ TrustedKmerIndex へ登録する
         /// </summary>
         /// <param name="p_引数"></param>
         /// <param name="p_kmerインデックス"></param>
@@ -283,16 +266,13 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_束"></param>
         /// <param name="p_k長">索引の k 長</param>
         /// <param name="p_Phredオフセット"></param>
-        /// <param name="p_門">通らない k-mer を数えない門、null なら全部数える</param>
-        /// <returns>門で落とした k-mer の件数</returns>
-        private static int V_登録_1リード_パック値(string p_配列, string p_クオリティ, KmerCountBatch p_束, int p_k長, int p_Phredオフセット, SingletonKmerGate? p_門)
+        private static void V_登録_1リード_パック値(string p_配列, string p_クオリティ, KmerCountBatch p_束, int p_k長, int p_Phredオフセット)
         {
             if (p_配列.Length < p_k長)
             {
-                return 0;
+                return;
             }
 
-            var l_落とした数 = 0;
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new RollingKmer(p_k長);
             for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
@@ -303,16 +283,9 @@ namespace Tsumiki.Cores.Preprocessing
                     continue;
                 }
 
-                if (p_門 is not null && !p_門.Is通す(SingletonKmerGate.Get_ハッシュ(l_キー.A_上位, l_キー.A_下位)))
-                {
-                    l_落とした数++;
-                    continue;
-                }
-
                 p_束.V_追加(l_キー.A_上位, l_キー.A_下位);
             }
 
-            return l_落とした数;
         }
 
         /// <summary>
@@ -323,16 +296,13 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_束"></param>
         /// <param name="p_k長">索引の k 長</param>
         /// <param name="p_Phredオフセット"></param>
-        /// <param name="p_門">通らない k-mer を数えない門、null なら全部数える</param>
-        /// <returns>門で落とした k-mer の件数</returns>
-        private static int V_登録_1リード_長いk(string p_配列, string p_クオリティ, WideKmerCountBatch p_束, int p_k長, int p_Phredオフセット, SingletonKmerGate? p_門)
+        private static void V_登録_1リード_長いk(string p_配列, string p_クオリティ, WideKmerCountBatch p_束, int p_k長, int p_Phredオフセット)
         {
             if (p_配列.Length < p_k長)
             {
-                return 0;
+                return;
             }
 
-            var l_落とした数 = 0;
             var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
             var l_窓 = new WideRollingKmer(p_k長);
             for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
@@ -343,118 +313,68 @@ namespace Tsumiki.Cores.Preprocessing
                     continue;
                 }
 
-                if (p_門 is not null && !p_門.Is通す(SingletonKmerGate.Get_ハッシュ(l_キー)))
-                {
-                    l_落とした数++;
-                    continue;
-                }
-
                 p_束.V_追加(l_キー);
             }
 
-            return l_落とした数;
         }
 
         /// <summary>
-        /// FASTQ を読み進めて、数えるときと同じ k-mer の正規形を門に印として付ける (進み具合のログは出さない)
+        /// リードの k-mer を束に分けて数え、カットオフを掛ける前の索引を作る
+        /// </summary>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_ファイル群">リードのファイルと、その Phred オフセット</param>
+        /// <param name="p_Is1回も残す">1 回しか出ない k-mer も残すか</param>
+        /// <returns>数えた索引</returns>
+        internal static TrustedKmerIndex Get_数えた索引(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, bool p_Is1回も残す)
+        {
+            return new TrustedKmerIndex(p_一時ディレクトリ, p_k長, Get_数えた結果(p_一時ディレクトリ, p_k長, p_ファイル群, p_Is1回も残す, p_Is度数だけ: false));
+        }
+
+        /// <summary>
+        /// リードの k-mer を、束に分けて数える
+        /// </summary>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_ファイル群">リードのファイルと、その Phred オフセット</param>
+        /// <param name="p_Is1回も残す">1 回しか出ない k-mer も渡すか</param>
+        /// <param name="p_Is度数だけ">度数分布だけを求めるか</param>
+        /// <returns>数えた結果</returns>
+        private static 数えた結果 Get_数えた結果(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, bool p_Is1回も残す, bool p_Is度数だけ)
+        {
+            using var l_計測 = new StageTimer($"kmer-count k={p_k長}");
+            var l_設定 = ConfigurationManager.A_実行時引数;
+            var l_組の数 = SuperKmerCounter.Get_組の数(Get_延べ数の見込み(p_ファイル群), l_設定.A_メモリ予算バイト数);
+            var l_読んだ回数 = new int[p_ファイル群.Count];
+            var l_レコード群 = p_ファイル群.Select((x, i) => ((Func<IEnumerable<(string A_配列, string A_クオリティ)>>)(() => Get_進捗を出すレコード列(x.A_パス, x.A_Phredオフセット, l_読んだ回数[i]++ == 0)), x.A_Phredオフセット + l_設定.A_クオリティカットオフ)).ToList();
+            var l_結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, l_組の数, Math.Max(1, l_設定.A_スレッド数), p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ);
+            Logger.V_出力(メッセージID.束に分けて数えたkmer, l_結果.A_通しの数, l_結果.A_残さなかった数);
+            return l_結果;
+        }
+
+        /// <summary>
+        /// リードを順に返しながら、初めの回だけ読んだ本数をログに出す
         /// </summary>
         /// <param name="p_ファイルパス"></param>
-        /// <param name="p_k長">索引の k 長</param>
-        /// <param name="p_門">印を付ける門</param>
         /// <param name="p_Phredオフセット"></param>
-        private static void V_印_リードファイル(string p_ファイルパス, int p_k長, SingletonKmerGate p_門, int p_Phredオフセット)
+        /// <param name="p_Is進捗を出す"></param>
+        /// <returns></returns>
+        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_進捗を出すレコード列(string p_ファイルパス, int p_Phredオフセット, bool p_Is進捗を出す)
         {
-            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            var l_Isパック値 = p_k長 <= TrustedKmerIndex.C_パック値のk上限;
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 64, Get_レコード列(p_ファイルパス, p_Phredオフセット), (l_レコード, _) =>
+            var l_本数 = 0UL;
+            foreach (var l_レコード in Get_レコード列(p_ファイルパス, p_Phredオフセット))
             {
-                if (l_Isパック値)
+                yield return l_レコード;
+                if (++l_本数 % Consts.進捗ログ間隔 == 0UL && p_Is進捗を出す)
                 {
-                    V_印_1リード_パック値(l_レコード.A_配列, l_レコード.A_クオリティ, p_門, p_k長, p_Phredオフセット);
-                }
-                else
-                {
-                    V_印_1リード_長いk(l_レコード.A_配列, l_レコード.A_クオリティ, p_門, p_k長, p_Phredオフセット);
-                }
-            });
-        }
-
-        /// <summary>
-        /// 1 リード分の k-mer の正規形のパック値を門に印として付ける (k &lt;= 128)
-        /// </summary>
-        /// <param name="p_配列"></param>
-        /// <param name="p_クオリティ"></param>
-        /// <param name="p_門">印を付ける門</param>
-        /// <param name="p_k長">索引の k 長</param>
-        /// <param name="p_Phredオフセット"></param>
-        private static void V_印_1リード_パック値(string p_配列, string p_クオリティ, SingletonKmerGate p_門, int p_k長, int p_Phredオフセット)
-        {
-            if (p_配列.Length < p_k長)
-            {
-                return;
-            }
-
-            var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
-            var l_窓 = new RollingKmer(p_k長);
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
-            {
-                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
-                if (l_窓.Is成功_追加(l_塩基, out var l_キー))
-                {
-                    p_門.V_印(SingletonKmerGate.Get_ハッシュ(l_キー.A_上位, l_キー.A_下位));
+                    Logger.V_出力(メッセージID.リード読込の進捗, l_本数);
                 }
             }
-        }
 
-        /// <summary>
-        /// 1 リード分の k-mer の正準キーを門に印として付ける (k &gt; 128)
-        /// </summary>
-        /// <param name="p_配列"></param>
-        /// <param name="p_クオリティ"></param>
-        /// <param name="p_門">印を付ける門</param>
-        /// <param name="p_k長">索引の k 長</param>
-        /// <param name="p_Phredオフセット"></param>
-        private static void V_印_1リード_長いk(string p_配列, string p_クオリティ, SingletonKmerGate p_門, int p_k長, int p_Phredオフセット)
-        {
-            if (p_配列.Length < p_k長)
+            if (p_Is進捗を出す)
             {
-                return;
+                Logger.V_出力(メッセージID.リード読込完了, l_本数, Path.GetFileName(p_ファイルパス));
             }
-
-            var l_品質下限 = p_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ;
-            var l_窓 = new WideRollingKmer(p_k長);
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
-            {
-                var l_塩基 = p_クオリティ[l_配列の位置] < l_品質下限 ? 'N' : p_配列[l_配列の位置];
-                if (l_窓.Is成功_追加(l_塩基, out var l_キー))
-                {
-                    p_門.V_印(SingletonKmerGate.Get_ハッシュ(l_キー));
-                }
-            }
-        }
-
-        /// <summary>
-        /// k-mer を数えた索引を作る
-        /// </summary>
-        /// <param name="p_一時ディレクトリ">カウンタの置き場</param>
-        /// <param name="p_k長">数える k-mer の長さ</param>
-        /// <param name="p_ファイル群">リードのファイルのパスと Phred オフセット</param>
-        /// <param name="p_Is門">門つきで数えるか</param>
-        /// <returns>数えた索引</returns>
-        private static TrustedKmerIndex Get_数えた索引(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, bool p_Is門)
-        {
-            var l_索引 = new TrustedKmerIndex(p_一時ディレクトリ, p_k長);
-            if (p_Is門)
-            {
-                V_読込_リードファイル群_門つき(p_ファイル群, l_索引);
-            }
-            else
-            {
-                using var l_計測 = new StageTimer($"kmer-count k={p_k長}");
-                _ = Parallel.ForEach(p_ファイル群, new ParallelOptions { MaxDegreeOfParallelism = C_同時に読むファイル数 }, x => V_読込_リードファイル(x.A_パス, l_索引, x.A_Phredオフセット));
-            }
-
-            return l_索引;
         }
 
         /// <summary>

@@ -333,6 +333,49 @@ namespace Tsumiki.Utilities
         #region 内部メソッド
 
         /// <summary>
+        /// 鍵の順に並んだ件を、メモリに置ける大きさならメモリに、置けなければファイルに書く
+        /// </summary>
+        /// <param name="p_一時ディレクトリ">ファイルに書くときの場所</param>
+        /// <param name="p_パック長">鍵のバイト数</param>
+        /// <param name="p_件数"></param>
+        /// <param name="p_鍵を書く">件の番号の鍵を書き、出現回数を返す処理</param>
+        /// <returns>書いた件</returns>
+        internal static 統合済みの件 Get_書いた件(string p_一時ディレクトリ, int p_パック長, int p_件数, 件を書く処理 p_鍵を書く)
+        {
+            if (Isメモリに置ける(p_件数, p_パック長))
+            {
+                var l_流れ = new MemoryStream(p_件数 * (p_パック長 + 1));
+                V_書く_件群(l_流れ, p_パック長, p_件数, p_鍵を書く);
+                return 統合済みの件.Get_メモリ(l_流れ.GetBuffer(), (int)l_流れ.Length);
+            }
+
+            var l_ファイル名 = Path.Combine(p_一時ディレクトリ, Guid.NewGuid().ToString(C_GUID書式) + C_まとめた印);
+            using (var l_書き込み = new BufferedStream(Get_書き込みストリーム(l_ファイル名), C_IOバッファサイズ))
+            {
+                V_書く_件群(l_書き込み, p_パック長, p_件数, p_鍵を書く);
+            }
+
+            return 統合済みの件.Get_ファイル(l_ファイル名);
+        }
+
+        /// <summary>
+        /// 件を順に書く
+        /// </summary>
+        /// <param name="p_書き込み"></param>
+        /// <param name="p_パック長">鍵のバイト数</param>
+        /// <param name="p_件数"></param>
+        /// <param name="p_鍵を書く">件の番号の鍵を書き、出現回数を返す処理</param>
+        private static void V_書く_件群(Stream p_書き込み, int p_パック長, int p_件数, 件を書く処理 p_鍵を書く)
+        {
+            var l_鍵 = new byte[p_パック長];
+            for (var l_番号 = 0; l_番号 < p_件数; l_番号++)
+            {
+                var l_回数 = p_鍵を書く(l_番号, l_鍵);
+                エントリ書式.V_書込(p_書き込み, l_鍵, l_回数);
+            }
+        }
+
+        /// <summary>
         /// 並べた件のバイト列をメモリに置いてよいか (件の数に 1 件の最大の長さを掛けた大きさが上限以下)
         /// </summary>
         /// <param name="p_件数">件の数</param>

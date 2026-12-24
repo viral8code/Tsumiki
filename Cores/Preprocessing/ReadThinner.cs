@@ -163,9 +163,7 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 ConfigurationManager.A_実行時引数 = l_設定;
                 _ = Directory.CreateDirectory(l_作業パス);
-                using var l_索引 = new TrustedKmerIndex(l_作業パス, l_設定.A_k長);
-                KmerCounting.V_読込_リードファイル群_門つき(KmerCounting.Get_ファイル群(l_設定), l_索引);
-                return KmerHistogram.Get_解析結果(l_索引.Get_出現回数ヒストグラム_結果無し())?.A_推定ゲノムサイズ;
+                return KmerHistogram.Get_解析結果(KmerCounting.Get_度数分布(l_作業パス, l_設定.A_k長, KmerCounting.Get_ファイル群(l_設定)))?.A_推定ゲノムサイズ;
             }
             finally
             {

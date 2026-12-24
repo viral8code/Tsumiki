@@ -1,0 +1,407 @@
+﻿using System.Buffers.Binary;
+using Tsumiki.Commons;
+using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
+using Tsumiki.Utilities;
+
+namespace Tsumiki.Cores.Preprocessing
+{
+    /// <summary>
+    /// リードの k-mer を小さい束に分け、束ごとの表で数える
+    /// </summary>
+    internal static class SuperKmerCounter
+    {
+        #region 定数
+
+        /// <summary>
+        /// 同時に読むファイルの数
+        /// </summary>
+        private const int C_同時に読むファイル数 = 2;
+
+        /// <summary>
+        /// 小さい鍵 (64 bit) に載る k 長の上限
+        /// </summary>
+        private const int C_小さい鍵のk上限 = 32;
+
+        /// <summary>
+        /// 中くらいの鍵 (128 bit) に載る k 長の上限
+        /// </summary>
+        private const int C_中くらいの鍵のk上限 = 64;
+
+        /// <summary>
+        /// 塩基 1 つあたり、溜める並びのバイト数の見込み (k = 21 で 1.3、k が長いほど減る)
+        /// </summary>
+        private const double C_塩基あたりのバイト数 = 1.4D;
+
+        #endregion
+
+        #region 公開メソッド
+
+        /// <summary>
+        /// 数えの予算に収まるように、束を何組に分けて読み直すか
+        /// </summary>
+        /// <param name="p_塩基数の見込み"></param>
+        /// <param name="p_予算バイト数">0 以下なら分けない</param>
+        /// <returns></returns>
+        public static int Get_組の数(long p_塩基数の見込み, long p_予算バイト数)
+        {
+            return p_予算バイト数 <= 0L ? 1 : (int)Math.Clamp(Math.Ceiling(p_塩基数の見込み * C_塩基あたりのバイト数 / p_予算バイト数), 1D, SuperKmerSplitter.C_束の数);
+        }
+
+        /// <summary>
+        /// リードの k-mer を数える
+        /// </summary>
+        /// <param name="p_レコード群">ファイルごとの、配列と品質の列を返す処理と、これより低い品質の塩基を曖昧塩基とみなす下限</param>
+        /// <param name="p_k長">k 長</param>
+        /// <param name="p_組の数">束を何組に分け、リードを何回読むか</param>
+        /// <param name="p_スレッド数">並列度</param>
+        /// <param name="p_Is1回も残す">1 回しか出ない k-mer も渡すか</param>
+        /// <param name="p_Is度数だけ">度数分布だけを求め、k-mer は渡さないか</param>
+        /// <param name="p_一時ディレクトリ">メモリに置けない大きさの結果を書く場所</param>
+        /// <returns>数えた結果</returns>
+        public static 数えた結果 Get_数えた結果(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ)
+        {
+            return p_k長 <= C_小さい鍵のk上限
+                ? Get_数えた結果<ulong, 束のkmer転がし_小>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ)
+                : p_k長 <= C_中くらいの鍵のk上限
+                ? Get_数えた結果<UInt128, 束のkmer転がし_中>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ)
+                : p_k長 <= TrustedKmerIndex.C_パック値のk上限
+                ? Get_数えた結果<長いkmerの値, 束のkmer転がし_長>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ)
+                : Get_数えた結果_大(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ);
+        }
+
+        #endregion
+
+        #region 内部メソッド
+
+        /// <summary>
+        /// 詰めた値の k-mer (k &lt;= 128) を数える
+        /// </summary>
+        /// <typeparam name="T">k-mer の鍵</typeparam>
+        /// <typeparam name="TR">鍵の転がし方</typeparam>
+        /// <param name="p_レコード群"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_組の数"></param>
+        /// <param name="p_スレッド数"></param>
+        /// <param name="p_Is1回も残す"></param>
+        /// <param name="p_Is度数だけ"></param>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <returns></returns>
+        private static 数えた結果 Get_数えた結果<T, TR>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ)
+            where T : unmanaged, IEquatable<T>, IComparable<T>
+            where TR : struct, I束のkmer転がし<T>
+        {
+            var l_控え群 = Get_控え群<T, 束の表<T>>(p_レコード群, p_k長, p_組の数, p_スレッド数, static () => new 束の表<T>(), (l_塊群, l_表, l_控え) =>
+            {
+                foreach (var l_塊 in l_塊群)
+                {
+                    V_数える_塊<T, TR>(l_塊, p_k長, l_表);
+                }
+
+                for (var l_場所 = 0; l_場所 < l_表.A_大きさ; l_場所++)
+                {
+                    var (l_鍵, l_回数) = l_表.Get_項目(l_場所);
+                    if (l_回数 == 0U || Is残さない(l_回数, p_Is1回も残す, l_控え))
+                    {
+                        continue;
+                    }
+
+                    var l_シャード = TrustedKmerIndex.Get_シャード番号(TR.Get_値(l_鍵), TrustedKmerIndex.C_シャード数);
+                    if (p_Is度数だけ && l_回数 < TrustedKmerIndex.C_配列で数える出現回数の上限)
+                    {
+                        l_控え.V_足す_度数(l_シャード, l_回数);
+                        continue;
+                    }
+
+                    l_控え.A_鍵群[l_シャード].Add(l_鍵);
+                    l_控え.A_回数群[l_シャード].Add(l_回数);
+                }
+
+                l_表.V_空にする();
+            });
+            return Get_まとめた結果(l_控え群, p_組の数, p_Is度数だけ, p_スレッド数, s =>
+            {
+                var l_鍵群 = Get_繋いだ配列(l_控え群.Select(x => x.A_鍵群[s]));
+                var l_回数群 = Get_繋いだ配列(l_控え群.Select(x => x.A_回数群[s]));
+                Array.Sort(l_鍵群, l_回数群);
+                return (l_回数群, () => CountingDB.Get_書いた件(p_一時ディレクトリ, (p_k長 + 3) / 4, l_鍵群.Length, (l_番号, l_書く先) =>
+                {
+                    CountingDB.V_変換_パック済みバイト列(TR.Get_値(l_鍵群[l_番号]), p_k長, l_書く先);
+                    return l_回数群[l_番号];
+                }));
+            });
+        }
+
+        /// <summary>
+        /// 語の並びの k-mer (k &gt; 128) を数える
+        /// </summary>
+        /// <param name="p_レコード群"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_組の数"></param>
+        /// <param name="p_スレッド数"></param>
+        /// <param name="p_Is1回も残す"></param>
+        /// <param name="p_Is度数だけ"></param>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <returns></returns>
+        private static 数えた結果 Get_数えた結果_大(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ)
+        {
+            var l_パック長 = (p_k長 + 3) / 4;
+            var l_語数 = (p_k長 + 31) / 32;
+            var l_控え群 = Get_控え群<byte, 束の表_大>(p_レコード群, p_k長, p_組の数, p_スレッド数, () => new 束の表_大(l_語数), (l_塊群, l_表, l_控え) =>
+            {
+                foreach (var l_塊 in l_塊群)
+                {
+                    V_数える_塊_大(l_塊, p_k長, l_表);
+                }
+
+                Span<byte> l_パック済み = stackalloc byte[l_パック長];
+                for (var l_番号 = 0; l_番号 < l_表.A_件数; l_番号++)
+                {
+                    var l_回数 = l_表.Get_回数(l_番号);
+                    if (Is残さない(l_回数, p_Is1回も残す, l_控え))
+                    {
+                        continue;
+                    }
+
+                    V_書く_語群(l_表.Get_語群(l_番号), l_パック済み);
+                    var l_シャード = TrustedKmerIndex.Get_シャード番号(l_パック済み, TrustedKmerIndex.C_シャード数);
+                    if (p_Is度数だけ && l_回数 < TrustedKmerIndex.C_配列で数える出現回数の上限)
+                    {
+                        l_控え.V_足す_度数(l_シャード, l_回数);
+                        continue;
+                    }
+
+                    l_控え.A_鍵群[l_シャード].AddRange((ReadOnlySpan<byte>)l_パック済み);
+                    l_控え.A_回数群[l_シャード].Add(l_回数);
+                }
+
+                l_表.V_空にする();
+            });
+            return Get_まとめた結果(l_控え群, p_組の数, p_Is度数だけ, p_スレッド数, s =>
+            {
+                var l_鍵群 = Get_繋いだ配列(l_控え群.Select(x => x.A_鍵群[s]));
+                var l_回数群 = Get_繋いだ配列(l_控え群.Select(x => x.A_回数群[s]));
+                var l_順 = Enumerable.Range(0, l_回数群.Length).ToArray();
+                Array.Sort(l_順, (x, y) => l_鍵群.AsSpan(x * l_パック長, l_パック長).SequenceCompareTo(l_鍵群.AsSpan(y * l_パック長, l_パック長)));
+                return ([.. l_順.Select(x => l_回数群[x])], () => CountingDB.Get_書いた件(p_一時ディレクトリ, l_パック長, l_順.Length, (l_番号, l_書く先) =>
+                {
+                    l_鍵群.AsSpan(l_順[l_番号] * l_パック長, l_パック長).CopyTo(l_書く先);
+                    return l_回数群[l_順[l_番号]];
+                }));
+            });
+        }
+
+        /// <summary>
+        /// 組ごとに、リードを束に分けて溜め、束ごとの処理を並列に行う
+        /// </summary>
+        /// <typeparam name="T">k-mer の鍵</typeparam>
+        /// <typeparam name="TW">ワーカーごとの表</typeparam>
+        /// <param name="p_レコード群"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_組の数"></param>
+        /// <param name="p_スレッド数"></param>
+        /// <param name="p_表を作る"></param>
+        /// <param name="p_数える">束の塊を表で数え、控えに足して、表を空にする処理</param>
+        /// <returns>ワーカーごとの控え</returns>
+        private static List<束の数えの控え<T>> Get_控え群<T, TW>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, Func<TW> p_表を作る, Action<IEnumerable<束の塊>, TW, 束の数えの控え<T>> p_数える)
+        {
+            List<束の数えの控え<T>> l_控え群 = [];
+            for (var l_組番号 = 0; l_組番号 < p_組の数; l_組番号++)
+            {
+                var l_分け手群 = Get_分け手群(p_レコード群, p_k長, p_組の数, l_組番号, p_スレッド数);
+                _ = Parallel.For(0, SuperKmerSplitter.C_束の数, new ParallelOptions { MaxDegreeOfParallelism = p_スレッド数 }, () => (A_表: p_表を作る(), A_控え: new 束の数えの控え<T>(TrustedKmerIndex.C_シャード数)), (l_束, _, l_作業域) =>
+                {
+                    p_数える(l_分け手群.SelectMany(x => x.Get_渡す塊群(l_束)), l_作業域.A_表, l_作業域.A_控え);
+                    return l_作業域;
+                }, l_作業域 =>
+                {
+                    lock (l_控え群)
+                    {
+                        l_控え群.Add(l_作業域.A_控え);
+                    }
+                });
+            }
+
+            return l_控え群;
+        }
+
+        /// <summary>
+        /// リードを読み、ワーカーごとに束に分けて溜める
+        /// </summary>
+        /// <param name="p_レコード群"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_組の数"></param>
+        /// <param name="p_組番号">溜める組</param>
+        /// <param name="p_スレッド数"></param>
+        /// <returns>束に分けた並びを溜めた、ワーカーごとの部品</returns>
+        private static SuperKmerSplitter[] Get_分け手群(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_組番号, int p_スレッド数)
+        {
+            var l_1本あたり = (p_スレッド数 + C_同時に読むファイル数 - 1) / C_同時に読むファイル数;
+            var l_分け手群 = Enumerable.Range(0, l_1本あたり * C_同時に読むファイル数).Select(_ => new SuperKmerSplitter(p_k長, p_組の数, p_組番号)).ToArray();
+            foreach (var l_同時に読む群 in p_レコード群.Chunk(C_同時に読むファイル数))
+            {
+                _ = Parallel.For(0, l_同時に読む群.Length, f =>
+                {
+                    var (l_読む, l_品質下限) = l_同時に読む群[f];
+                    ReadPipeline.V_実行(l_1本あたり, p_スレッド数 * 64, l_読む(), (l_レコード, l_ワーカー番号) => l_分け手群[(f * l_1本あたり) + l_ワーカー番号].V_分ける(l_レコード.A_配列, l_レコード.A_クオリティ, l_品質下限));
+                });
+            }
+
+            return l_分け手群;
+        }
+
+        /// <summary>
+        /// 塊の並びから k-mer を転がし、表で数える (k &lt;= 128)
+        /// </summary>
+        /// <typeparam name="T">k-mer の鍵</typeparam>
+        /// <typeparam name="TR">鍵の転がし方</typeparam>
+        /// <param name="p_塊"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_表"></param>
+        private static void V_数える_塊<T, TR>(束の塊 p_塊, int p_k長, 束の表<T> p_表)
+            where T : unmanaged, IEquatable<T>
+            where TR : struct, I束のkmer転がし<T>
+        {
+            var l_残り = p_塊.A_バイト列.AsSpan(p_塊.A_開始, p_塊.A_長さ);
+            while (l_残り.Length > 0)
+            {
+                var l_塩基数 = BinaryPrimitives.ReadUInt16LittleEndian(l_残り);
+                var l_並び = l_残り.Slice(SuperKmerSplitter.C_塩基数のバイト数, (l_塩基数 + 3) >> 2);
+                var l_転がし = default(TR);
+                l_転がし.V_用意(p_k長);
+                for (var l_位置 = 0; l_位置 < l_塩基数; l_位置++)
+                {
+                    l_転がし.V_追加((ulong)(l_並び[l_位置 >> 2] >> ((l_位置 & 3) << 1)) & 3UL);
+                    if (l_位置 >= p_k長 - 1)
+                    {
+                        var l_鍵 = l_転がし.Get_正規形();
+                        p_表.V_数える(l_鍵, TR.Get_ハッシュ(l_鍵));
+                    }
+                }
+
+                l_残り = l_残り[(SuperKmerSplitter.C_塩基数のバイト数 + l_並び.Length)..];
+            }
+        }
+
+        /// <summary>
+        /// 塊の並びから k-mer を転がし、表で数える (k &gt; 128)
+        /// </summary>
+        /// <param name="p_塊"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_表"></param>
+        private static void V_数える_塊_大(束の塊 p_塊, int p_k長, 束の表_大 p_表)
+        {
+            var l_窓 = new WideRollingKmer(p_k長);
+            var l_残り = p_塊.A_バイト列.AsSpan(p_塊.A_開始, p_塊.A_長さ);
+            while (l_残り.Length > 0)
+            {
+                var l_塩基数 = BinaryPrimitives.ReadUInt16LittleEndian(l_残り);
+                var l_並び = l_残り.Slice(SuperKmerSplitter.C_塩基数のバイト数, (l_塩基数 + 3) >> 2);
+                l_窓.V_空にする();
+                for (var l_位置 = 0; l_位置 < l_塩基数; l_位置++)
+                {
+                    if (l_窓.Is成功_追加(Consts.塩基文字[(l_並び[l_位置 >> 2] >> ((l_位置 & 3) << 1)) & 3], out var l_鍵))
+                    {
+                        p_表.V_数える(l_鍵.A_パック済みデータ);
+                    }
+                }
+
+                l_残り = l_残り[(SuperKmerSplitter.C_塩基数のバイト数 + l_並び.Length)..];
+            }
+        }
+
+        /// <summary>
+        /// 語の並びの k-mer を、先頭の塩基が上に来るバイト列に書く
+        /// </summary>
+        /// <param name="p_語群"></param>
+        /// <param name="p_書く先">k を 4 で割って切り上げた長さ</param>
+        private static void V_書く_語群(ReadOnlySpan<ulong> p_語群, Span<byte> p_書く先)
+        {
+            for (var l_位置 = 0; l_位置 < p_書く先.Length; l_位置++)
+            {
+                p_書く先[l_位置] = (byte)(p_語群[l_位置 >> 3] >> (56 - ((l_位置 & 7) << 3)));
+            }
+        }
+
+        /// <summary>
+        /// ワーカーごとの控えを、シャードごとに繋いだ配列にし、元の控えを空にする
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="p_控え群"></param>
+        /// <returns></returns>
+        private static T[] Get_繋いだ配列<T>(IEnumerable<List<T>> p_控え群)
+        {
+            var l_控え群 = p_控え群.ToArray();
+            var l_配列 = new T[l_控え群.Sum(static x => x.Count)];
+            var l_書いた数 = 0;
+            foreach (var l_控え in l_控え群)
+            {
+                l_控え.CopyTo(l_配列, l_書いた数);
+                l_書いた数 += l_控え.Count;
+                l_控え.Clear();
+                l_控え.TrimExcess();
+            }
+
+            return l_配列;
+        }
+
+        /// <summary>
+        /// 1 回しか出ない k-mer を残さないなら、数だけを控えに足す
+        /// </summary>
+        /// <typeparam name="T">k-mer の鍵</typeparam>
+        /// <param name="p_回数">k-mer の出現回数</param>
+        /// <param name="p_Is1回も残す"></param>
+        /// <param name="p_控え"></param>
+        /// <returns>残さないなら true</returns>
+        private static bool Is残さない<T>(uint p_回数, bool p_Is1回も残す, 束の数えの控え<T> p_控え)
+        {
+            if (p_回数 != 1U || p_Is1回も残す)
+            {
+                return false;
+            }
+
+            p_控え.A_残さなかった数++;
+            return true;
+        }
+
+        /// <summary>
+        /// シャードごとの件と度数分布を並列に作る (度数分布の並びは、シャードの順、鍵の順に出現回数を見ていったときの順で、ワーカーの割り振りに依らない)
+        /// </summary>
+        /// <typeparam name="T">k-mer の鍵</typeparam>
+        /// <param name="p_控え群"></param>
+        /// <param name="p_組の数"></param>
+        /// <param name="p_Is度数だけ"></param>
+        /// <param name="p_スレッド数"></param>
+        /// <param name="p_並べた件">シャード番号から、控えの k-mer を鍵の順に並べたときの出現回数と、その件を書く処理を返す処理</param>
+        /// <returns></returns>
+        private static 数えた結果 Get_まとめた結果<T>(List<束の数えの控え<T>> p_控え群, int p_組の数, bool p_Is度数だけ, int p_スレッド数, Func<int, (uint[] A_回数群, Func<統合済みの件> A_書く)> p_並べた件)
+        {
+            var l_件群 = new 統合済みの件[TrustedKmerIndex.C_シャード数];
+            var l_シャード別 = new (long[] A_配列, Dictionary<ulong, long> A_大きい回数)[l_件群.Length];
+            _ = Parallel.For(0, l_件群.Length, new ParallelOptions { MaxDegreeOfParallelism = p_スレッド数 }, s =>
+            {
+                var (l_回数群, l_書く) = p_並べた件(s);
+                l_シャード別[s] = (new long[TrustedKmerIndex.C_配列で数える出現回数の上限], []);
+                foreach (var l_控え in p_控え群)
+                {
+                    l_控え.V_足し込む_度数(s, l_シャード別[s].A_配列);
+                }
+
+                foreach (var l_回数 in l_回数群)
+                {
+                    TrustedKmerIndex.V_加算_ヒストグラム(l_シャード別[s].A_配列, l_シャード別[s].A_大きい回数, l_回数);
+                }
+
+                if (!p_Is度数だけ)
+                {
+                    l_件群[s] = l_書く();
+                }
+            });
+            var l_残さなかった数 = p_控え群.Sum(static x => x.A_残さなかった数);
+            l_シャード別[0].A_配列[1] += l_残さなかった数;
+            return new 数えた結果(p_Is度数だけ ? null : l_件群, TrustedKmerIndex.Get_合算ヒストグラム(l_シャード別), l_残さなかった数, p_組の数);
+        }
+
+        #endregion
+    }
+}

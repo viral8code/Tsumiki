@@ -25,6 +25,11 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         private readonly HashSet<KmerKey> _鍵群 = [];
 
+        /// <summary>
+        /// 集合を引く前に、ほとんどの窓を落とすふるい
+        /// </summary>
+        private readonly ブルームフィルタ _ふるい;
+
         #endregion
 
         #region プロパティ
@@ -46,9 +51,21 @@ namespace Tsumiki.Models.Preprocessing
         public 行き止まりの集合(IReadOnlyList<byte[]> p_行き止まり群, int p_k長)
         {
             this._k長 = p_k長;
+            this._ふるい = new ブルームフィルタ(p_行き止まり群.Count);
             foreach (var l_kmer in p_行き止まり群)
             {
-                _ = p_k長 <= TrustedKmerIndex.C_パック値のk上限 ? this._値群.Add(TrustedKmerIndex.Get_正規形_値(l_kmer)) : this._鍵群.Add(KmerKey.Get_正規形(l_kmer));
+                if (p_k長 <= TrustedKmerIndex.C_パック値のk上限)
+                {
+                    var l_値 = TrustedKmerIndex.Get_正規形_値(l_kmer);
+                    _ = this._値群.Add(l_値);
+                    this._ふるい.V_追加(Get_ハッシュ(l_値));
+                }
+                else
+                {
+                    var l_鍵 = KmerKey.Get_正規形(l_kmer);
+                    _ = this._鍵群.Add(l_鍵);
+                    this._ふるい.V_追加(Get_ハッシュ(l_鍵));
+                }
             }
         }
 
@@ -80,7 +97,7 @@ namespace Tsumiki.Models.Preprocessing
             var l_窓 = new RollingKmer(this._k長);
             foreach (var l_塩基 in p_リード)
             {
-                if (l_窓.Is成功_追加(l_塩基, out var l_鍵) && this._値群.Contains(l_鍵))
+                if (l_窓.Is成功_追加(l_塩基, out var l_鍵) && this._ふるい.Has候補(Get_ハッシュ(l_鍵)) && this._値群.Contains(l_鍵))
                 {
                     return true;
                 }
@@ -99,13 +116,39 @@ namespace Tsumiki.Models.Preprocessing
             var l_窓 = new WideRollingKmer(this._k長);
             foreach (var l_塩基 in p_リード)
             {
-                if (l_窓.Is成功_追加(l_塩基, out var l_鍵) && this._鍵群.Contains(l_鍵))
+                if (l_窓.Is成功_追加(l_塩基, out var l_鍵) && this._ふるい.Has候補(Get_ハッシュ(l_鍵)) && this._鍵群.Contains(l_鍵))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// ふるいに使うハッシュ (k &lt;= 128)
+        /// </summary>
+        /// <param name="p_値">正規形の詰めた値</param>
+        /// <returns></returns>
+        private static ulong Get_ハッシュ((UInt128 A_上位, UInt128 A_下位) p_値)
+        {
+            return ブルームフィルタ.Get_ハッシュ(p_値.A_下位 ^ p_値.A_上位);
+        }
+
+        /// <summary>
+        /// ふるいに使うハッシュ (k &gt; 128)
+        /// </summary>
+        /// <param name="p_鍵">正規形の鍵</param>
+        /// <returns></returns>
+        private static ulong Get_ハッシュ(KmerKey p_鍵)
+        {
+            var l_値 = 0UL;
+            foreach (var l_語 in p_鍵.A_パック済みデータ)
+            {
+                l_値 = (l_値 ^ l_語) * KmerKey.C_ハッシュの乗数;
+            }
+
+            return ブルームフィルタ.Get_混合(l_値);
         }
 
         #endregion
