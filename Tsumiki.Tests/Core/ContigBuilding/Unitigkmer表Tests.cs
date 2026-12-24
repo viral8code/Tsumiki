@@ -81,6 +81,51 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// まとめて進む数が、1 つずつ引いて同じ unitig の次の位置が返り続ける数と同じになる (unitig の端、曖昧な k-mer、繰り返し、違う塩基で止まる)
+        /// </summary>
+        /// <param name="p_k長"></param>
+        [Theory]
+        [InlineData(21)]
+        [InlineData(33)]
+        [InlineData(65)]
+        [InlineData(99)]
+        public void V_まとめて進む数は1つずつ引いた数と同じ(int p_k長)
+        {
+            var l_配列群 = Get_unitig配列群(p_k長, p_k長);
+            var l_表 = new Unitigkmer表(l_配列群, p_k長, C_番兵);
+            _ = l_表.V_登録_全unitig(4);
+            var l_乱数 = new Random(p_k長 + 2);
+            var l_途中で止まった数 = 0;
+            for (var l_回 = 0; l_回 < 600; l_回++)
+            {
+                var l_リード = (l_配列群[l_乱数.Next(2, l_配列群.Count)] + l_配列群[l_乱数.Next(2, l_配列群.Count)]).ToCharArray();
+                if (l_回 % 2 == 0)
+                {
+                    l_リード[l_乱数.Next(l_リード.Length)] = Consts.塩基文字[l_乱数.Next(4)];
+                }
+
+                for (var l_位置 = l_乱数.Next(7); l_位置 + p_k長 <= l_リード.Length; l_位置 += 11)
+                {
+                    if (!l_表.TryGetValue(new KmerKey(l_リード.AsSpan(l_位置, p_k長)), out var l_値) || l_値.A_unitigID == C_番兵)
+                    {
+                        continue;
+                    }
+
+                    var l_期待 = 0;
+                    while (l_位置 + l_期待 + 1 + p_k長 <= l_リード.Length && l_表.TryGetValue(new KmerKey(l_リード.AsSpan(l_位置 + l_期待 + 1, p_k長)), out var l_次) && l_次 == (l_値.A_unitigID, l_値.A_開始位置 + l_期待 + 1))
+                    {
+                        l_期待++;
+                    }
+
+                    Assert.Equal(l_期待, l_表.Get_続く数(l_値.A_unitigID, l_値.A_開始位置, l_リード.AsSpan(l_位置 + p_k長)));
+                    l_途中で止まった数 += l_位置 + l_期待 + p_k長 < l_リード.Length ? 1 : 0;
+                }
+            }
+
+            Assert.True(l_途中で止まった数 > 100);
+        }
+
+        /// <summary>
         /// 逆相補が自分と同じ k-mer (偶数の k の回文) も、辞書と同じ答えを返す
         /// </summary>
         [Fact]

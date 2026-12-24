@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
 
@@ -116,6 +117,11 @@ namespace Tsumiki.Core
         /// </summary>
         private int _件数;
 
+        /// <summary>
+        /// 配列ごとの、その位置の k-mer を引くとその位置そのものが返るかの印 (1 位置 1 bit)
+        /// </summary>
+        private ulong[][] _素直な位置 = [];
+
         #endregion
 
         #region プロパティ
@@ -210,6 +216,7 @@ namespace Tsumiki.Core
                 l_ハッシュ群[l_ID] = null;
             }
 
+            this.V_用意_素直な位置();
             return l_曖昧数;
         }
 
@@ -284,12 +291,56 @@ namespace Tsumiki.Core
             this._番号 = [];
             this._位置 = [];
             this._詰め群 = [];
+            this._素直な位置 = [];
             this._件数 = 0;
+        }
+
+        /// <summary>
+        /// 引いて得た位置の k-mer から先で、塩基が配列と一致し続け、引いても 1 つずつ先の位置が返る k-mer の数
+        /// </summary>
+        /// <param name="p_unitigID">引いて得た unitig の番号 (逆鎖は負)</param>
+        /// <param name="p_位置">引いて得た位置</param>
+        /// <param name="p_続きの塩基">その k-mer の次からの塩基</param>
+        /// <returns></returns>
+        public int Get_続く数(int p_unitigID, int p_位置, ReadOnlySpan<char> p_続きの塩基)
+        {
+            var l_配列番号 = Get_配列番号(p_unitigID);
+            var l_一致した数 = p_続きの塩基.CommonPrefixLength(this._配列群[l_配列番号].AsSpan(p_位置 + this._k長));
+            var l_印 = this._素直な位置[l_配列番号];
+            var l_数 = 0;
+            while (l_数 < l_一致した数)
+            {
+                var l_次の位置 = p_位置 + 1 + l_数;
+                var l_続く印 = BitOperations.TrailingZeroCount(~(l_印[l_次の位置 >> 6] >> (l_次の位置 & 63)));
+                var l_語の残り = 64 - (l_次の位置 & 63);
+                l_数 += Math.Min(l_続く印, l_語の残り);
+                if (l_続く印 < l_語の残り)
+                {
+                    break;
+                }
+            }
+
+            return Math.Min(l_数, l_一致した数);
         }
 
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 表に残った、曖昧でない k-mer の位置に印を付ける
+        /// </summary>
+        private void V_用意_素直な位置()
+        {
+            this._素直な位置 = [.. this._配列群.Select(static x => new ulong[(x.Length >> 6) + 1])];
+            for (var l_番地 = 0; l_番地 < this._番号.Length; l_番地++)
+            {
+                if (this._番号[l_番地] != C_空き && (this._位置[l_番地] & C_曖昧の印) == 0)
+                {
+                    this._素直な位置[Get_配列番号(this._番号[l_番地])][this._位置[l_番地] >> 6] |= 1UL << (this._位置[l_番地] & 63);
+                }
+            }
+        }
 
         /// <summary>
         /// 符号付きの unitig 番号から、配列群の番号を求める (順鎖は 2n、逆鎖は 2n + 1)

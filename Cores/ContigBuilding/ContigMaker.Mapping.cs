@@ -564,9 +564,10 @@ namespace Tsumiki.Core
             var l_票数 = p_作業域.A_票数;
             var l_終端位置 = p_作業域.A_終端位置;
             var l_窓 = new 順鎖Kmer転がし(l_k長);
-            foreach (var l_塩基 in p_リード)
+            var l_次に引く位置 = 0;
+            for (var l_位置 = 0; l_位置 < p_リード.Length && l_次に引く位置 < p_リード.Length; l_位置++)
             {
-                if (!l_窓.Is成功_追加(l_塩基, out var l_キー))
+                if (!l_窓.Is成功_追加(p_リード[l_位置], out var l_キー) || l_位置 < l_次に引く位置)
                 {
                     continue;
                 }
@@ -577,10 +578,12 @@ namespace Tsumiki.Core
                 }
 
                 var l_ID = l_項目.A_unitigID;
-                var l_終端 = l_項目.A_開始位置 + l_k長;
+                var l_続く数 = this._kmer辞書.Get_続く数(l_ID, l_項目.A_開始位置, p_リード.AsSpan(l_位置 + 1));
+                var l_終端 = l_項目.A_開始位置 + l_k長 + l_続く数;
+                l_次に引く位置 = l_位置 + 1 + l_続く数;
                 if (l_経路.Count > 0 && l_経路[^1] == l_ID)
                 {
-                    l_票数[^1]++;
+                    l_票数[^1] += 1 + l_続く数;
                     l_終端位置[^1] = l_終端;
                     continue;
                 }
@@ -592,7 +595,7 @@ namespace Tsumiki.Core
                 }
 
                 l_経路.Add(l_ID);
-                l_票数.Add(1);
+                l_票数.Add(1 + l_続く数);
                 l_終端位置.Add(l_終端);
             }
 
