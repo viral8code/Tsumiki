@@ -145,6 +145,21 @@ namespace Tsumiki.Tests.IO
         }
 
         /// <summary>
+        /// 1 バイトに満たない端数を含むどの長さでも、控えから戻した塩基列が元と同じ
+        /// </summary>
+        [Fact]
+        public void V_端数のある長さでも控えから同じ塩基列を返す()
+        {
+            塩基列控え.A_置き場所 = Path.Combine(this._作業ディレクトリ, C_項目_bases);
+            var l_乱数 = new Random(5);
+            var l_塩基列群 = Enumerable.Range(1, 80).Select(x => string.Concat(Enumerable.Range(0, x).Select(_ => "ACGT"[l_乱数.Next(4)]))).ToArray();
+            var l_パス = this.V_書出_FASTQ(C_ファイル名_reads_fq, l_塩基列群);
+            Assert.Equal(l_塩基列群, 塩基列控え.Get_塩基列(l_パス));
+            Assert.True(塩基列控え.Has控え(l_パス));
+            Assert.Equal(l_塩基列群, 塩基列控え.Get_塩基列(l_パス));
+        }
+
+        /// <summary>
         /// 置き場所が無ければ控えを作らない
         /// </summary>
         [Fact]

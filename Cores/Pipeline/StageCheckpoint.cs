@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text;
 using Tsumiki.Models.Foundation;
 using Tsumiki.Utilities;
@@ -35,8 +36,9 @@ namespace Tsumiki.Cores.Pipeline
         /// 設定と入力内容から工程の識別値を作る
         /// </summary>
         /// <param name="p_引数">工程開始時の設定</param>
+        /// <param name="p_求めたハッシュ群">先に求めたパスごとの値、無ければその場で求める</param>
         /// <returns>工程の識別値</returns>
-        public static string Get_入力署名(Parameters p_引数)
+        public static string Get_入力署名(Parameters p_引数, IReadOnlyDictionary<string, string>? p_求めたハッシュ群 = null)
         {
             var l_設定 = p_引数.Get_複製();
             var l_既定 = new Parameters();
@@ -48,7 +50,7 @@ namespace Tsumiki.Cores.Pipeline
             l_設定.A_言語 = l_既定.A_言語;
             l_設定.A_ログ水準 = l_既定.A_ログ水準;
             l_設定.A_Is一時ディレクトリ削除 = l_既定.A_Is一時ディレクトリ削除;
-            var l_入力の識別 = string.Join(C_項目区切り, l_設定.A_ライブラリ群.Select(x => Get_保存済み記録(x.A_順リード) ?? (Get_ハッシュ(x.A_順リード) + C_項目区切り + Get_ハッシュ(x.A_逆リード))));
+            var l_入力の識別 = string.Join(C_項目区切り, l_設定.A_ライブラリ群.Select(x => Get_保存済み記録(x.A_順リード) ?? (Get_ハッシュ(x.A_順リード, p_求めたハッシュ群) + C_項目区切り + Get_ハッシュ(x.A_逆リード, p_求めたハッシュ群))));
             var l_本文 = typeof(StageCheckpoint).Assembly.ManifestModule.ModuleVersionId + C_項目区切り + l_設定 + C_項目区切り + l_入力の識別;
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(l_本文)));
         }
@@ -67,16 +69,35 @@ namespace Tsumiki.Cores.Pipeline
         /// ファイルの内容を識別する
         /// </summary>
         /// <param name="p_パス">入力パス、空なら入力なし</param>
+        /// <param name="p_求めたハッシュ群">先に求めたパスごとの値、無ければその場で求める</param>
         /// <returns>SHA-256 値または空文字列</returns>
-        public static string Get_ハッシュ(string? p_パス)
+        public static string Get_ハッシュ(string? p_パス, IReadOnlyDictionary<string, string>? p_求めたハッシュ群 = null)
         {
             if (string.IsNullOrWhiteSpace(p_パス))
             {
                 return string.Empty;
             }
 
+            if (p_求めたハッシュ群?.TryGetValue(p_パス, out var l_ハッシュ) == true)
+            {
+                return l_ハッシュ;
+            }
+
             using var l_入力 = 中間データ置き場.Get_読込ストリーム(p_パス);
             return Convert.ToHexString(SHA256.HashData(l_入力));
+        }
+
+        /// <summary>
+        /// ファイルごとの内容の識別を、並列に 1 回ずつ求める
+        /// </summary>
+        /// <param name="p_パス群">入力パス (空は飛ばす)</param>
+        /// <param name="p_スレッド数">並列度</param>
+        /// <returns>パスから SHA-256 値への表</returns>
+        public static IReadOnlyDictionary<string, string> Get_ハッシュ群(IEnumerable<string?> p_パス群, int p_スレッド数)
+        {
+            var l_ハッシュ群 = new ConcurrentDictionary<string, string>();
+            _ = Parallel.ForEach(p_パス群.OfType<string>().Where(static x => !string.IsNullOrWhiteSpace(x)).Distinct(), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, p_スレッド数) }, l_パス => l_ハッシュ群[l_パス] = Get_ハッシュ(l_パス));
+            return l_ハッシュ群;
         }
 
         /// <summary>

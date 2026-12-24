@@ -2,6 +2,7 @@
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.Tests.Core
 {
@@ -237,7 +238,7 @@ namespace Tsumiki.Tests.Core
         public void Get_欠けた区間_Nで途切れる()
         {
             var l_配列 = Get_乱数配列(100, 751) + C_塩基配列_NNNNN + Get_乱数配列(200, 752);
-            var l_区間 = AssemblyComplementer.Get_欠けた区間(l_配列, new HashSet<UInt128>(), C_アンカーk長).ToList();
+            var l_区間 = AssemblyComplementer.Get_欠けた区間(配列のkmer表.Get_正規形列(l_配列, C_アンカーk長).Select(static x => x.A_位置), C_アンカーk長).ToList();
             Assert.Equal([(0, 100), (105, 200)], l_区間);
         }
 

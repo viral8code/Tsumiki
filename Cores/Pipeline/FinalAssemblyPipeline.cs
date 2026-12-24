@@ -1623,6 +1623,8 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_処理済み設定">前処理・エラー訂正後のパスを保持した設定、無ければ null</param>
         private static void V_記録_出所(Parameters p_原入力, アセンブリ実行結果 p_結果, string p_最終パス, string p_作業パス, Parameters? p_処理済み設定)
         {
+            using var l_計測 = new StageTimer("provenance");
+            var l_ハッシュ群 = StageCheckpoint.Get_ハッシュ群([.. new[] { p_原入力.A_間引き前ライブラリ群, p_原入力.A_ライブラリ群, p_処理済み設定?.A_ライブラリ群 ?? [] }.SelectMany(static x => x).SelectMany(static x => new[] { x.A_順リード, x.A_逆リード }).Where(static x => !string.IsNullOrWhiteSpace(x) && 中間データ置き場.Is存在(x))], p_原入力.A_スレッド数);
             using var l_出力 = File.Create(Path.Combine(p_作業パス, C_ファイル名_assembly_provenance_json));
             using var l_JSON = new System.Text.Json.Utf8JsonWriter(l_出力, new System.Text.Json.JsonWriterOptions { Indented = true });
             l_JSON.WriteStartObject();
@@ -1640,11 +1642,11 @@ namespace Tsumiki.Cores.Pipeline
             l_JSON.WriteEndObject();
             l_JSON.WriteEndObject();
             var l_Is間引いた = p_原入力.A_間引き前ライブラリ群.Count > 0;
-            V_書く_入力群(l_JSON, C_項目_inputs, l_Is間引いた ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群);
+            V_書く_入力群(l_JSON, C_項目_inputs, l_Is間引いた ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群, l_ハッシュ群);
             if (l_Is間引いた)
             {
                 l_JSON.WriteNumber(C_項目_thinning_fraction, p_原入力.A_間引きの採用割合);
-                V_書く_入力群(l_JSON, C_項目_thinned_inputs, p_原入力.A_ライブラリ群);
+                V_書く_入力群(l_JSON, C_項目_thinned_inputs, p_原入力.A_ライブラリ群, l_ハッシュ群);
             }
             if (p_処理済み設定 is { } l_処理済み設定)
             {
@@ -1658,12 +1660,12 @@ namespace Tsumiki.Cores.Pipeline
 
                     l_JSON.WriteStartObject();
                     l_JSON.WriteString(C_項目_path, Path.GetFullPath(l_入力));
-                    l_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力));
+                    l_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力, l_ハッシュ群));
                     l_JSON.WriteEndObject();
                 }
 
                 l_JSON.WriteEndArray();
-                l_JSON.WriteString(C_項目_pipeline_fingerprint, StageCheckpoint.Get_入力署名(l_処理済み設定));
+                l_JSON.WriteString(C_項目_pipeline_fingerprint, StageCheckpoint.Get_入力署名(l_処理済み設定, l_ハッシュ群));
             }
 
             l_JSON.WriteEndObject();
@@ -1675,7 +1677,8 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_JSON">書く先</param>
         /// <param name="p_名前">配列の名前</param>
         /// <param name="p_ライブラリ群">書くライブラリ群</param>
-        private static void V_書く_入力群(System.Text.Json.Utf8JsonWriter p_JSON, string p_名前, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群)
+        /// <param name="p_ハッシュ群">先に求めたパスごとの SHA-256 値</param>
+        private static void V_書く_入力群(System.Text.Json.Utf8JsonWriter p_JSON, string p_名前, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, IReadOnlyDictionary<string, string> p_ハッシュ群)
         {
             p_JSON.WriteStartArray(p_名前);
             foreach (var l_入力 in p_ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード }))
@@ -1687,7 +1690,7 @@ namespace Tsumiki.Cores.Pipeline
 
                 p_JSON.WriteStartObject();
                 p_JSON.WriteString(C_項目_path, Path.GetFullPath(l_入力));
-                p_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力));
+                p_JSON.WriteString(C_項目_sha256, StageCheckpoint.Get_ハッシュ(l_入力, p_ハッシュ群));
                 p_JSON.WriteEndObject();
             }
 
@@ -1704,6 +1707,7 @@ namespace Tsumiki.Cores.Pipeline
         {
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.支持検査の開始, C_支持検査のr長);
+            using var l_計測 = new StageTimer("read-support");
             var l_結果 = ReadSupportChecker.Get_検査結果(p_最終パス, p_引数.A_ライブラリ群, C_支持検査のr長);
             ReadSupportChecker.V_出力_検査結果(l_結果);
             return l_結果;
@@ -1913,6 +1917,7 @@ namespace Tsumiki.Cores.Pipeline
         private static IReadOnlyList<環状閉鎖検証結果> V_検証_環状閉鎖(Parameters p_引数, string p_最終パス)
         {
             Logger.V_出力_空行();
+            using var l_計測 = new StageTimer("closure-check");
             var l_検証 = CircularClosureVerifier.Get_検証結果(p_最終パス, p_引数.A_ライブラリ群);
             CircularClosureVerifier.V_出力_検証結果(l_検証);
             Logger.V_出力_タイムスタンプ();

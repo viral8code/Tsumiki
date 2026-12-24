@@ -14,9 +14,9 @@ namespace Tsumiki.Cores.Evaluation
         #region 定数
 
         /// <summary>
-        /// 1 バッチあたりのリード数
+        /// 照合を待つリードの、スレッド 1 つあたりの数
         /// </summary>
-        private const int C_照合バッチサイズ = 20_000;
+        private const int C_スレッドあたりの待ち行列 = 256;
 
         #endregion
 
@@ -37,15 +37,15 @@ namespace Tsumiki.Cores.Evaluation
             }
 
             var l_全件 = FastaReader.Get_全エントリ(p_FASTAパス);
-            var (l_表, l_位置ごとの番号) = Get_照合表(l_全件, p_r長);
-            if (l_表.Count == 0)
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_表 = new リード支持の表([.. l_全件.Select(static x => x.A_配列)], p_r長, l_スレッド数);
+            if (l_表.A_Is空)
             {
                 return null;
             }
 
-            var l_観測状態 = new byte[l_表.Count];
-            V_記録_支持(l_表, l_観測状態, p_ライブラリ群, p_r長);
-            return Get_集計(l_全件, l_位置ごとの番号, l_観測状態, p_r長);
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * C_スレッドあたりの待ち行列, FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, _) => l_表.V_記録(l_リード));
+            return Get_集計(l_全件, l_表, p_r長);
         }
 
         /// <summary>
@@ -67,142 +67,38 @@ namespace Tsumiki.Cores.Evaluation
         #region 内部メソッド
 
         /// <summary>
-        /// アセンブリの r-mer に通し番号を振った表と、位置ごとの番号を作る
-        /// </summary>
-        /// <param name="p_全件">アセンブリの全配列</param>
-        /// <param name="p_r長">支持を問う r-mer の長さ</param>
-        /// <returns>r-mer から通し番号への表と、配列 ID ごとの位置別番号</returns>
-        private static (Dictionary<UInt128, int> A_表, Dictionary<string, int[]> A_位置ごとの番号) Get_照合表(IReadOnlyList<(string A_ID, string A_配列)> p_全件, int p_r長)
-        {
-            Dictionary<UInt128, int> l_表 = [];
-            Dictionary<string, int[]> l_位置ごと = [];
-            foreach (var (l_ID, l_配列) in p_全件)
-            {
-                var l_数 = l_配列.Length - p_r長 + 1;
-                if (l_数 <= 0)
-                {
-                    l_位置ごと[l_ID] = [];
-                    continue;
-                }
-
-                var l_番号列 = new int[l_数];
-                for (var l_インデックス = 0; l_インデックス < l_数; l_インデックス++)
-                {
-                    if (!KmerPacking.Is成功_正規化キー(l_配列, l_インデックス, p_r長, out var l_正規形))
-                    {
-                        l_番号列[l_インデックス] = -1;
-                        continue;
-                    }
-
-                    if (!l_表.TryGetValue(l_正規形, out var l_番号))
-                    {
-                        l_番号 = l_表.Count;
-                        l_表[l_正規形] = l_番号;
-                    }
-
-                    l_番号列[l_インデックス] = l_番号;
-                }
-
-                l_位置ごと[l_ID] = l_番号列;
-            }
-
-            return (l_表, l_位置ごと);
-        }
-
-        /// <summary>
-        /// リードを流して、表にある r-mer に印を付ける
-        /// </summary>
-        /// <param name="p_表">r-mer から通し番号への表</param>
-        /// <param name="p_観測状態">通し番号ごとの観測状態</param>
-        /// <param name="p_ライブラリ群">ライブラリごとのリードの組</param>
-        /// <param name="p_r長">支持を問う r-mer の長さ</param>
-        private static void V_記録_支持(Dictionary<UInt128, int> p_表, byte[] p_観測状態, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_r長)
-        {
-            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            var l_バッチ = new string[C_照合バッチサイズ];
-            var l_件数 = 0;
-            foreach (var l_リード in FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]))
-            {
-                l_バッチ[l_件数++] = l_リード;
-                if (l_件数 == C_照合バッチサイズ)
-                {
-                    V_照合(p_表, p_観測状態, l_バッチ, l_件数, p_r長, l_スレッド数);
-                    l_件数 = 0;
-                }
-            }
-
-            if (l_件数 > 0)
-            {
-                V_照合(p_表, p_観測状態, l_バッチ, l_件数, p_r長, l_スレッド数);
-            }
-        }
-
-        /// <summary>
-        /// バッチに溜めたリードを並列に照合し、表にある r-mer に印を付ける
-        /// </summary>
-        /// <param name="p_表">r-mer から通し番号への表</param>
-        /// <param name="p_観測状態">通し番号ごとの観測状態</param>
-        /// <param name="p_バッチ">照合対象のリードを溜めた配列</param>
-        /// <param name="p_件数">バッチに溜まっている件数</param>
-        /// <param name="p_r長">支持を問う r-mer の長さ</param>
-        /// <param name="p_スレッド数">並列度</param>
-        private static void V_照合(Dictionary<UInt128, int> p_表, byte[] p_観測状態, string[] p_バッチ, int p_件数, int p_r長, int p_スレッド数)
-        {
-            _ = Parallel.For(0, p_件数, new ParallelOptions { MaxDegreeOfParallelism = p_スレッド数 }, i =>
-            {
-                var l_リード = p_バッチ[i];
-                var l_窓 = new RollingKmer(p_r長);
-                foreach (var l_塩基 in l_リード)
-                {
-                    if (l_窓.Is成功_追加(l_塩基, out var l_正規形) && p_表.TryGetValue(l_正規形.A_下位, out var l_番号))
-                    {
-                        p_観測状態[l_番号] = 1;
-                    }
-                }
-            });
-        }
-
-        /// <summary>
         /// 印の付かなかった位置を数え、連続しているものを一つの区間にまとめる
         /// </summary>
         /// <param name="p_全件">アセンブリの全配列</param>
-        /// <param name="p_位置ごとの番号">配列 ID ごとの位置別番号</param>
-        /// <param name="p_観測状態">通し番号ごとの観測状態</param>
+        /// <param name="p_表">リードを流し終えた表 (同じ順の配列から作ったもの)</param>
         /// <param name="p_r長">支持を問う r-mer の長さ</param>
         /// <returns>検査結果</returns>
-        private static 支持検査結果 Get_集計(IReadOnlyList<(string A_ID, string A_配列)> p_全件, Dictionary<string, int[]> p_位置ごとの番号, byte[] p_観測状態, int p_r長)
+        private static 支持検査結果 Get_集計(IReadOnlyList<(string A_ID, string A_配列)> p_全件, リード支持の表 p_表, int p_r長)
         {
             var l_調べた = 0L;
             var l_支持なし = 0L;
             List<支持のない区間> l_区間 = [];
-            foreach (var (l_ID, _) in p_全件)
+            var l_先頭 = 0;
+            foreach (var (l_ID, l_配列) in p_全件)
             {
-                var l_番号列 = p_位置ごとの番号[l_ID];
+                var l_数 = Math.Max(0, l_配列.Length - p_r長 + 1);
                 var l_開始 = -1;
-                for (var l_番号列の番号 = 0; l_番号列の番号 < l_番号列.Length; l_番号列の番号++)
+                for (var l_位置 = 0; l_位置 < l_数; l_位置++)
                 {
-                    var l_番号 = l_番号列[l_番号列の番号];
-                    if (l_番号 < 0)
+                    var l_Is現れた = p_表.Is現れた(l_先頭 + l_位置);
+                    l_調べた += l_Is現れた is null ? 0L : 1L;
+                    if (l_Is現れた is not false)
                     {
-                        V_閉じる(l_区間, l_ID, ref l_開始, l_番号列の番号 - 1, p_r長);
-                        continue;
-                    }
-
-                    l_調べた++;
-                    if (p_観測状態[l_番号] != 0)
-                    {
-                        V_閉じる(l_区間, l_ID, ref l_開始, l_番号列の番号 - 1, p_r長);
+                        V_閉じる(l_区間, l_ID, ref l_開始, l_位置 - 1, p_r長);
                         continue;
                     }
 
                     l_支持なし++;
-                    if (l_開始 < 0)
-                    {
-                        l_開始 = l_番号列の番号;
-                    }
+                    l_開始 = l_開始 < 0 ? l_位置 : l_開始;
                 }
 
-                V_閉じる(l_区間, l_ID, ref l_開始, l_番号列.Length - 1, p_r長);
+                V_閉じる(l_区間, l_ID, ref l_開始, l_数 - 1, p_r長);
+                l_先頭 += l_配列.Length + 1;
             }
 
             return new 支持検査結果(p_r長, l_調べた, l_支持なし, l_区間);

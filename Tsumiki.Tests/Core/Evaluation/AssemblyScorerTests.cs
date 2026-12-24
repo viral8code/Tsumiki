@@ -339,6 +339,55 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(1, l_評価.A_本数);
         }
 
+        /// <summary>
+        /// 反復・N・500 bp 未満の配列・集合に無い配列を含むとき、数えた評価が、辞書で 1 つずつ数えた評価と同じで、索引の出現回数も元のまま残る
+        /// </summary>
+        /// <param name="p_k長"></param>
+        [Theory]
+        [InlineData(19)]
+        [InlineData(33)]
+        [InlineData(63)]
+        public void V_評価は辞書で1つずつ数えた評価と同じ(int p_k長)
+        {
+            var l_一意 = V_乱数配列(6_000, p_シード: 611);
+            var l_反復 = V_乱数配列(900, p_シード: 612);
+            var l_欠け = V_乱数配列(1_200, p_シード: 613);
+            using var l_インデックス = this.V_構築_索引_深さ別(p_k長, (l_一意, 20), (l_反復, 61), (l_欠け, 19));
+            var l_乱れ = l_一意[..2_500] + "NNNNNNNNNN" + l_反復 + l_一意[2_500..] + l_反復;
+            (string A_名前, string A_配列)[] l_エントリ群 = [("NODE1", l_乱れ), (C_項目_NODE2_circular, Util.V_逆相補(l_反復)), ("NODE3", l_欠け[..499]), ("NODE4", l_欠け[600..1_100]), ("NODE5", V_乱数配列(800, p_シード: 614))];
+            var l_パス = this.V_書き出し_Fasta_名前付き(C_ファイル名_whole_fasta, l_エントリ群);
+            var l_前 = l_インデックス.Get_信頼kmer一覧().Select(x => l_インデックス.Get_カバレッジ(x)).ToArray();
+            Dictionary<UInt128, int> l_観測 = [];
+            foreach (var (_, l_配列) in l_エントリ群.Where(static x => x.A_配列.Length >= 500))
+            {
+                for (var l_位置 = 0; l_位置 + p_k長 <= l_配列.Length; l_位置++)
+                {
+                    if (KmerPacking.Is成功_正規化パック(l_配列, l_位置, p_k長, out var l_鍵))
+                    {
+                        l_観測[l_鍵] = l_観測.GetValueOrDefault(l_鍵) + 1;
+                    }
+                }
+            }
+
+            var (l_期待延べ数, l_欠損延べ数, l_過剰延べ数) = (0L, 0L, 0L);
+            foreach (var l_kmer in l_インデックス.Get_信頼kmer一覧())
+            {
+                var l_期待コピー数 = KmerHistogram.Get_期待コピー数(l_インデックス.Get_カバレッジ(l_kmer), C_深さ, 1.5D * C_深さ);
+                var l_差 = l_期待コピー数 - l_観測.GetValueOrDefault(KmerPacking.Get_正規化パック(l_kmer));
+                (l_期待延べ数, l_欠損延べ数, l_過剰延べ数) = (l_期待延べ数 + l_期待コピー数, l_欠損延べ数 + Math.Max(0, l_差), l_過剰延べ数 + Math.Max(0, -l_差));
+            }
+
+            Assert.True(l_欠損延べ数 > 0L);
+            for (var l_回 = 0; l_回 < 2; l_回++)
+            {
+                var l_評価 = AssemblyScorer.Get_評価(l_パス, l_インデックス, p_k長, C_深さ, 8_000L, 1.5D * C_深さ);
+                Assert.NotNull(l_評価);
+                Assert.Equal((l_期待延べ数, l_欠損延べ数, l_過剰延べ数), (l_評価.A_期待延べ数, l_評価.A_欠損延べ数, l_評価.A_過剰延べ数));
+                Assert.Equal((l_乱れ.Length + 900L + 500L + 800L, 4, (long)l_乱れ.Length, 1, 900D / 8_000D), (l_評価.A_総延長, l_評価.A_本数, l_評価.A_NG50, l_評価.A_環状本数, l_評価.A_環状化率));
+                Assert.Equal(l_前, l_インデックス.Get_信頼kmer一覧().Select(x => l_インデックス.Get_カバレッジ(x)));
+            }
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -376,6 +425,32 @@ namespace Tsumiki.Tests.Core
                     for (var l_反復回数 = 0; l_反復回数 < C_深さ; l_反復回数++)
                     {
                         l_インデックス.V_登録(l_バイト列.AsSpan(l_バイト列の位置, C_k長));
+                    }
+                }
+            }
+
+            _ = l_インデックス.V_カットオフ(p_カットオフ: 2UL);
+            return l_インデックス;
+        }
+
+        /// <summary>
+        /// 配列ごとに違う深さで k-mer インデックスを作る
+        /// </summary>
+        /// <param name="p_k長"></param>
+        /// <param name="p_配列群">元になる配列と、その k-mer を入れる回数</param>
+        /// <returns>信頼できる k-mer 集合</returns>
+        private TrustedKmerIndex V_構築_索引_深さ別(int p_k長, params (string A_配列, int A_深さ)[] p_配列群)
+        {
+            ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = p_k長, A_スレッド数 = 4 };
+            var l_インデックス = new TrustedKmerIndex(this._作業ディレクトリ, p_k長);
+            foreach (var (l_配列, l_深さ) in p_配列群)
+            {
+                var l_バイト列 = l_配列.Select(Util.Get_塩基ID).ToArray();
+                for (var l_位置 = 0; l_位置 + p_k長 <= l_バイト列.Length; l_位置++)
+                {
+                    foreach (var _ in Enumerable.Range(0, l_深さ))
+                    {
+                        l_インデックス.V_登録(l_バイト列.AsSpan(l_位置, p_k長));
                     }
                 }
             }

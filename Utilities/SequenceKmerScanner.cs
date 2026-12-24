@@ -108,6 +108,38 @@ namespace Tsumiki.Utilities
             V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x => V_調べる_1区間(p_kmerインデックス, x, p_配列群[x.A_配列番号], static (_, l_窓) => l_窓.V_戻す_配列の数()));
         }
 
+        /// <summary>
+        /// 配列に出る信頼できる k-mer だけを並列に数え、索引の出現回数の値の上位に置く (V_戻す_数 を呼ぶまで、索引の出現回数は引けない)
+        /// </summary>
+        /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
+        /// <param name="p_配列群">数える配列</param>
+        /// <param name="p_スレッド数">並列度</param>
+        public static void V_数える_信頼kmer(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_配列群, int p_スレッド数)
+        {
+            V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x => V_調べる_1区間(p_kmerインデックス, x, p_配列群[x.A_配列番号], static (_, l_窓) => l_窓.Is成功_数える_配列()));
+        }
+
+        /// <summary>
+        /// 配列ごとの k-mer の始まる位置を、まとめて調べる数で区切る
+        /// </summary>
+        /// <param name="p_配列群">調べる配列</param>
+        /// <param name="p_k長">k 長</param>
+        /// <returns>配列の順、位置の順の区間</returns>
+        public static List<配列の区間> Get_区間群(IReadOnlyList<string> p_配列群, int p_k長)
+        {
+            List<配列の区間> l_区間群 = [];
+            for (var l_配列番号 = 0; l_配列番号 < p_配列群.Count; l_配列番号++)
+            {
+                var l_kmer数 = p_配列群[l_配列番号].Length - p_k長 + 1;
+                for (var l_開始 = 0; l_開始 < l_kmer数; l_開始 += C_区切りの数)
+                {
+                    l_区間群.Add(new 配列の区間(l_配列番号, l_開始, Math.Min(l_kmer数, l_開始 + C_区切りの数)));
+                }
+            }
+
+            return l_区間群;
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -121,17 +153,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_処理">1 区間の処理</param>
         private static void V_調べる_区間ごと(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_配列群, int p_スレッド数, Action<配列の区間> p_処理)
         {
-            List<配列の区間> l_区間群 = [];
-            for (var l_配列番号 = 0; l_配列番号 < p_配列群.Count; l_配列番号++)
-            {
-                var l_kmer数 = p_配列群[l_配列番号].Length - p_kmerインデックス.A_k長 + 1;
-                for (var l_開始 = 0; l_開始 < l_kmer数; l_開始 += C_区切りの数)
-                {
-                    l_区間群.Add(new 配列の区間(l_配列番号, l_開始, Math.Min(l_kmer数, l_開始 + C_区切りの数)));
-                }
-            }
-
-            _ = Parallel.ForEach(l_区間群, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, p_スレッド数) }, p_処理);
+            _ = Parallel.ForEach(Get_区間群(p_配列群, p_kmerインデックス.A_k長), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, p_スレッド数) }, p_処理);
         }
 
         /// <summary>

@@ -128,7 +128,7 @@ namespace Tsumiki.Cores.Evaluation
             var l_骨格配列 = l_片を外した配列群.Select(x => x.A_残り).ToList();
             var l_外した片 = l_片を外した配列群.Select(x => (x.A_先頭の片, x.A_末尾の片)).ToList();
             var l_索引 = Get_骨格索引(l_骨格配列, p_アンカーk長);
-            var l_骨格kmer = Get_骨格kmer集合(l_骨格配列, p_アンカーk長);
+            var l_骨格kmer = new 配列のkmer表(l_骨格配列, p_アンカーk長, Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数));
             var l_長い配列の出現数 = p_期待コピー数 is null ? null : Get_長い配列のkmer出現数(l_骨格配列, p_アンカーk長);
             var l_候補 = new List<橋渡し候補>();
             var l_競合だけの候補 = new List<橋渡し候補>();
@@ -589,48 +589,20 @@ namespace Tsumiki.Cores.Evaluation
         }
 
         /// <summary>
-        /// 骨格配列に現れる全 k-mer の正規形
-        /// </summary>
-        /// <param name="p_骨格配列"></param>
-        /// <param name="p_アンカーk長"></param>
-        /// <returns></returns>
-        private static HashSet<UInt128> Get_骨格kmer集合(List<string> p_骨格配列, int p_アンカーk長)
-        {
-            HashSet<UInt128> l_集合 = [];
-            foreach (var l_配列 in p_骨格配列)
-            {
-                for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= l_配列.Length; l_配列の位置++)
-                {
-                    if (KmerPacking.Is成功_正規化パック(l_配列, l_配列の位置, p_アンカーk長, out var l_鍵))
-                    {
-                        _ = l_集合.Add(l_鍵);
-                    }
-                }
-            }
-
-            return l_集合;
-        }
-
-        /// <summary>
         /// 繋ぎ目が、骨格に既にある配列を許容量を超えて含むか
         /// </summary>
         /// <param name="p_橋渡し配列"></param>
         /// <param name="p_骨格kmer"></param>
         /// <param name="p_アンカーk長"></param>
         /// <returns></returns>
-        private static bool Has既知の配列(string p_橋渡し配列, HashSet<UInt128> p_骨格kmer, int p_アンカーk長)
+        private static bool Has既知の配列(string p_橋渡し配列, 配列のkmer表 p_骨格kmer, int p_アンカーk長)
         {
             var l_件数 = 0;
             var l_既知 = 0;
-            for (var l_橋渡し配列の位置 = 0; l_橋渡し配列の位置 + p_アンカーk長 <= p_橋渡し配列.Length; l_橋渡し配列の位置++)
+            foreach (var (_, l_鍵) in 配列のkmer表.Get_正規形列(p_橋渡し配列, p_アンカーk長))
             {
-                if (!KmerPacking.Is成功_正規化パック(p_橋渡し配列, l_橋渡し配列の位置, p_アンカーk長, out var l_鍵))
-                {
-                    continue;
-                }
-
                 l_件数++;
-                if (p_骨格kmer.Contains(l_鍵))
+                if (p_骨格kmer.Has(l_鍵))
                 {
                     l_既知++;
                 }
@@ -645,21 +617,9 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_骨格配列"></param>
         /// <param name="p_アンカーk長"></param>
         /// <returns></returns>
-        private static Dictionary<UInt128, int> Get_長い配列のkmer出現数(List<string> p_骨格配列, int p_アンカーk長)
+        private static 配列のkmer表 Get_長い配列のkmer出現数(List<string> p_骨格配列, int p_アンカーk長)
         {
-            Dictionary<UInt128, int> l_出現数 = [];
-            foreach (var l_配列 in p_骨格配列.Where(x => x.Length >= C_端点に使う最小長))
-            {
-                for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= l_配列.Length; l_配列の位置++)
-                {
-                    if (KmerPacking.Is成功_正規化パック(l_配列, l_配列の位置, p_アンカーk長, out var l_鍵))
-                    {
-                        l_出現数[l_鍵] = l_出現数.GetValueOrDefault(l_鍵) + 1;
-                    }
-                }
-            }
-
-            return l_出現数;
+            return new 配列のkmer表([.. p_骨格配列.Where(static x => x.Length >= C_端点に使う最小長)], p_アンカーk長, Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数));
         }
 
         /// <summary>
@@ -670,20 +630,15 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_長い配列の出現数"></param>
         /// <param name="p_アンカーk長"></param>
         /// <returns></returns>
-        private static bool Has置ける枠(string p_橋渡し配列, Func<string, int, int> p_期待コピー数, Dictionary<UInt128, int> p_長い配列の出現数, int p_アンカーk長)
+        private static bool Has置ける枠(string p_橋渡し配列, Func<string, int, int> p_期待コピー数, 配列のkmer表 p_長い配列の出現数, int p_アンカーk長)
         {
             List<double> l_期待 = [];
             List<double> l_残り = [];
-            for (var l_橋渡し配列の位置 = 0; l_橋渡し配列の位置 + p_アンカーk長 <= p_橋渡し配列.Length; l_橋渡し配列の位置++)
+            foreach (var (l_橋渡し配列の位置, l_鍵) in 配列のkmer表.Get_正規形列(p_橋渡し配列, p_アンカーk長))
             {
-                if (!KmerPacking.Is成功_正規化パック(p_橋渡し配列, l_橋渡し配列の位置, p_アンカーk長, out var l_鍵))
-                {
-                    continue;
-                }
-
                 var l_コピー数 = p_期待コピー数(p_橋渡し配列, l_橋渡し配列の位置);
                 l_期待.Add(l_コピー数);
-                l_残り.Add(l_コピー数 - p_長い配列の出現数.GetValueOrDefault(l_鍵));
+                l_残り.Add(l_コピー数 - p_長い配列の出現数.Get_出現数(l_鍵));
             }
 
             return l_期待.Count == 0 || (StatsUtil.Get_中央値(l_期待) <= C_既知の繋ぎ目に許すコピー数 && StatsUtil.Get_中央値(l_残り) >= 1D);
@@ -697,17 +652,9 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_アンカーk長"></param>
         /// <param name="p_期待コピー数"></param>
         /// <returns>長い配列だけでコピー数が足りていれば true、長い配列にあるアンカー k-mer が無ければ false</returns>
-        private static bool Is長い配列と重複(string p_配列, Dictionary<UInt128, int> p_長い配列の出現数, int p_アンカーk長, Func<string, int, int> p_期待コピー数)
+        private static bool Is長い配列と重複(string p_配列, 配列のkmer表 p_長い配列の出現数, int p_アンカーk長, Func<string, int, int> p_期待コピー数)
         {
-            List<(int A_位置, int A_出現数)> l_kmer群 = [];
-            for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= p_配列.Length; l_配列の位置++)
-            {
-                if (KmerPacking.Is成功_正規化パック(p_配列, l_配列の位置, p_アンカーk長, out var l_鍵))
-                {
-                    l_kmer群.Add((l_配列の位置, p_長い配列の出現数.GetValueOrDefault(l_鍵)));
-                }
-            }
-
+            List<(int A_位置, int A_出現数)> l_kmer群 = [.. 配列のkmer表.Get_正規形列(p_配列, p_アンカーk長).Select(x => (x.A_位置, p_長い配列の出現数.Get_出現数(x.A_正規形)))];
             var l_最初 = l_kmer群.FindIndex(x => x.A_出現数 > 0);
             if (l_最初 < 0)
             {
@@ -744,17 +691,14 @@ namespace Tsumiki.Cores.Evaluation
         /// <param name="p_長い配列の出現数"></param>
         /// <param name="p_アンカーk長"></param>
         /// <returns></returns>
-        private static bool Is畳まれた端(string p_端, Func<string, int, int> p_期待コピー数, Dictionary<UInt128, int> p_長い配列の出現数, int p_アンカーk長)
+        private static bool Is畳まれた端(string p_端, Func<string, int, int> p_期待コピー数, 配列のkmer表 p_長い配列の出現数, int p_アンカーk長)
         {
             List<double> l_期待 = [];
             List<double> l_出現 = [];
-            for (var l_端の位置 = 0; l_端の位置 + p_アンカーk長 <= p_端.Length; l_端の位置++)
+            foreach (var (l_端の位置, l_鍵) in 配列のkmer表.Get_正規形列(p_端, p_アンカーk長))
             {
-                if (KmerPacking.Is成功_正規化パック(p_端, l_端の位置, p_アンカーk長, out var l_鍵))
-                {
-                    l_期待.Add(p_期待コピー数(p_端, l_端の位置));
-                    l_出現.Add(p_長い配列の出現数.GetValueOrDefault(l_鍵));
-                }
+                l_期待.Add(p_期待コピー数(p_端, l_端の位置));
+                l_出現.Add(p_長い配列の出現数.Get_出現数(l_鍵));
             }
 
             return l_期待.Count > 0 && StatsUtil.Get_中央値(l_期待) > StatsUtil.Get_中央値(l_出現);
@@ -845,20 +789,10 @@ namespace Tsumiki.Cores.Evaluation
         {
             List<橋渡し候補> l_結果 = [];
             var (_, l_他の配列) = Get_配列一覧(p_他.A_最終パス);
-            foreach (var l_配列 in l_他の配列)
+            var l_続く当たり群 = new List<(int A_自分の位置, int A_配列番号, int A_位置, bool A_Is同方向)>[l_他の配列.Count];
+            _ = Parallel.For(0, l_他の配列.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, i => l_続く当たり群[i] = Get_塊として続く当たり(Get_当たり(l_他の配列[i], p_索引, p_アンカーk長)));
+            foreach (var (l_配列, l_続く当たり) in l_他の配列.Zip(l_続く当たり群))
             {
-                List<(int A_自分の位置, int A_配列番号, int A_位置, bool A_Is同方向)> l_当たり = [];
-                for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= l_配列.Length; l_配列の位置++)
-                {
-                    if (!KmerPacking.Is成功_正規化パック(l_配列, l_配列の位置, p_アンカーk長, out var l_鍵) || !p_索引.TryGetValue(l_鍵, out var l_骨格側))
-                    {
-                        continue;
-                    }
-
-                    l_当たり.Add((l_配列の位置, l_骨格側.A_配列番号, l_骨格側.A_位置, Is順鎖(l_配列, l_配列の位置, p_アンカーk長) == l_骨格側.A_Is順鎖));
-                }
-
-                var l_続く当たり = Get_塊として続く当たり(l_当たり);
                 l_結果.AddRange(Get_連続2本跨ぎ(l_続く当たり, l_配列, p_骨格配列, p_アンカーk長, p_他.A_k長, p_期待コピー数, p_棄却時, p_端が合わない時));
                 foreach (var l_通り抜け in Get_通り抜けの候補(l_続く当たり, l_配列, p_骨格配列, p_アンカーk長, p_他.A_k長))
                 {
@@ -868,6 +802,27 @@ namespace Tsumiki.Cores.Evaluation
             }
 
             return l_結果;
+        }
+
+        /// <summary>
+        /// 配列のアンカー k-mer のうち、骨格の端の索引にあるものを位置の順に集める
+        /// </summary>
+        /// <param name="p_配列">調べる配列</param>
+        /// <param name="p_索引">骨格の端の索引</param>
+        /// <param name="p_アンカーk長"></param>
+        /// <returns></returns>
+        private static List<(int A_自分の位置, int A_配列番号, int A_位置, bool A_Is同方向)> Get_当たり(string p_配列, Dictionary<UInt128, (int A_配列番号, int A_位置, bool A_Is順鎖)> p_索引, int p_アンカーk長)
+        {
+            List<(int A_自分の位置, int A_配列番号, int A_位置, bool A_Is同方向)> l_当たり = [];
+            foreach (var (l_位置, l_鍵) in 配列のkmer表.Get_正規形列(p_配列, p_アンカーk長))
+            {
+                if (p_索引.TryGetValue(l_鍵, out var l_骨格側))
+                {
+                    l_当たり.Add((l_位置, l_骨格側.A_配列番号, l_骨格側.A_位置, Is順鎖(p_配列, l_位置, p_アンカーk長) == l_骨格側.A_Is順鎖));
+                }
+            }
+
+            return l_当たり;
         }
 
         /// <summary>

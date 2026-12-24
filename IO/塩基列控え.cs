@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Text;
 using Tsumiki.Utilities;
 
@@ -57,9 +58,9 @@ namespace Tsumiki.IO
         private static readonly StringComparer C_パスの比較 = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
         /// <summary>
-        /// 詰めた 1 バイトを 4 文字に戻す表
+        /// 詰めた 1 バイトを、並べて置いた 4 文字に戻す表
         /// </summary>
-        private static readonly char[] C_展開表 = Get_展開表();
+        private static readonly ulong[] C_展開表 = Get_展開表();
 
         #endregion
 
@@ -376,9 +377,16 @@ namespace Tsumiki.IO
         {
             return string.Create(p_長さ, p_詰め, static (l_文字列, l_詰め) =>
             {
-                for (var l_文字列の位置 = 0; l_文字列の位置 < l_文字列.Length; l_文字列の位置++)
+                var l_四文字群 = MemoryMarshal.Cast<char, ulong>(l_文字列);
+                for (var l_四文字の番号 = 0; l_四文字の番号 < l_四文字群.Length; l_四文字の番号++)
                 {
-                    l_文字列[l_文字列の位置] = C_展開表[(l_詰め[l_文字列の位置 / C_バイトあたりの塩基数] * C_バイトあたりの塩基数) + (l_文字列の位置 % C_バイトあたりの塩基数)];
+                    l_四文字群[l_四文字の番号] = C_展開表[l_詰め[l_四文字の番号]];
+                }
+
+                var l_端数 = l_文字列[(l_四文字群.Length * C_バイトあたりの塩基数)..];
+                if (l_端数.Length > 0)
+                {
+                    MemoryMarshal.Cast<ulong, char>(C_展開表.AsSpan(l_詰め[l_四文字群.Length], 1))[..l_端数.Length].CopyTo(l_端数);
                 }
             });
         }
@@ -387,7 +395,7 @@ namespace Tsumiki.IO
         /// 1 バイトの 256 通りそれぞれを 4 文字に戻した表
         /// </summary>
         /// <returns></returns>
-        private static char[] Get_展開表()
+        private static ulong[] Get_展開表()
         {
             var l_表 = new char[256 * C_バイトあたりの塩基数];
             for (var l_値 = 0; l_値 < 256; l_値++)
@@ -398,7 +406,7 @@ namespace Tsumiki.IO
                 }
             }
 
-            return l_表;
+            return MemoryMarshal.Cast<char, ulong>(l_表.AsSpan()).ToArray();
         }
 
         /// <summary>

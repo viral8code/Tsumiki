@@ -185,7 +185,7 @@ namespace Tsumiki.Cores.Pipeline
         private static string Get_リードの署名(Parameters p_原入力)
         {
             var l_ライブラリ群 = p_原入力.A_間引き前ライブラリ群.Count > 0 ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群;
-            return string.Join(C_ハッシュの区切り, l_ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード, }).Select(StageCheckpoint.Get_ハッシュ));
+            return string.Join(C_ハッシュの区切り, l_ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード, }).Select(static x => StageCheckpoint.Get_ハッシュ(x)));
         }
 
         /// <summary>

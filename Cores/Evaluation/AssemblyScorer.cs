@@ -38,82 +38,31 @@ namespace Tsumiki.Cores.Evaluation
                 return null;
             }
 
-            var l_観測 = Get_出現回数(p_FASTAパス, p_アンカーk長, out var l_長さ一覧, out var l_総延長, out var l_環状本数, out var l_環状延長);
+            var l_エントリ群 = FastaReader.Get_全エントリ(p_FASTAパス).Where(static x => x.A_配列.Length >= C_評価に含める最小長).ToList();
+            var l_配列群 = l_エントリ群.Select(static x => x.A_配列).ToList();
+            var l_総延長 = l_配列群.Sum(static x => (long)x.Length);
+            var l_環状群 = l_エントリ群.Where(static x => Util.Is環状の名前(x.A_ID)).ToList();
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_期待延べ数 = 0L;
             var l_欠損延べ数 = 0L;
             var l_過剰延べ数 = 0L;
             var l_単一コピー上限 = p_単一コピー上限 ?? KmerHistogram.C_単一コピー上限の最小比 * p_単一コピー基準値;
-            foreach (var l_kmer in p_アンカーインデックス.Get_信頼kmer一覧())
+            SequenceKmerScanner.V_数える_信頼kmer(p_アンカーインデックス, l_配列群, l_スレッド数);
+            foreach (var (l_カバレッジ, l_出現数) in p_アンカーインデックス.Get_カバレッジと配列の数一覧())
             {
-                var l_正規形 = KmerPacking.Get_正規化パック(l_kmer);
-                var l_カバレッジ = p_アンカーインデックス.Get_カバレッジ(l_kmer);
                 var l_期待コピー数 = KmerHistogram.Get_期待コピー数(l_カバレッジ, p_単一コピー基準値, l_単一コピー上限);
-                var l_出現数 = l_観測.GetValueOrDefault(l_正規形);
                 l_期待延べ数 += l_期待コピー数;
-                if (l_出現数 < l_期待コピー数)
-                {
-                    l_欠損延べ数 += l_期待コピー数 - l_出現数;
-                }
-                else
-                {
-                    l_過剰延べ数 += l_出現数 - l_期待コピー数;
-                }
+                l_欠損延べ数 += Math.Max(0L, l_期待コピー数 - l_出現数);
+                l_過剰延べ数 += Math.Max(0L, l_出現数 - l_期待コピー数);
             }
 
-            var l_統計対象 = l_長さ一覧.Where(x => x >= C_評価に含める最小長).ToList();
-            return new アセンブリ評価(A_期待延べ数: l_期待延べ数, A_欠損延べ数: l_欠損延べ数, A_過剰延べ数: l_過剰延べ数, A_総延長: l_統計対象.Sum(), A_本数: l_統計対象.Count, A_NG50: Get_NG50(l_統計対象, p_推定ゲノムサイズ, l_総延長), A_環状本数: l_環状本数, A_環状化率: p_推定ゲノムサイズ > 0L ? (double)l_環状延長 / p_推定ゲノムサイズ : 0D);
+            SequenceKmerScanner.V_戻す_数(p_アンカーインデックス, l_配列群, l_スレッド数);
+            return new アセンブリ評価(A_期待延べ数: l_期待延べ数, A_欠損延べ数: l_欠損延べ数, A_過剰延べ数: l_過剰延べ数, A_総延長: l_総延長, A_本数: l_配列群.Count, A_NG50: Get_NG50([.. l_配列群.Select(static x => x.Length)], p_推定ゲノムサイズ, l_総延長), A_環状本数: l_環状群.Count, A_環状化率: p_推定ゲノムサイズ > 0L ? (double)l_環状群.Sum(static x => (long)x.A_配列.Length) / p_推定ゲノムサイズ : 0D);
         }
 
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// アセンブリ中に各アンカー k-mer が何回現れるかを数える
-        /// </summary>
-        /// <param name="p_FASTAパス"></param>
-        /// <param name="p_アンカーk長"></param>
-        /// <param name="p_長さ一覧"></param>
-        /// <param name="p_総延長"></param>
-        /// <param name="p_環状本数"></param>
-        /// <param name="p_環状延長"></param>
-        /// <returns></returns>
-        private static Dictionary<UInt128, int> Get_出現回数(string p_FASTAパス, int p_アンカーk長, out List<int> p_長さ一覧, out long p_総延長, out int p_環状本数, out long p_環状延長)
-        {
-            Dictionary<UInt128, int> l_観測 = [];
-            p_長さ一覧 = [];
-            p_総延長 = 0L;
-            p_環状本数 = 0;
-            p_環状延長 = 0L;
-            using var l_読み込み = new FastaReader(p_FASTAパス);
-            while (l_読み込み.Has続き())
-            {
-                var l_エントリ = l_読み込み.Get_次の配列();
-                var l_配列 = l_エントリ.A_配列;
-                if (l_配列.Length < C_評価に含める最小長)
-                {
-                    continue;
-                }
-
-                p_長さ一覧.Add(l_配列.Length);
-                p_総延長 += l_配列.Length;
-                if (Util.Is環状の名前(l_エントリ.A_ID))
-                {
-                    p_環状本数++;
-                    p_環状延長 += l_配列.Length;
-                }
-
-                for (var l_配列の位置 = 0; l_配列の位置 + p_アンカーk長 <= l_配列.Length; l_配列の位置++)
-                {
-                    if (KmerPacking.Is成功_正規化パック(l_配列, l_配列の位置, p_アンカーk長, out var l_正規形))
-                    {
-                        l_観測[l_正規形] = l_観測.GetValueOrDefault(l_正規形) + 1;
-                    }
-                }
-            }
-
-            return l_観測;
-        }
 
         /// <summary>
         /// NG50

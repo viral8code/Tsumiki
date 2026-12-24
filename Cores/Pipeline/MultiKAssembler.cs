@@ -156,7 +156,11 @@ namespace Tsumiki.Cores.Pipeline
 
             l_合成リードの控え.V_削除();
 
-            l_実行結果一覧 = CircleReconciler.Get_環をそろえた結果(l_実行結果一覧, p_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力 ?? p_引数)), p_リード長 ?? 0, FastqReader.Get_全ペア塩基列((p_原入力 ?? p_引数).A_ライブラリ群));
+            using (new StageTimer("circle-reconcile"))
+            {
+                l_実行結果一覧 = CircleReconciler.Get_環をそろえた結果(l_実行結果一覧, p_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力 ?? p_引数)), p_リード長 ?? 0, FastqReader.Get_全ペア塩基列((p_原入力 ?? p_引数).A_ライブラリ群));
+            }
+
             RepeatRMerVerifier.V_解放_共有索引();
             if (l_実行結果一覧.Count == 0)
             {
@@ -446,6 +450,7 @@ namespace Tsumiki.Cores.Pipeline
                 return p_採用;
             }
 
+            using var l_計測 = new StageTimer("multi-k-dedupe");
             var l_エントリ群 = FastaReader.Get_全エントリ(l_パス);
             var l_除く = AssemblyMerger.Get_重複した短い配列([.. l_エントリ群.Select(x => x.A_配列)], p_アンカーk長, Get_期待コピー数(p_アンカー, p_アンカーk長, p_解析));
             if (l_除く.Count == 0)
@@ -517,6 +522,7 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力(メッセージID.継ぎ目の審査で重複した短い配列を除いた, l_除く.Count);
             }
 
+            using var l_計測 = new StageTimer("merge-junction-risk");
             if (JunctionRiskEvaluator.Get_評価([.. l_エントリ群.Where((_, i) => !l_除く.Contains(i))], p_ライブラリ群, p_モデル) is not { } l_評価群)
             {
                 return l_見送る;
@@ -563,6 +569,7 @@ namespace Tsumiki.Cores.Pipeline
         {
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.統合開始);
+            using var l_計測 = new StageTimer("multi-k-merge");
             var l_統合パス = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_統合接頭辞 + Consts.Scaffoldファイル名);
             var l_全候補 = p_候補.Select(x => x.A_実行結果).ToList();
             var l_期待コピー数 = Get_期待コピー数(p_アンカー, p_アンカーk長, p_解析);
@@ -631,6 +638,7 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             var l_補完パス = Path.Combine(p_一時ディレクトリ, AssemblyWorkspace.C_補完接頭辞 + Consts.Scaffoldファイル名);
+            using var l_計測 = new StageTimer("multi-k-complement");
             var (l_本数, l_延長) = AssemblyComplementer.Get_補完(p_採用, [.. p_候補.Select(x => x.A_実行結果)], x => p_アンカー.Haskmer_正規形(UInt128.Zero, x), p_アンカーk長, l_補完パス);
             if (l_本数 == 0)
             {
@@ -698,6 +706,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns></returns>
         private static List<(アセンブリ実行結果 A_実行結果, アセンブリ評価 A_評価)> Get_評価済み候補(List<アセンブリ実行結果> p_実行結果一覧, TrustedKmerIndex p_アンカー, int p_アンカーk長, スペクトル解析結果 p_解析)
         {
+            using var l_計測 = new StageTimer("multi-k-score");
             var l_候補 = new List<(アセンブリ実行結果, アセンブリ評価)>();
             foreach (var l_実行結果 in p_実行結果一覧)
             {
