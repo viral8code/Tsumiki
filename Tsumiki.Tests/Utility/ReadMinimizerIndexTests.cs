@@ -241,6 +241,43 @@ namespace Tsumiki.Tests.Utility
         }
 
         /// <summary>
+        /// 窓に同じ種が並ぶ反復でも、出てくる数と続く塩基の数が総当たりの数と一致する
+        /// </summary>
+        /// <param name="p_窓の種数">索引の窓の種数</param>
+        /// <param name="p_反復">繰り返す単位</param>
+        [Theory]
+        [InlineData(17, "G")]
+        [InlineData(17, "AT")]
+        [InlineData(17, "ACGT")]
+        [InlineData(ReadMinimizerIndex.C_窓の種数, "G")]
+        [InlineData(ReadMinimizerIndex.C_窓の種数, "AT")]
+        [InlineData(ReadMinimizerIndex.C_窓の種数, "ACGT")]
+        [InlineData(ReadMinimizerIndex.C_窓の種数, "ACG")]
+        public void Get_出現数_同じ種が並ぶ配列も総当たりの数と一致する(int p_窓の種数, string p_反復)
+        {
+            var l_乱数 = new Random(11);
+            string l_乱数列(int p_長さ) => new([.. Enumerable.Range(0, p_長さ).Select(_ => Consts.塩基文字[l_乱数.Next(4)])]);
+            string l_反復列(int p_長さ) => string.Concat(Enumerable.Repeat(p_反復, p_長さ / p_反復.Length + 1))[..p_長さ];
+            var l_リード群 = Enumerable.Range(0, 40).Select(_ => l_乱数列(l_乱数.Next(0, 40)) + l_反復列(l_乱数.Next(30, 100)) + l_乱数列(l_乱数.Next(0, 40))).Select(x => l_乱数.Next(2) == 0 ? x : Get_逆相補(x)).ToList();
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群, p_窓の種数);
+
+            var l_最短 = l_索引.A_最短の問い合わせ長;
+            for (var l_回 = 0; l_回 < 300; l_回++)
+            {
+                var l_元 = l_回 % 3 == 0 ? l_反復列(120) : l_リード群[l_乱数.Next(l_リード群.Count)];
+                var l_長さ = Math.Min(l_元.Length, l_乱数.Next(l_最短, l_最短 + 30));
+                if (l_長さ < l_最短)
+                {
+                    continue;
+                }
+
+                var l_調べる = l_元.Substring(l_乱数.Next(0, l_元.Length - l_長さ + 1), l_長さ);
+                Assert.Equal(Get_総当たりの数(l_リード群, l_調べる), l_索引.Get_出現数(l_調べる, int.MaxValue));
+                Assert.Equal(Consts.塩基文字.Select(x => Get_総当たりの数(l_リード群, l_調べる + x)), l_索引.Get_続く塩基の数(l_調べる));
+            }
+        }
+
+        /// <summary>
         /// 最初の窓の種の束が C_窓を替える束の大きさ を超える問い合わせ (G が 45 続いたあとに 20 塩基) も、Get_出現数・Has出現 がリードを総当たりで数えた数と一致する<br/>
         /// リードは、末尾に G が 60〜110 続く 300 本 (G の 15-mer の束が 4,096 項目を超える) と、問い合わせを 0〜5 本ずつ両方の向きで含む 160 本
         /// </summary>

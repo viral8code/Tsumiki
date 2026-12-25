@@ -419,7 +419,7 @@ namespace Tsumiki.Utilities
             }
 
             var (l_最小, l_種) = Get_最小の種(l_ハッシュ, l_正準値);
-            return this.Get_出現場所群_束から(p_配列, l_ハッシュ, l_最小, l_種, Get_下限(this._種, l_種), 0, p_上限);
+            return this.Get_出現場所群_束から(p_配列, l_ハッシュ, l_最小, l_種, Get_下限(this._種, l_種), 0, false, p_上限);
         }
 
         /// <summary>
@@ -470,7 +470,7 @@ namespace Tsumiki.Utilities
             var l_種数 = p_配列.Length - C_種長 + 1;
             if (l_種数 == l_窓の種数 || !this.Is大きい束(l_種, l_下))
             {
-                return this.Get_出現場所群_束から(p_配列, p_ハッシュ[..l_窓の種数], l_最小, l_種, l_下, 0, p_上限);
+                return this.Get_出現場所群_束から(p_配列, p_ハッシュ[..l_窓の種数], l_最小, l_種, l_下, 0, true, p_上限);
             }
 
             var l_全ハッシュ = p_ハッシュ;
@@ -508,7 +508,7 @@ namespace Tsumiki.Utilities
 
             var l_選んだハッシュ = l_全ハッシュ.Slice(l_開始, l_窓の種数);
             var (l_選んだ最小, l_選んだ種) = Get_最小の種(l_選んだハッシュ, l_全正準値.Slice(l_開始, l_窓の種数));
-            return this.Get_出現場所群_束から(p_配列, l_選んだハッシュ, l_選んだ最小, l_選んだ種, Get_下限(this._種, l_選んだ種), l_開始, p_上限);
+            return this.Get_出現場所群_束から(p_配列, l_選んだハッシュ, l_選んだ最小, l_選んだ種, Get_下限(this._種, l_選んだ種), l_開始, true, p_上限);
         }
 
         /// <summary>
@@ -558,36 +558,48 @@ namespace Tsumiki.Utilities
         /// <param name="p_種">最小のハッシュの種の正準値</param>
         /// <param name="p_下">その種の束の先頭の位置</param>
         /// <param name="p_窓の開始">選んだ窓の、配列の中での開始 (種の番号)</param>
+        /// <param name="p_Is端だけ">窓に最小の種が並ぶとき、索引に入っている端の種 (順鎖は左端、逆鎖は右端) からだけ照らすか (場所は同じで、並びが変わりうる)</param>
         /// <param name="p_上限">ここまで集めたら打ち切る</param>
         /// <returns>(詰めた配列上の始まり, 逆相補で出てきたか)</returns>
-        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_束から(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ulong p_最小, uint p_種, long p_下, int p_窓の開始, int p_上限)
+        private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_束から(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ulong p_最小, uint p_種, long p_下, int p_窓の開始, bool p_Is端だけ, int p_上限)
         {
+            var (l_左端, l_右端) = p_Is端だけ ? (p_ハッシュ.IndexOf(p_最小), p_ハッシュ.LastIndexOf(p_最小)) : (0, 0);
+            List<(int A_ずれ, bool A_Is逆鎖)> l_照らす形群 = [];
+            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+            {
+                if (p_ハッシュ[l_窓の種] != p_最小)
+                {
+                    continue;
+                }
+
+                if (!p_Is端だけ || l_窓の種 == l_左端)
+                {
+                    l_照らす形群.Add((p_窓の開始 + l_窓の種, false));
+                }
+
+                if (!p_Is端だけ || l_窓の種 == l_右端)
+                {
+                    l_照らす形群.Add((p_配列.Length - p_窓の開始 - l_窓の種 - C_種長, true));
+                }
+            }
+
             List<(long A_開始, bool A_Is逆鎖)> l_見つけた場所 = [];
             HashSet<(long, bool)> l_見つけた印 = [];
             for (var l_項 = p_下; l_項 < this._種.LongLength && this._種[l_項] == p_種; l_項++)
             {
                 var l_場所 = this._位置32?[l_項] ?? this._位置64![l_項];
-                for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+                foreach (var (l_ずれ, l_Is逆鎖) in l_照らす形群)
                 {
-                    if (p_ハッシュ[l_窓の種] != p_最小)
+                    var l_開始 = l_場所 - l_ずれ;
+                    if (!this.Is一致(l_開始, p_配列, l_Is逆鎖) || (!p_Is端だけ && !l_見つけた印.Add((l_開始, l_Is逆鎖))))
                     {
                         continue;
                     }
 
-                    var l_種の位置 = p_窓の開始 + l_窓の種;
-                    var l_逆鎖の開始 = l_場所 - (p_配列.Length - l_種の位置 - C_種長);
-                    foreach (var (l_開始, l_Is逆鎖) in (ReadOnlySpan<(long, bool)>)[(l_場所 - l_種の位置, false), (l_逆鎖の開始, true)])
+                    l_見つけた場所.Add((l_開始, l_Is逆鎖));
+                    if (l_見つけた場所.Count >= p_上限)
                     {
-                        if (!this.Is一致(l_開始, p_配列, l_Is逆鎖) || !l_見つけた印.Add((l_開始, l_Is逆鎖)))
-                        {
-                            continue;
-                        }
-
-                        l_見つけた場所.Add((l_開始, l_Is逆鎖));
-                        if (l_見つけた場所.Count >= p_上限)
-                        {
-                            return l_見つけた場所;
-                        }
+                        return l_見つけた場所;
                     }
                 }
             }
