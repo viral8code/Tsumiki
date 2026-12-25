@@ -56,6 +56,21 @@ namespace Tsumiki.Tests.Core
         /// </summary>
         private const int C_y長 = 1000;
 
+        /// <summary>
+        /// 端を増やすために足す、ほかと重ならない配列の数 (端が 1,600 ほどになり、最短の長さが 13 になる)
+        /// </summary>
+        private const int C_足す配列の数 = 800;
+
+        /// <summary>
+        /// 端を増やすために足す配列の長さ
+        /// </summary>
+        private const int C_足す配列の長さ = 500;
+
+        /// <summary>
+        /// 同じ長さで重なる組を多くするときの、組の数
+        /// </summary>
+        private const int C_重なる組の数 = 5;
+
         #endregion
 
         #region テスト
@@ -155,6 +170,68 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(0, l_候補数);
             Assert.Equal(0, l_繋いだ数);
             Assert.Equal(3, l_結果.Count);
+        }
+
+        /// <summary>
+        /// 偶然の見込みと、12 bp・13 bp の実際の組の数から決める最短の長さを、手で計算した値で検証する
+        /// </summary>
+        /// <param name="p_見込み">12 bp 以上で偶然に合う組の見込み (塩基の割合の二乗の和が 0.25 なら、ちょうど 12 bp はその 0.75 倍)</param>
+        /// <param name="p_12の数">ちょうど 12 bp の組の数</param>
+        /// <param name="p_13の数">ちょうど 13 bp の組の数</param>
+        /// <param name="p_期待">最短の長さ</param>
+        [Theory]
+        [InlineData(1D, 0, 0, 14)]
+        [InlineData(1D, 14, 0, 14)]
+        [InlineData(1D, 16, 0, 12)]
+        [InlineData(1D, 0, 3, 14)]
+        [InlineData(1D, 0, 4, 13)]
+        [InlineData(0.06D, 0, 0, 12)]
+        [InlineData(0D, 0, 0, 12)]
+        [InlineData(1E60D, 0, 0, 100)]
+        public void 最短の長さ_手で計算した値(double p_見込み, int p_12の数, int p_13の数, int p_期待)
+        {
+            Assert.Equal(p_期待, EndOverlapJoiner.Get_偶然の少ない長さ(p_見込み, 0.25D, new Dictionary<int, int> { [12] = p_12の数, [13] = p_13の数 }));
+        }
+
+        /// <summary>
+        /// 端が多いとき: 12 bp の重なりは偶然とみて繋がず、13 bp 以上の重なりは繋ぐ。環と短い配列は端に数えない
+        /// </summary>
+        /// <param name="p_重なり">u の末尾と x の先頭の重なりの長さ</param>
+        /// <param name="p_期待する繋いだ数">繋いだ辺の数</param>
+        [Theory]
+        [InlineData(12, 0)]
+        [InlineData(13, 1)]
+        [InlineData(18, 1)]
+        public void 端が多いとき_短い重なりは繋がない(int p_重なり, int p_期待する繋いだ数)
+        {
+            var l_G = V_生成(C_ゲノム長, C_種);
+            var l_組 = new List<(string A_ID, string A_配列)> { ("u", l_G[..(C_x開始 + p_重なり)]), ("x", l_G[C_x開始..]) };
+            var l_配列群 = l_組.Concat(Enumerable.Range(0, C_足す配列の数).Select(static x => (A_ID: $"z{x}", A_配列: V_生成(C_足す配列の長さ, C_種 + 10 + x)))).ToList();
+            var l_索引 = ReadMinimizerIndex.V_構築(() => V_越えないリード群(l_G, C_x開始, C_x開始 + p_重なり));
+            var l_最短長 = EndOverlapJoiner.Get_重なりの最短長(l_配列群);
+            Assert.Equal(13, l_最短長);
+            Assert.Equal(12, EndOverlapJoiner.Get_重なりの最短長([.. l_組, .. l_配列群.Skip(2).Select(static x => (x.A_ID, x.A_配列[1..]))]));
+            Assert.Equal(12, EndOverlapJoiner.Get_重なりの最短長([.. l_組, .. l_配列群.Skip(2).Select(static x => (x.A_ID + "_circular", x.A_配列))]));
+
+            _ = EndOverlapJoiner.Get_繋いだ配列群(l_配列群, l_索引, out _, out _, out _, out var l_繋いだ数, l_最短長);
+
+            Assert.Equal(p_期待する繋いだ数, l_繋いだ数);
+        }
+
+        /// <summary>
+        /// 端が多くても、同じ長さの重なりが偶然の見込みよりずっと多ければ、12 bp のままにする
+        /// </summary>
+        [Fact]
+        public void 端が多くても_短い重なりが多ければ伸ばさない()
+        {
+            var l_組群 = Enumerable.Range(0, C_重なる組の数).SelectMany(static x =>
+            {
+                var l_G = V_生成(C_ゲノム長, C_種 + 5_000 + x);
+                return new[] { (A_ID: $"u{x}", A_配列: l_G[..(C_x開始 + EndOverlapJoiner.C_重なりの最短長)]), (A_ID: $"x{x}", A_配列: l_G[C_x開始..]) };
+            });
+            var l_配列群 = l_組群.Concat(Enumerable.Range(0, C_足す配列の数).Select(static x => (A_ID: $"z{x}", A_配列: V_生成(C_足す配列の長さ, C_種 + 10 + x)))).ToList();
+
+            Assert.Equal(EndOverlapJoiner.C_重なりの最短長, EndOverlapJoiner.Get_重なりの最短長(l_配列群));
         }
 
         #endregion

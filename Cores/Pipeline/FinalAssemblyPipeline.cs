@@ -964,7 +964,13 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
-            var l_繋いだ配列群 = EndOverlapJoiner.Get_繋いだ配列群(l_配列群, l_索引, out var l_候補数, out var l_長くて調べない数, out var l_続くリードで除いた数, out var l_繋いだ数);
+            var l_最短長 = EndOverlapJoiner.Get_重なりの最短長(l_配列群);
+            if (l_最短長 > EndOverlapJoiner.C_重なりの最短長)
+            {
+                Logger.V_出力(メッセージID.端の重なりの最短長を伸ばした, EndOverlapJoiner.C_重なりの最短長, l_最短長);
+            }
+
+            var l_繋いだ配列群 = EndOverlapJoiner.Get_繋いだ配列群(l_配列群, l_索引, out var l_候補数, out var l_長くて調べない数, out var l_続くリードで除いた数, out var l_繋いだ数, l_最短長);
             Logger.V_出力(メッセージID.端の重なりで繋いだ, l_候補数, l_繋いだ数, l_長くて調べない数, l_続くリードで除いた数, l_配列群.Count, l_繋いだ配列群.Count);
             if (l_繋いだ数 == 0)
             {
