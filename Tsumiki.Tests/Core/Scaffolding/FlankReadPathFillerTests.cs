@@ -54,6 +54,16 @@ namespace Tsumiki.Tests.Core
         private const int C_変える位置 = 530;
 
         /// <summary>
+        /// 隙間を 1 本だけで渡るリードの始まり
+        /// </summary>
+        private const int C_渡るリードの始め = 440;
+
+        /// <summary>
+        /// 隙間を 1 本だけで渡るリードの長さ
+        /// </summary>
+        private const int C_渡るリードの長さ = 160;
+
+        /// <summary>
         /// 確かな塩基の品質
         /// </summary>
         private const byte C_高い品質 = 35;
@@ -96,25 +106,81 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_品質の高いリードなら1本でも埋める()
         {
-            var l_結果 = Get_埋めた結果(this.Get_リード群(this._ゲノム, 1, C_高い品質), out var l_統計, out var l_埋めた番号, out _);
+            var l_結果 = Get_埋めた結果(this.Get_リード群(this._ゲノム, 1, C_高い品質), out var l_統計, out var l_残る列の数);
             Assert.Equal(this._ゲノム, l_結果);
             Assert.Equal(1, l_統計.A_埋めた数);
-            Assert.Equal([0], l_埋めた番号[C_ID]);
+            Assert.Equal(new Dictionary<int, int> { [0] = 0 }, l_残る列の数[C_ID]);
         }
 
         /// <summary>
-        /// 隙間を覆うリードが 1 本だけで品質が低ければ埋めず、2 本あれば埋める
+        /// 品質の低いリードが 2 本ずつあれば道だけで埋め、道の途中に 1 本だけの k-mer があれば、塩基ごとの支えを見て埋める
         /// </summary>
-        /// <param name="p_本数">同じ所のリードの本数</param>
-        /// <param name="p_Is埋める">埋めるはずか</param>
+        /// <param name="p_本数">同じ所のリードの本数 (50 bp ずれたリードとも重なるので、1 本でも塩基は 2 本が支える)</param>
+        /// <param name="p_Is道だけ">道だけで埋めるはずか</param>
         [Theory]
         [InlineData(1, false)]
         [InlineData(2, true)]
-        public void V_品質の低いリードは2本そろったときだけ使う(int p_本数, bool p_Is埋める)
+        public void V_品質の低いリードは2本そろった塩基だけを書く(int p_本数, bool p_Is道だけ)
         {
-            var l_結果 = Get_埋めた結果(this.Get_リード群(this._ゲノム, p_本数, C_低い品質), out var l_統計, out _, out _);
-            Assert.Equal(p_Is埋める ? this._ゲノム : this.Get_隙間のある配列(), l_結果);
-            Assert.Equal(p_Is埋める ? 0 : 1, l_統計.A_道が無い数);
+            var l_結果 = Get_埋めた結果(this.Get_リード群(this._ゲノム, p_本数, C_低い品質), out var l_統計, out var l_残る列の数);
+            Assert.Equal(this._ゲノム, l_結果);
+            Assert.Equal((p_Is道だけ ? 1 : 0, p_Is道だけ ? 0 : 1), (l_統計.A_埋めた数, l_統計.A_確かな塩基だけの数));
+            Assert.Equal(new Dictionary<int, int> { [0] = 0 }, l_残る列の数[C_ID]);
+        }
+
+        /// <summary>
+        /// 品質の低いリード 1 本だけが渡る所は、長さを合わせて N にし、2 本以上が支える塩基だけを書く
+        /// </summary>
+        [Fact]
+        public void V_1本だけが支える塩基はNにする()
+        {
+            var l_リード群 = this.Get_リード群(this._ゲノム, 2, C_高い品質).Where(x => !this.Is触れる(x.A_順, 510, 550)).Append(Get_ペア(this._ゲノム.Substring(C_渡るリードの始め, C_渡るリードの長さ), C_低い品質)).ToList();
+            var l_結果 = Get_埋めた結果(l_リード群, out var l_統計, out var l_残る列の数);
+            Assert.Equal(1, l_統計.A_確かな塩基だけの数);
+            Assert.Equal(this._ゲノム.Length, l_結果.Length);
+            for (var l_位置 = 0; l_位置 < l_結果.Length; l_位置++)
+            {
+                var l_支え = l_リード群.Count(x => this.Is触れる(x.A_順, l_位置, l_位置 + 1));
+                Assert.Equal(l_位置 is >= C_隙間の始め and < C_隙間の終わり && l_支え < 2 ? 'N' : this._ゲノム[l_位置], l_結果[l_位置]);
+            }
+
+            Assert.Equal(new Dictionary<int, int> { [0] = 1 }, l_残る列の数[C_ID]);
+        }
+
+        /// <summary>
+        /// 1 本ずつのリードが 1 塩基だけ違えば、その塩基だけを N にする
+        /// </summary>
+        [Fact]
+        public void V_1本ずつのリードが違う塩基はNにする()
+        {
+            var l_リード群 = this.Get_リード群(this._ゲノム, 2, C_高い品質).Where(x => !this.Is触れる(x.A_順, 510, 550)).ToList();
+            l_リード群.Add(Get_ペア(this._ゲノム.Substring(C_渡るリードの始め, C_渡るリードの長さ), C_低い品質));
+            l_リード群.Add(Get_ペア(this.Get_1塩基変えたゲノム().Substring(C_渡るリードの始め, C_渡るリードの長さ), C_低い品質));
+            var l_結果 = Get_埋めた結果(l_リード群, out var l_統計, out _);
+            Assert.Equal(1, l_統計.A_確かな塩基だけの数);
+            Assert.Equal(string.Concat(this._ゲノム.AsSpan(0, C_変える位置), "N", this._ゲノム.AsSpan(C_変える位置 + 1)), l_結果);
+        }
+
+        /// <summary>
+        /// 間が k-mer より長い縦列反復なら、写しの数が決まらないので変えない
+        /// </summary>
+        [Fact]
+        public void V_縦列反復の間は変えない()
+        {
+            var l_単位 = this._ゲノム.Substring(100, 40);
+            var l_ゲノム = string.Concat(this._ゲノム.AsSpan(0, C_隙間の始め), string.Concat(Enumerable.Repeat(l_単位, 4)), this._ゲノム.AsSpan(C_隙間の終わり));
+            var l_配列 = string.Concat(this._ゲノム.AsSpan(0, C_隙間の始め), new string('N', C_Nの数), this._ゲノム.AsSpan(C_隙間の終わり));
+            Assert.Equal(l_配列, FlankReadPathFiller.Get_埋めた配列群([(C_ID, l_配列)], () => this.Get_リード群(l_ゲノム, 1, C_低い品質), out var l_統計, out _)[0].A_配列);
+            Assert.Equal(0, l_統計.A_確かな塩基だけの数 + l_統計.A_埋めた数);
+        }
+
+        /// <summary>
+        /// 長さが決まった列の手前と奥で、長さ不明の列の番号が正しくずれることを検証する
+        /// </summary>
+        [Fact]
+        public void Get_変えた後の番号_残った列の数だけずれる()
+        {
+            Assert.Equal([3, 6], FlankReadPathFiller.Get_変えた後の番号(new HashSet<int> { 0, 2, 5 }, new Dictionary<int, int> { [0] = 0, [1] = 3, [3] = 1 }).Order());
         }
 
         /// <summary>
@@ -124,11 +190,10 @@ namespace Tsumiki.Tests.Core
         public void V_道が2本なら共通の所だけを埋める()
         {
             var l_別の形 = this.Get_1塩基変えたゲノム();
-            var l_結果 = Get_埋めた結果([.. this.Get_リード群(this._ゲノム, 2, C_高い品質), .. this.Get_リード群(l_別の形, 2, C_高い品質)], out var l_統計, out var l_埋めた番号, out var l_決まった番号);
+            var l_結果 = Get_埋めた結果([.. this.Get_リード群(this._ゲノム, 2, C_高い品質), .. this.Get_リード群(l_別の形, 2, C_高い品質)], out var l_統計, out var l_残る列の数);
             Assert.Equal(string.Concat(this._ゲノム.AsSpan(0, C_変える位置), "N", this._ゲノム.AsSpan(C_変える位置 + 1)), l_結果);
             Assert.Equal(1, l_統計.A_一部を埋めた数);
-            Assert.Empty(l_埋めた番号);
-            Assert.Equal([0], l_決まった番号[C_ID]);
+            Assert.Equal(new Dictionary<int, int> { [0] = 1 }, l_残る列の数[C_ID]);
         }
 
         /// <summary>
@@ -138,7 +203,7 @@ namespace Tsumiki.Tests.Core
         public void V_道が無ければ変えない()
         {
             var l_リード群 = this.Get_リード群(this._ゲノム, 2, C_高い品質).Where(x => !x.A_順.Contains(this._ゲノム.Substring(C_変える位置 - 5, 10), StringComparison.Ordinal) && !Util.V_逆相補(x.A_順).Contains(this._ゲノム.Substring(C_変える位置 - 5, 10), StringComparison.Ordinal));
-            Assert.Equal(this.Get_隙間のある配列(), Get_埋めた結果([.. l_リード群], out var l_統計, out _, out _));
+            Assert.Equal(this.Get_隙間のある配列(), Get_埋めた結果([.. l_リード群], out var l_統計, out _));
             Assert.Equal(1, l_統計.A_道が無い数);
         }
 
@@ -149,7 +214,7 @@ namespace Tsumiki.Tests.Core
         public void V_重なる両脇を畳む()
         {
             var l_配列 = string.Concat(this._ゲノム.AsSpan(0, C_隙間の始め + 20), new string('N', C_Nの数), this._ゲノム.AsSpan(C_隙間の始め));
-            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, l_配列)], () => this.Get_リード群(this._ゲノム, 2, C_高い品質), out _, out _, out _);
+            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, l_配列)], () => this.Get_リード群(this._ゲノム, 2, C_高い品質), out _, out _);
             Assert.Equal(this._ゲノム, l_結果[0].A_配列);
         }
 
@@ -163,7 +228,7 @@ namespace Tsumiki.Tests.Core
             var l_別の続き = string.Concat(Enumerable.Range(0, 40).Select(_ => Consts.塩基文字[l_乱数.Next(4)]));
             var l_食い違うリード = string.Concat(this._ゲノム.AsSpan(C_隙間の始め - 60, 60), l_別の続き);
             var l_リード群 = this.Get_リード群(this._ゲノム, 1, C_高い品質).Concat(Enumerable.Repeat(Get_ペア(l_食い違うリード, C_高い品質), 50)).ToList();
-            Assert.Equal(this.Get_隙間のある配列(), Get_埋めた結果(l_リード群, out var l_統計, out _, out _));
+            Assert.Equal(this.Get_隙間のある配列(), Get_埋めた結果(l_リード群, out var l_統計, out _));
             Assert.Equal(1, l_統計.A_食い違う数);
         }
 
@@ -173,7 +238,7 @@ namespace Tsumiki.Tests.Core
         [Fact]
         public void V_Nの列が無ければリードを読まない()
         {
-            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, this._ゲノム)], static () => throw new InvalidOperationException(), out var l_統計, out _, out _);
+            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, this._ゲノム)], static () => throw new InvalidOperationException(), out var l_統計, out _);
             Assert.Equal(this._ゲノム, l_結果[0].A_配列);
             Assert.Equal(0, l_統計.A_対象数);
         }
@@ -183,16 +248,28 @@ namespace Tsumiki.Tests.Core
         #region 内部メソッド
 
         /// <summary>
+        /// リードが、ゲノムの区間に掛かるか
+        /// </summary>
+        /// <param name="p_リード">リードの配列 (どちらの向きでも)</param>
+        /// <param name="p_始め">区間の始まり</param>
+        /// <param name="p_終わり">区間の終わり (含まない)</param>
+        /// <returns></returns>
+        private bool Is触れる(string p_リード, int p_始め, int p_終わり)
+        {
+            var l_位置 = Math.Max(this._ゲノム.IndexOf(p_リード, StringComparison.Ordinal), this._ゲノム.IndexOf(Util.V_逆相補(p_リード), StringComparison.Ordinal));
+            return l_位置 >= 0 && l_位置 < p_終わり && l_位置 + p_リード.Length > p_始め;
+        }
+
+        /// <summary>
         /// 隙間のある配列を 1 本だけ渡して埋めた結果
         /// </summary>
         /// <param name="p_リード群">リードの組</param>
         /// <param name="p_統計">結果の統計</param>
-        /// <param name="p_埋めた番号">丸ごと埋めた列の番号</param>
-        /// <param name="p_決まった番号">残した N の数が決まった列の番号</param>
+        /// <param name="p_残る列の数">長さが決まった列の番号と、残った N の列の数</param>
         /// <returns>埋めた後の配列</returns>
-        private string Get_埋めた結果(List<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> p_リード群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, HashSet<int>> p_埋めた番号, out Dictionary<string, HashSet<int>> p_決まった番号)
+        private string Get_埋めた結果(List<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> p_リード群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, Dictionary<int, int>> p_残る列の数)
         {
-            return FlankReadPathFiller.Get_埋めた配列群([(C_ID, this.Get_隙間のある配列())], () => p_リード群, out p_統計, out p_埋めた番号, out p_決まった番号)[0].A_配列;
+            return FlankReadPathFiller.Get_埋めた配列群([(C_ID, this.Get_隙間のある配列())], () => p_リード群, out p_統計, out p_残る列の数)[0].A_配列;
         }
 
         /// <summary>

@@ -8,7 +8,8 @@ namespace Tsumiki.Cores.Scaffolding
     /// <summary>
     /// 最後まで残った N の列を、両脇の片に触れるリードとその相方だけから作った k-mer の道で埋める<br/>
     /// k-mer は、2 回以上出るものと、全部の塩基の品質が高いリードに 1 回でも出るものを使う。<br/>
-    /// 道がただ 1 本なら丸ごと埋め、2 本以上なら、どの道にも共通の頭と尾だけを埋めて間は N のまま残す
+    /// 道がただ 1 本なら丸ごと埋め、2 本以上なら、どの道にも共通の頭と尾だけを埋めて間は N のまま残す<br/>
+    /// どちらもできなければ、1 回だけの k-mer も使って長さを合わせ、確かな塩基だけを書く (ConfidentBaseFiller)
     /// </summary>
     internal static class FlankReadPathFiller
     {
@@ -30,14 +31,9 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_触れるかを見る間隔 = 4;
 
         /// <summary>
-        /// 1 回だけの k-mer を使うときに、全部の塩基に要る品質 (Phred)
+        /// 確かな塩基に要る品質 (Phred)
         /// </summary>
         private const int C_確かな品質 = 20;
-
-        /// <summary>
-        /// 品質を見ずに使う k-mer の出現数の下限
-        /// </summary>
-        private const int C_出現数の下限 = 2;
 
         /// <summary>
         /// 端の k-mer がリードに無いとき、片の端から内へずらす長さの上限
@@ -129,13 +125,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_配列群">配列の ID と配列</param>
         /// <param name="p_ペア群">リードの組を流す関数 (N の列があるときだけ 1 回呼ぶ)。品質は Phred 値、逆リードが無ければ空</param>
         /// <param name="p_統計">結果の統計</param>
-        /// <param name="p_埋めた番号">配列の ID ごとの、丸ごと埋めた N の列の番号 (埋める前の配列での 0 始まり)</param>
-        /// <param name="p_長さが決まった番号">配列の ID ごとの、残した N の数が決まった N の列の番号 (同上)</param>
+        /// <param name="p_残る列の数">配列の ID ごとの、長さが決まった N の列の番号 (埋める前の配列での 0 始まり) と、そこに残った N の列の数 (丸ごと埋めたら 0)</param>
         /// <returns>埋めた後の配列の ID と配列 (順と ID は入力のまま)</returns>
-        public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, Func<IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)>> p_ペア群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, HashSet<int>> p_埋めた番号, out Dictionary<string, HashSet<int>> p_長さが決まった番号)
+        public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, Func<IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)>> p_ペア群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, Dictionary<int, int>> p_残る列の数)
         {
-            p_埋めた番号 = [];
-            p_長さが決まった番号 = [];
+            p_残る列の数 = [];
             var l_片群 = Get_片群(p_配列群);
             if (l_片群.Count == 0)
             {
@@ -145,7 +139,13 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_リード群 = Get_触れるリード群(l_片群, p_ペア群());
             var l_結果群 = new (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方)[l_片群.Count];
-            _ = Parallel.For(0, l_片群.Count, Get_並列設定(), l_番号 => l_結果群[l_番号] = Get_埋め方(l_片群[l_番号], l_リード群[l_番号]));
+            _ = Parallel.For(0, l_片群.Count, Get_並列設定(), l_番号 =>
+            {
+                var l_数えた表 = FlankKmerCounter.Get_数えた表(l_リード群[l_番号], C_k長);
+                var l_kmer群 = FlankKmerCounter.Get_両方の向き(l_数えた表, C_k長, true);
+                var l_結果 = Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_kmer群);
+                l_結果群[l_番号] = l_結果.A_埋め方 is null && ConfidentBaseFiller.Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_数えた表, l_kmer群) is { } l_埋め方 ? (両脇の道の判定.確かな塩基だけを書いた, l_埋め方) : l_結果;
+            });
             var l_出力 = new List<(string A_ID, string A_配列)>(p_配列群.Count);
             var l_次の片 = 0;
             for (var l_配列番号 = 0; l_配列番号 < p_配列群.Count; l_配列番号++)
@@ -157,22 +157,27 @@ namespace Tsumiki.Cores.Scaffolding
                     l_次の片++;
                 }
 
-                HashSet<int> l_埋めた = [];
-                HashSet<int> l_決まった = [];
-                l_出力.Add((l_ID, Get_書き換えた配列(l_配列, l_片群, l_結果群, l_始めの片, l_次の片, l_埋めた, l_決まった)));
-                if (l_埋めた.Count > 0)
+                Dictionary<int, int> l_残る列の数 = [];
+                l_出力.Add((l_ID, Get_書き換えた配列(l_配列, l_片群, l_結果群, l_始めの片, l_次の片, l_残る列の数)));
+                if (l_残る列の数.Count > 0)
                 {
-                    p_埋めた番号[l_ID] = l_埋めた;
-                }
-
-                if (l_決まった.Count > 0)
-                {
-                    p_長さが決まった番号[l_ID] = l_決まった;
+                    p_残る列の数[l_ID] = l_残る列の数;
                 }
             }
 
-            p_統計 = new 両脇の道で埋めた統計(l_片群.Count, Get_数(l_結果群, 両脇の道の判定.埋めた), Get_数(l_結果群, 両脇の道の判定.一部を埋めた), Get_数(l_結果群, 両脇の道の判定.道が無い), Get_数(l_結果群, 両脇の道の判定.道が多い), Get_数(l_結果群, 両脇の道の判定.食い違う));
+            p_統計 = new 両脇の道で埋めた統計(l_片群.Count, Get_数(l_結果群, 両脇の道の判定.埋めた), Get_数(l_結果群, 両脇の道の判定.一部を埋めた), Get_数(l_結果群, 両脇の道の判定.確かな塩基だけを書いた), Get_数(l_結果群, 両脇の道の判定.道が無い), Get_数(l_結果群, 両脇の道の判定.道が多い), Get_数(l_結果群, 両脇の道の判定.食い違う));
             return l_出力;
+        }
+
+        /// <summary>
+        /// 長さ不明のギャップの N の列の番号を、書き換えた後の配列での番号に付け直す
+        /// </summary>
+        /// <param name="p_長さ不明の番号">長さ不明のギャップの N の列の番号 (書き換える前)</param>
+        /// <param name="p_残る列の数">長さが決まった N の列の番号 (同じ) と、そこに残った N の列の数</param>
+        /// <returns>長さが決まらなかったものだけの、書き換えた後の番号</returns>
+        public static HashSet<int> Get_変えた後の番号(IReadOnlySet<int> p_長さ不明の番号, IReadOnlyDictionary<int, int> p_残る列の数)
+        {
+            return [.. p_長さ不明の番号.Where(x => !p_残る列の数.ContainsKey(x)).Select(x => x + p_残る列の数.Where(y => y.Key < x).Sum(static y => y.Value - 1))];
         }
 
         #endregion
@@ -184,18 +189,18 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_片">N の列と両脇の片</param>
         /// <param name="p_リード群">両脇に触れるリードとその相方 (配列と Phred 値)</param>
+        /// <param name="p_kmer群">使ってよい k-mer (2 回以上出るものと、全部の塩基が確かなリードに出るもの)</param>
         /// <returns>判定と埋め方 (埋めなければ null)</returns>
-        internal static (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方) Get_埋め方(両脇の片 p_片, IReadOnlyList<(string A_配列, byte[] A_品質)> p_リード群)
+        internal static (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方) Get_埋め方(両脇の片 p_片, IReadOnlyList<(string A_配列, byte[] A_品質)> p_リード群, HashSet<ulong> p_kmer群)
         {
-            var l_kmer群 = Get_使うkmer群(p_リード群);
-            if (Get_端の削り(p_片.A_左, true, l_kmer群) is not { } l_左の削り || Get_端の削り(p_片.A_右, false, l_kmer群) is not { } l_右の削り)
+            if (Get_端の削り(p_片.A_左, true, p_kmer群) is not { } l_左の削り || Get_端の削り(p_片.A_右, false, p_kmer群) is not { } l_右の削り)
             {
                 return (両脇の道の判定.道が無い, null);
             }
 
             var l_始まり = p_片.A_左.Substring(p_片.A_左.Length - l_左の削り - C_k長, C_k長);
             var l_終わり = p_片.A_右.Substring(l_右の削り, C_k長);
-            var l_道群 = Get_道群(l_始まり, l_終わり, C_間の長さの上限 + C_k長 + l_左の削り + l_右の削り, l_kmer群, out var l_Is打ち切り);
+            var l_道群 = Get_道群(l_始まり, l_終わり, C_間の長さの上限 + C_k長 + l_左の削り + l_右の削り, p_kmer群, out var l_Is打ち切り);
             if (l_Is打ち切り)
             {
                 return (両脇の道の判定.道が多い, null);
@@ -459,54 +464,6 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// リード群の k-mer (両方の向き) のうち、2 回以上出るものと、全部の塩基が確かなリードに出るものを集める
-        /// </summary>
-        /// <param name="p_リード群">リードの配列と Phred 値</param>
-        /// <returns>使ってよい k-mer</returns>
-        private static HashSet<ulong> Get_使うkmer群(IReadOnlyList<(string A_配列, byte[] A_品質)> p_リード群)
-        {
-            Dictionary<ulong, int> l_数 = [];
-            HashSet<ulong> l_使う = [];
-            foreach (var (l_配列, l_品質) in p_リード群)
-            {
-                ulong l_順 = 0UL, l_逆 = 0UL;
-                var l_連続 = 0;
-                var l_確かな連続 = 0;
-                for (var l_位置 = 0; l_位置 < l_配列.Length; l_位置++)
-                {
-                    var l_塩基番号 = C_塩基.IndexOf(l_配列[l_位置], StringComparison.Ordinal);
-                    if (l_塩基番号 < 0)
-                    {
-                        l_連続 = 0;
-                        l_確かな連続 = 0;
-                        continue;
-                    }
-
-                    l_順 = ((l_順 << C_塩基のビット数) & C_kmerのマスク) | (uint)l_塩基番号;
-                    l_逆 = (l_逆 >> C_塩基のビット数) | ((C_塩基のマスク - (uint)l_塩基番号) << C_先頭のずれ);
-                    l_連続++;
-                    l_確かな連続 = l_品質[l_位置] >= C_確かな品質 ? l_確かな連続 + 1 : 0;
-                    if (l_連続 < C_k長)
-                    {
-                        continue;
-                    }
-
-                    foreach (var l_値 in new[] { l_順, l_逆 })
-                    {
-                        var l_出現数 = l_数.GetValueOrDefault(l_値) + 1;
-                        l_数[l_値] = l_出現数;
-                        if (l_出現数 >= C_出現数の下限 || l_確かな連続 >= C_k長)
-                        {
-                            _ = l_使う.Add(l_値);
-                        }
-                    }
-                }
-            }
-
-            return l_使う;
-        }
-
-        /// <summary>
         /// リードの組を 1 回読み、片の k-mer を持つリードとその相方を、N の列ごとに集める
         /// </summary>
         /// <param name="p_片群">N の列と両脇の片</param>
@@ -615,10 +572,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_結果群">N の列ごとの判定と埋め方 (埋めなかった列の判定は書き直す)</param>
         /// <param name="p_始めの片">この配列の最初の N の列の番号</param>
         /// <param name="p_次の片">この配列の最後の N の列の次の番号</param>
-        /// <param name="p_埋めた番号">丸ごと埋めた列の番号 (足す先)</param>
-        /// <param name="p_長さが決まった番号">残した N の数が決まった列の番号 (足す先)</param>
+        /// <param name="p_残る列の数">長さが決まった列の番号と、そこに残った N の列の数 (足す先)</param>
         /// <returns>書き換えた配列</returns>
-        private static string Get_書き換えた配列(string p_配列, List<両脇の片> p_片群, (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方)[] p_結果群, int p_始めの片, int p_次の片, HashSet<int> p_埋めた番号, HashSet<int> p_長さが決まった番号)
+        private static string Get_書き換えた配列(string p_配列, List<両脇の片> p_片群, (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方)[] p_結果群, int p_始めの片, int p_次の片, Dictionary<int, int> p_残る列の数)
         {
             var l_出力 = new StringBuilder(p_配列.Length);
             var l_次の始め = 0;
@@ -641,7 +597,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_次の始め = l_片.A_終わり + l_埋め方.A_右の削り;
                 if (l_埋め方.A_Is長さが決まる)
                 {
-                    _ = (l_埋め方.A_Nの数 == 0 ? p_埋めた番号 : p_長さが決まった番号).Add(l_片.A_列番号);
+                    p_残る列の数[l_片.A_列番号] = OverlapGapFolder.Get_Nの列群(l_埋め方.A_頭).Count + (l_埋め方.A_Nの数 > 0 ? 1 : 0);
                 }
             }
 

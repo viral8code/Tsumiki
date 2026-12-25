@@ -1155,14 +1155,14 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             using var l_計測 = new StageTimer("flank-read-path-fill");
-            var l_埋めた配列群 = FlankReadPathFiller.Get_埋めた配列群(FastaReader.Get_全エントリ(p_最終パス), () => Get_品質付きペア列(p_原入力), out var l_統計, out var l_埋めた番号, out var l_決まった番号);
+            var l_埋めた配列群 = FlankReadPathFiller.Get_埋めた配列群(FastaReader.Get_全エントリ(p_最終パス), () => Get_品質付きペア列(p_原入力), out var l_統計, out var l_残る列の数);
             if (l_統計.A_対象数 == 0)
             {
                 return p_長さ不明の番号;
             }
 
-            Logger.V_出力(メッセージID.両脇のリードの道でNの列を埋めた, l_統計.A_対象数, l_統計.A_埋めた数, l_統計.A_一部を埋めた数, l_統計.A_道が無い数, l_統計.A_道が多い数, l_統計.A_食い違う数);
-            if (l_統計.A_埋めた数 + l_統計.A_一部を埋めた数 == 0)
+            Logger.V_出力(メッセージID.両脇のリードの道でNの列を埋めた, l_統計.A_対象数, l_統計.A_埋めた数, l_統計.A_一部を埋めた数, l_統計.A_道が無い数, l_統計.A_道が多い数, l_統計.A_食い違う数, l_統計.A_確かな塩基だけの数);
+            if (l_統計.A_埋めた数 + l_統計.A_一部を埋めた数 + l_統計.A_確かな塩基だけの数 == 0)
             {
                 return p_長さ不明の番号;
             }
@@ -1175,9 +1175,8 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
-            var l_名前ごとの決まった番号 = l_決まった番号.ToDictionary(static x => Get_配列名(x.Key), static x => x.Value);
-            var l_残る番号 = p_長さ不明の番号.ToDictionary(static x => x.Key, x => l_名前ごとの決まった番号.TryGetValue(x.Key, out var l_決まった) ? [.. x.Value.Except(l_決まった)] : x.Value);
-            return Get_埋めた後の長さ不明の番号(l_残る番号, l_埋めた番号);
+            var l_名前ごとの列の数 = l_残る列の数.ToDictionary(static x => Get_配列名(x.Key), static x => x.Value);
+            return p_長さ不明の番号.ToDictionary(static x => x.Key, x => l_名前ごとの列の数.TryGetValue(x.Key, out var l_列の数) ? FlankReadPathFiller.Get_変えた後の番号(x.Value, l_列の数) : x.Value);
         }
 
         /// <summary>
