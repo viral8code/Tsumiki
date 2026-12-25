@@ -1,5 +1,4 @@
 ﻿using System.Text;
-using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.IO
@@ -45,28 +44,20 @@ namespace Tsumiki.IO
         /// <returns>読み込んだ配列</returns>
         public 配列エントリ Get_次の配列()
         {
-            try
+            var l_ID = this.Get_次の行();
+            var l_配列 = this.Is見出しの前か終わり(C_見出しの印) ? string.Empty : this.Get_次の行();
+            if (this.Is見出しの前か終わり(C_見出しの印))
             {
-                var l_ID = this.Get_次の行();
-                var l_配列 = this.Is見出しの前か終わり(C_見出しの印) ? string.Empty : this.Get_次の行();
-                if (this.Is見出しの前か終わり(C_見出しの印))
-                {
-                    return new 配列エントリ(l_ID, l_配列);
-                }
-
-                var l_つないだ配列 = new StringBuilder(l_配列);
-                while (!this.Is見出しの前か終わり(C_見出しの印))
-                {
-                    _ = l_つないだ配列.Append(this.Get_次の行_生()?.Trim());
-                }
-
-                return new 配列エントリ(l_ID, l_つないだ配列.ToString());
+                return new 配列エントリ(l_ID, l_配列);
             }
-            catch (Exception l_例外)
+
+            var l_つないだ配列 = new StringBuilder(l_配列);
+            while (!this.Is見出しの前か終わり(C_見出しの印))
             {
-                Logger.V_出力_警告(Logger.Get_メソッド名(), l_例外);
-                throw;
+                _ = l_つないだ配列.Append(this.Get_次の行_生()?.Trim());
             }
+
+            return new 配列エントリ(l_ID, l_つないだ配列.ToString());
         }
 
         #endregion

@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       # Linux の Native AOT は clang と zlib が要る
       - name: Linux の依存を入れる

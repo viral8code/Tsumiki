@@ -91,7 +91,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_再開署名 = 中間データ置き場.A_Is有効 ? null : Get_再開署名(p_引数, l_k候補);
             var l_Is再利用中 = p_引数.A_Is再開 && l_再開署名 is not null;
             var l_Is合成リード保存済み = false;
-            foreach (var l_k長 in l_k候補)
+            foreach (var (l_番目, l_k長) in l_k候補.Index())
             {
                 if (Is薄すぎる(l_直前, l_k長, p_リード長, p_引数, out var l_予測))
                 {
@@ -118,7 +118,7 @@ namespace Tsumiki.Cores.Pipeline
                 }
 
                 Logger.V_出力_空行();
-                Logger.V_出力(メッセージID.kの開始見出し, l_k長);
+                Logger.V_出力(メッセージID.kの開始見出し, l_k長, l_番目 + 1, l_k候補.Count);
                 var l_Is次段引き継ぎ必要 = Is次段引き継ぎ必要(l_k候補, l_k長);
                 var l_前の合成リード数 = l_合成リードの控え.A_本数;
                 var l_結果 = AssemblyPipeline.Get_実行結果(p_引数, l_k長, p_一時ディレクトリ, p_リード長, l_引き継ぎ, l_Is次段引き継ぎ必要 ? l_次への引き継ぎ : null, l_合成リードの控え, p_原入力, l_Is引き継ぎに合成リード込み ? l_合成リードの控え : null, l_k候補);

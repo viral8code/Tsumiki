@@ -1,4 +1,6 @@
-﻿using Tsumiki.IO;
+﻿using Tsumiki.Commons;
+using Tsumiki.IO;
+using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Tests.IO
 {
@@ -43,11 +45,6 @@ namespace Tsumiki.Tests.IO
         /// 項目 Phred64
         /// </summary>
         private const string C_項目_Phred64 = "Phred64";
-
-        /// <summary>
-        /// 項目 uniform
-        /// </summary>
-        private const string C_項目_uniform = "uniform";
 
         /// <summary>
         /// 項目 Phred33
@@ -144,7 +141,7 @@ namespace Tsumiki.Tests.IO
             var l_標本 = PhredSniffer.Get_標本([C_項目_hhhh, C_項目_hhhh, C_項目_hhhh]);
             var l_警告 = PhredSniffer.Get_警告文(l_標本, p_有効オフセット: 64);
             Assert.NotNull(l_警告);
-            Assert.Contains(C_項目_uniform, l_警告);
+            Assert.Contains(Messages.Get_文言(メッセージID.Phred_品質が一様), l_警告);
             Assert.DoesNotContain(C_項目_Phred33, l_警告);
         }
 

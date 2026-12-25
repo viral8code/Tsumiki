@@ -249,6 +249,11 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         private const int C_統計の最小長 = 500;
 
+        /// <summary>
+        /// 結果の読み方を書いた文書の置き場
+        /// </summary>
+        private const string C_結果の読み方の置き場 = "https://github.com/viral8code/Tsumiki/blob/master/docs/outputs.md";
+
         #endregion
 
         #region 公開メソッド
@@ -568,7 +573,8 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_一時ディレクトリ">成果物の出力先</param>
         /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_処理済み設定">前処理・エラー訂正後のパスを保持した設定、無ければ null</param>
-        public static void V_実行(アセンブリ実行結果 p_結果, Parameters p_原入力, string p_一時ディレクトリ, int? p_リード長, Parameters? p_処理済み設定 = null)
+        /// <returns>最終の配列の本数</returns>
+        public static int V_実行(アセンブリ実行結果 p_結果, Parameters p_原入力, string p_一時ディレクトリ, int? p_リード長, Parameters? p_処理済み設定 = null)
         {
             var l_最終パス = AssemblyPipeline.V_複製_最終成果物(p_結果, p_一時ディレクトリ);
             V_除外_短い配列(l_最終パス, p_リード長);
@@ -601,7 +607,7 @@ namespace Tsumiki.Cores.Pipeline
                 FinalGfaWriter.V_出力(l_最終パス, Path.Combine(p_一時ディレクトリ, Consts.最終の配列のGFAファイル名));
             }
 
-            V_評価_継ぎ目(p_原入力, p_一時ディレクトリ, l_最終パス);
+            var l_繋ぎ間違いの見込み = Get_繋ぎ間違いの見込み(p_原入力, p_一時ディレクトリ, l_最終パス);
             var l_閉鎖検証 = V_検証_環状閉鎖(p_原入力, l_最終パス);
             var l_支持検査 = V_検査_リード支持(p_原入力, l_最終パス);
             p_結果 = p_結果 with
@@ -611,7 +617,7 @@ namespace Tsumiki.Cores.Pipeline
             V_記録_出所(p_原入力, p_結果, l_最終パス, p_一時ディレクトリ, p_処理済み設定);
             V_出力_最終統計(p_一時ディレクトリ, l_最終パス);
             V_出力_完全性レポート(p_結果, p_原入力, l_最終パス, l_ポリッシュ統計, l_閉鎖検証, l_支持検査, p_一時ディレクトリ);
-            Logger.V_出力(メッセージID.最終成果物, l_最終パス);
+            return V_出力_まとめ(l_最終パス, l_繋ぎ間違いの見込み);
         }
 
         #endregion
@@ -1902,15 +1908,46 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_引数">実行時引数</param>
         /// <param name="p_一時ディレクトリ">成果物の出力先</param>
         /// <param name="p_最終パス">評価する最終成果物パス</param>
-        private static void V_評価_継ぎ目(Parameters p_引数, string p_一時ディレクトリ, string p_最終パス)
+        /// <returns>継ぎ目ごとの確率の合計、評価できなければ null</returns>
+        private static double? Get_繋ぎ間違いの見込み(Parameters p_引数, string p_一時ディレクトリ, string p_最終パス)
         {
             Logger.V_出力_空行();
-            if (JunctionRiskEvaluator.Get_評価結果(p_最終パス, p_引数.A_ライブラリ群, Path.Combine(p_一時ディレクトリ, Consts.継ぎ目ファイル名), p_引数.A_継ぎ目モデル) is { } l_評価群)
+            var l_評価群 = JunctionRiskEvaluator.Get_評価結果(p_最終パス, p_引数.A_ライブラリ群, Path.Combine(p_一時ディレクトリ, Consts.継ぎ目ファイル名), p_引数.A_継ぎ目モデル);
+            if (l_評価群 is not null)
             {
                 JunctionRiskEvaluator.V_書き出し_切った配列(p_最終パス, l_評価群, Path.Combine(p_一時ディレクトリ, Consts.安全版ファイル名));
             }
 
             Logger.V_出力_タイムスタンプ();
+            return l_評価群?.Sum(static x => x.A_誤りの確率);
+        }
+
+        /// <summary>
+        /// 終わりに、使う人が最初に見る数だけをまとめて出す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_繋ぎ間違いの見込み">継ぎ目ごとの確率の合計、評価できなければ null</param>
+        /// <returns>最終の配列の本数、短いものも含む</returns>
+        private static int V_出力_まとめ(string p_最終パス, double? p_繋ぎ間違いの見込み)
+        {
+            var l_配列群 = FastaReader.Get_全エントリ(p_最終パス).Select(static x => x.A_配列).ToList();
+            if (l_配列群.Count == 0)
+            {
+                return 0;
+            }
+
+            var l_統計 = AssemblyStatsReporter.Get_統計(l_配列群.Where(static x => x.Length >= C_統計の最小長));
+            Logger.V_出力_空行();
+            Logger.V_出力(メッセージID.結果_見出し, p_最終パス);
+            Logger.V_出力(メッセージID.結果_配列, l_統計.A_配列数, C_統計の最小長, l_統計.A_総延長, l_統計.A_N50, l_統計.A_最大長);
+            if (p_繋ぎ間違いの見込み is { } l_見込み)
+            {
+                Logger.V_出力(メッセージID.結果_繋ぎ間違い, l_見込み, Consts.継ぎ目ファイル名);
+            }
+
+            Logger.V_出力(メッセージID.結果_環状, CompletenessValidator.Get_環状本数(p_最終パス));
+            Logger.V_出力(メッセージID.結果_案内, C_結果の読み方の置き場);
+            return l_配列群.Count;
         }
 
         /// <summary>

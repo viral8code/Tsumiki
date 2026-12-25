@@ -15,29 +15,9 @@ namespace Tsumiki.Cores.Pipeline
         #region 定数
 
         /// <summary>
-        /// 項目 Unhandled Tsumiki s method
-        /// </summary>
-        private const string C_項目_Unhandled_Tsumiki_s_method = "Unhandled Tsumiki's method";
-
-        /// <summary>
         /// 項目区切り
         /// </summary>
         private const string C_項目区切り = ", ";
-
-        /// <summary>
-        /// 入力配置の制約メッセージ
-        /// </summary>
-        private const string C_入力配置の制約メッセージ = "Input reads must be outside the output directory";
-
-        /// <summary>
-        /// 項目 Output directory already y or specify  rs
-        /// </summary>
-        private const string C_項目_Output_directory_already_y_or_specify__rs = "Output directory already exists; choose a new -t directory or specify -rs";
-
-        /// <summary>
-        /// 項目 Assembly could not produce a result
-        /// </summary>
-        private const string C_項目_Assembly_could_not_produce_a_result = "Assembly could not produce a result";
 
         /// <summary>
         /// 一時ディレクトリの中で塩基列の控えを置くディレクトリ名
@@ -58,17 +38,11 @@ namespace Tsumiki.Cores.Pipeline
             var l_元設定 = ConfigurationManager.A_実行時引数;
             try
             {
-                V_実行(p_引数列);
-                return 0;
+                return Is成功_実行(p_引数列) ? 0 : 1;
             }
             catch (Exception l_例外)
             {
-                Logger.V_出力_エラー(C_項目_Unhandled_Tsumiki_s_method, l_例外);
-                if (Isメモリ不足(l_例外) && ConfigurationManager.A_実行時引数.A_メモリ上限 is { } l_上限)
-                {
-                    Logger.V_出力(メッセージID.メモリ上限で足りなかった, l_上限);
-                }
-
+                V_出力_停止(l_例外);
                 return 1;
             }
             finally
@@ -97,19 +71,59 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
+        /// 止まった理由を出す、並列処理が束ねた例外は中の最初の 1 つで見る
+        /// </summary>
+        /// <param name="p_例外">止まった元の例外</param>
+        private static void V_出力_停止(Exception p_例外)
+        {
+            var l_元 = p_例外 is AggregateException l_束 ? l_束.Flatten().InnerExceptions[0] : p_例外;
+            var l_Is想定内 = l_元 is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException;
+            Logger.V_出力_停止(Messages.Get_文言(l_Is想定内 ? メッセージID.停止_見出し : メッセージID.停止_想定外, l_元.Message), p_例外, l_Is想定内);
+            if (Isメモリ不足(p_例外) && ConfigurationManager.A_実行時引数.A_メモリ上限 is { } l_上限)
+            {
+                Logger.V_出力_標準エラー(メッセージID.メモリ上限で足りなかった, l_上限);
+            }
+        }
+
+        /// <summary>
+        /// 引数を読む、読めなければ理由と使い方の見方を出す
+        /// </summary>
+        /// <param name="p_引数列">コマンドライン引数</param>
+        /// <returns>実行時引数、読めなければ null</returns>
+        private static Parameters? Get_引数(string[] p_引数列)
+        {
+            Messages.A_言語 = ArgumentsReader.Get_先読みの言語(p_引数列) ?? 言語.日本語;
+            try
+            {
+                return ArgumentsReader.Get_実行時引数(p_引数列);
+            }
+            catch (Exception l_例外) when (l_例外 is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Logger.V_出力_停止(Messages.Get_文言(メッセージID.停止_見出し, l_例外.Message), l_例外, p_Is想定内: true);
+                Logger.V_出力_標準エラー(メッセージID.停止_使い方, $"{HelpText.Get_実行ファイル名()} {Consts.引数キー.ヘルプ}");
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 引数を解釈してアセンブリを最後まで走らせる
         /// </summary>
         /// <param name="p_引数列">コマンドライン引数</param>
-        private static void V_実行(string[] p_引数列)
+        /// <returns>最後まで走れば true、引数を読めなければ false</returns>
+        private static bool Is成功_実行(string[] p_引数列)
         {
             Console.OutputEncoding = Encoding.UTF8;
             if (p_引数列.Length == 0)
             {
-                Console.WriteLine(HelpText.Get_概要());
-                return;
+                Console.WriteLine(HelpText.Get_概要と例());
+                return true;
             }
 
-            var l_引数 = ArgumentsReader.Get_実行時引数(p_引数列);
+            if (Get_引数(p_引数列) is not { } l_引数)
+            {
+                return false;
+            }
+
             ConfigurationManager.A_実行時引数 = l_引数;
             Messages.A_言語 = l_引数.A_言語;
             Logger.A_水準 = l_引数.A_ログ水準;
@@ -119,13 +133,13 @@ namespace Tsumiki.Cores.Pipeline
             if (l_引数.A_Isバージョンモード)
             {
                 Console.WriteLine(HelpText.Get_概要());
-                return;
+                return true;
             }
 
             if (l_引数.A_Isヘルプモード)
             {
                 Console.WriteLine(HelpText.Get_ヘルプ());
-                return;
+                return true;
             }
 
             if (l_引数.A_メモリ上限バイト数 is { } l_上限)
@@ -148,6 +162,8 @@ namespace Tsumiki.Cores.Pipeline
                 Logger.V_出力_そのまま(FormattableString.Invariant($"[Info] 入力リードをメモリに読み込んだ (圧縮後 {中間データ置き場.A_使用量 / 1048576D:F0} MB)"));
             }
 
+            InputReadChecker.V_確かめる(l_引数.A_ライブラリ群);
+
             for (var l_引 = 0; l_引 < l_引数.A_ライブラリ数; l_引++)
             {
                 var (l_順リード, l_逆リード) = l_引数.A_ライブラリ群[l_引];
@@ -167,6 +183,7 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             KmerLengthSelector.V_解決_k長(l_引数, l_リード長);
+            Logger.V_出力_そのまま($"[Info] Tsumiki {Util.Get_バージョン表示()}");
             Logger.V_出力_そのまま(l_引数.ToString());
             Logger.V_出力_タイムスタンプ();
             var l_一時ディレクトリ = Path.Combine(Environment.CurrentDirectory, l_引数.A_一時ディレクトリ);
@@ -175,7 +192,7 @@ namespace Tsumiki.Cores.Pipeline
             {
                 if (!string.IsNullOrWhiteSpace(l_入力) && Path.GetFullPath(l_入力).StartsWith(l_絶対作業パス, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new ArgumentException(C_入力配置の制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.入力が出力先の中, l_入力));
                 }
             }
 
@@ -183,9 +200,7 @@ namespace Tsumiki.Cores.Pipeline
             {
                 if (!l_引数.A_Is再開)
                 {
-                    Logger.V_出力(メッセージID.一時ディレクトリが既にある, l_引数.A_一時ディレクトリ);
-                    Logger.V_出力(メッセージID.パスの確認);
-                    throw new IOException(C_項目_Output_directory_already_y_or_specify__rs);
+                    throw new IOException(Messages.Get_文言(メッセージID.一時ディレクトリが既にある, l_引数.A_一時ディレクトリ, Consts.引数キー.一時ディレクトリ, Consts.引数キー.再開));
                 }
 
                 Logger.V_出力(メッセージID.再開_中間ファイルを再利用, l_引数.A_一時ディレクトリ);
@@ -197,9 +212,9 @@ namespace Tsumiki.Cores.Pipeline
             var l_原入力 = l_引数.Get_複製();
             if (l_引数.A_最終段の入力元 is { } l_入力元)
             {
-                FinalAssemblyPipeline.V_実行(FinalInputStore.Get_読込(l_入力元, l_引数, l_原入力), l_原入力, l_一時ディレクトリ, l_リード長);
-                V_終える(l_引数, l_一時ディレクトリ);
-                return;
+                var l_最終段の配列数 = FinalAssemblyPipeline.V_実行(FinalInputStore.Get_読込(l_入力元, l_引数, l_原入力), l_原入力, l_一時ディレクトリ, l_リード長);
+                V_終える(l_引数, l_一時ディレクトリ, l_最終段の配列数);
+                return true;
             }
 
             ReadPreparationPipeline.V_実行(l_引数, l_一時ディレクトリ);
@@ -207,35 +222,49 @@ namespace Tsumiki.Cores.Pipeline
             {
                 Logger.V_出力(メッセージID.準備のみ_完了, l_引数.A_一時ディレクトリ);
                 Logger.V_出力_タイムスタンプ();
-                return;
+                return true;
             }
 
             var l_処理済み設定 = l_引数.Get_複製();
-            var l_結果 = MultiKAssembler.Get_実行結果(l_引数, l_一時ディレクトリ, l_リード長, l_原入力) ?? throw new InvalidOperationException(C_項目_Assembly_could_not_produce_a_result);
+            var l_結果 = MultiKAssembler.Get_実行結果(l_引数, l_一時ディレクトリ, l_リード長, l_原入力) ?? throw Get_配列なしの例外();
 
             if (l_引数.A_最終段の入力の書き出し先 is { } l_書き出し先)
             {
                 FinalInputStore.V_書き出し(l_書き出し先, l_結果, l_引数, l_原入力);
             }
 
-            FinalAssemblyPipeline.V_実行(l_結果, l_原入力, l_一時ディレクトリ, l_リード長, l_処理済み設定);
-            V_終える(l_引数, l_一時ディレクトリ);
+            var l_配列数 = FinalAssemblyPipeline.V_実行(l_結果, l_原入力, l_一時ディレクトリ, l_リード長, l_処理済み設定);
+            V_終える(l_引数, l_一時ディレクトリ, l_配列数);
+            return true;
         }
 
         /// <summary>
-        /// 求められていれば中間ファイルを消し、終わりの時刻を出す
+        /// 配列を 1 本も組めなかったときに投げる例外
+        /// </summary>
+        /// <returns>例外</returns>
+        private static InvalidDataException Get_配列なしの例外()
+        {
+            return new InvalidDataException(Messages.Get_文言(メッセージID.アセンブリ不能, Consts.引数キー.リード1のパス, Consts.引数キー.リード2のパス));
+        }
+
+        /// <summary>
+        /// 求められていれば中間ファイルを消し、終わりの時刻を出す、配列が 1 本も無ければ止める
         /// </summary>
         /// <param name="p_引数">実行時引数</param>
         /// <param name="p_一時ディレクトリ">出力先</param>
-        private static void V_終える(Parameters p_引数, string p_一時ディレクトリ)
+        /// <param name="p_配列数">最終の配列の本数</param>
+        private static void V_終える(Parameters p_引数, string p_一時ディレクトリ, int p_配列数)
         {
             if (p_引数.A_Is一時ディレクトリ削除)
             {
                 AssemblyWorkspace.V_削除_中間ファイル(p_一時ディレクトリ);
             }
 
-            Logger.V_出力(メッセージID.開発中);
             Logger.V_出力_タイムスタンプ();
+            if (p_配列数 == 0)
+            {
+                throw Get_配列なしの例外();
+            }
         }
 
         #endregion

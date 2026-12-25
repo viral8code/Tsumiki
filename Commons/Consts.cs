@@ -299,6 +299,11 @@
             public const string ヘルプ = "-h";
 
             /// <summary>
+            /// ヘルプの、ほかのツールで広く使われる綴り
+            /// </summary>
+            public const string ヘルプの別名 = "--help";
+
+            /// <summary>
             /// 一時ディレクトリ
             /// </summary>
             public const string 一時ディレクトリ = "-t";
@@ -317,6 +322,11 @@
             /// バージョン
             /// </summary>
             public const string バージョン = "-v";
+
+            /// <summary>
+            /// バージョンの、ほかのツールで広く使われる綴り
+            /// </summary>
+            public const string バージョンの別名 = "--version";
 
             /// <summary>
             /// スレッド数
@@ -495,14 +505,9 @@
             public const string 詳細 = "[Debug]";
 
             /// <summary>
-            /// 完全長の判定
+            /// 終わりのまとめ
             /// </summary>
-            public const string 完全性 = "[Complete]";
-
-            /// <summary>
-            /// レポートの出力先
-            /// </summary>
-            public const string レポート = "[Report]";
+            public const string 結果 = "[Result]";
 
             #endregion
         }

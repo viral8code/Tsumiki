@@ -12,6 +12,11 @@ namespace Tsumiki.Commons
         #region 定数
 
         /// <summary>
+        /// 実行ファイルの場所が分からないときに出す名前
+        /// </summary>
+        private const string C_実行ファイルの名前 = "Tsumiki";
+
+        /// <summary>
         /// 選択肢区切り
         /// </summary>
         private const string C_選択肢区切り = " or ";
@@ -51,7 +56,27 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static string Get_概要()
         {
-            return new StringBuilder().AppendLine().AppendLine(Messages.Get_文言(メッセージID.概要_説明)).AppendLine(Messages.Get_文言(メッセージID.概要_バージョン, Util.Get_バージョン())).ToString();
+            return new StringBuilder().AppendLine().AppendLine(Messages.Get_文言(メッセージID.概要_説明)).AppendLine(Messages.Get_文言(メッセージID.概要_バージョン, Util.Get_バージョン表示())).ToString();
+        }
+
+        /// <summary>
+        /// 引数なしで起動したときに出す、名前とバージョンと使い方の例
+        /// </summary>
+        /// <returns>名前とバージョンと使い方の例</returns>
+        public static string Get_概要と例()
+        {
+            var l_名前 = Get_実行ファイル名();
+            return new StringBuilder(Get_概要()).AppendLine().AppendLine(Messages.Get_文言(メッセージID.概要_例, l_名前, Consts.引数キー.リード1のパス, Consts.引数キー.リード2のパス, Consts.引数キー.一時ディレクトリ)).AppendLine(Messages.Get_文言(メッセージID.停止_使い方, $"{l_名前} {Consts.引数キー.ヘルプ}")).ToString();
+        }
+
+        /// <summary>
+        /// そのまま打てる形の、この実行ファイルの名前 (今いるディレクトリにあれば ./ を付ける)
+        /// </summary>
+        /// <returns>実行ファイルの名前</returns>
+        public static string Get_実行ファイル名()
+        {
+            var l_名前 = Path.GetFileName(Environment.ProcessPath) ?? C_実行ファイルの名前;
+            return File.Exists(l_名前) ? $".{Path.DirectorySeparatorChar}{l_名前}" : l_名前;
         }
 
         /// <summary>

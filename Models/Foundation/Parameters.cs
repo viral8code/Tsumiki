@@ -13,64 +13,9 @@ namespace Tsumiki.Models.Foundation
         #region 定数
 
         /// <summary>
-        /// k 長の正数制約メッセージ
-        /// </summary>
-        private const string C_k長の正数制約メッセージ = "Please make the value of kmer a positive integer";
-
-        /// <summary>
-        /// 訂正 k 長の正数制約メッセージ
-        /// </summary>
-        private const string C_訂正k長の正数制約メッセージ = "Please make the value of error correction kmer a positive integer";
-
-        /// <summary>
         /// 設定の表示に出す、継ぎ目モデルの SHA-256 の桁数
         /// </summary>
         private const int C_表示するハッシュの桁 = 12;
-
-        /// <summary>
-        /// k 長の奇数制約メッセージ
-        /// </summary>
-        private const string C_k長の奇数制約メッセージ = "Please make each value of kmer an odd number: an even k-mer can equal its own reverse complement, which breaks the canonical form";
-
-        /// <summary>
-        /// 訂正 k 長の奇数制約メッセージ
-        /// </summary>
-        private const string C_訂正k長の奇数制約メッセージ = "Please make the value of error correction kmer an odd number: an even k-mer can equal its own reverse complement, which breaks the canonical form";
-
-        /// <summary>
-        /// kmer 閾値の正数制約メッセージ
-        /// </summary>
-        private const string C_kmer閾値の正数制約メッセージ = "Please make the value of kmer cut off a positive integer";
-
-        /// <summary>
-        /// 選択肢区切り
-        /// </summary>
-        private const string C_選択肢区切り = " or ";
-
-        /// <summary>
-        /// スレッド数の正数制約メッセージ
-        /// </summary>
-        private const string C_スレッド数の正数制約メッセージ = "Please make the value of thread count a positive integer";
-
-        /// <summary>
-        /// ペア結合閾値の範囲制約メッセージ
-        /// </summary>
-        private const string C_ペア結合閾値の範囲制約メッセージ = "Please make the value of pair unite threshold a ratio between 0 (exclusive) and 1";
-
-        /// <summary>
-        /// ペア支持数の正数制約メッセージ
-        /// </summary>
-        private const string C_ペア支持数の正数制約メッセージ = "Please make the value of pair count threshold a positive integer";
-
-        /// <summary>
-        /// 目標深度の正数制約メッセージ
-        /// </summary>
-        private const string C_目標深度の正数制約メッセージ = "Please make the value of target depth 0 or a positive integer";
-
-        /// <summary>
-        /// k 長未指定メッセージ
-        /// </summary>
-        private const string C_k長未指定メッセージ = "Please set at least one kmer length";
 
         /// <summary>
         /// 項目区切り
@@ -228,7 +173,7 @@ namespace Tsumiki.Models.Foundation
                 {
                     if (!File.Exists(l_パス))
                     {
-                        throw new ArgumentException($"Read1's path {l_パス} is not found");
+                        throw new ArgumentException(Messages.Get_文言(メッセージID.引数_ファイルがない, Consts.引数キー.リード1のパス, l_パス));
                     }
                 }
 
@@ -250,7 +195,7 @@ namespace Tsumiki.Models.Foundation
                 {
                     if (!File.Exists(l_パス))
                     {
-                        throw new ArgumentException($"Read2's path {l_パス} is not found");
+                        throw new ArgumentException(Messages.Get_文言(メッセージID.引数_ファイルがない, Consts.引数キー.リード2のパス, l_パス));
                     }
                 }
 
@@ -272,7 +217,7 @@ namespace Tsumiki.Models.Foundation
                 {
                     if (!File.Exists(l_パス))
                     {
-                        throw new ArgumentException($"Long read's path {l_パス} is not found");
+                        throw new ArgumentException(Messages.Get_文言(メッセージID.引数_ファイルがない, Consts.引数キー.ロングリードのパス, l_パス));
                     }
                 }
 
@@ -298,7 +243,7 @@ namespace Tsumiki.Models.Foundation
                 {
                     if (!File.Exists(l_パス))
                     {
-                        throw new ArgumentException($"Single-end read's path {l_パス} is not found");
+                        throw new ArgumentException(Messages.Get_文言(メッセージID.引数_ファイルがない, Consts.引数キー.シングルのパス, l_パス));
                     }
                 }
 
@@ -352,7 +297,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value <= 0)
                 {
-                    throw new ArgumentException(C_k長の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.k長));
                 }
 
                 this._k長 = value;
@@ -380,12 +325,12 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value <= 0)
                 {
-                    throw new ArgumentException(C_訂正k長の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.エラー訂正k長));
                 }
 
                 if (value % 2 == 0)
                 {
-                    throw new ArgumentException(C_訂正k長の奇数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_奇数, Consts.引数キー.エラー訂正k長));
                 }
 
                 this._エラー訂正k長 = value;
@@ -413,7 +358,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value <= 0UL)
                 {
-                    throw new ArgumentException(C_kmer閾値の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.kmerカットオフ));
                 }
 
                 this._kmerカットオフ = value;
@@ -436,7 +381,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (!Consts.許容Phredオフセット.Contains(value))
                 {
-                    throw new ArgumentException($"Phred value is must {string.Join(C_選択肢区切り, Consts.許容Phredオフセット)}");
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_選択肢, Consts.引数キー.Phredオフセット, value, string.Join(C_項目区切り, Consts.許容Phredオフセット)));
                 }
 
                 this._Phredオフセット = value;
@@ -560,7 +505,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value <= 0)
                 {
-                    throw new ArgumentException(C_スレッド数の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.スレッド数));
                 }
 
                 this._スレッド数 = value;
@@ -577,7 +522,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value is <= 0M or > 1M)
                 {
-                    throw new ArgumentException(C_ペア結合閾値の範囲制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_割合, Consts.引数キー.ペア結合閾値));
                 }
 
                 this._ペア結合閾値 = value;
@@ -594,7 +539,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value <= 0UL)
                 {
-                    throw new ArgumentException(C_ペア支持数の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.ペア支持数閾値));
                 }
 
                 this._ペア支持数閾値 = value;
@@ -611,7 +556,7 @@ namespace Tsumiki.Models.Foundation
             {
                 if (value < 0)
                 {
-                    throw new ArgumentException(C_目標深度の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_0以上, Consts.引数キー.目標深度));
                 }
 
                 this._目標深度 = value;
@@ -720,19 +665,19 @@ namespace Tsumiki.Models.Foundation
             var l_一覧 = p_k長一覧.Distinct().OrderBy(x => x).ToList();
             if (l_一覧.Count == 0)
             {
-                throw new ArgumentException(C_k長未指定メッセージ);
+                throw new ArgumentException(Messages.Get_文言(メッセージID.引数_値がない, Consts.引数キー.k長));
             }
 
             foreach (var l_k長 in l_一覧)
             {
                 if (l_k長 <= 0)
                 {
-                    throw new ArgumentException(C_k長の正数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_正の整数, Consts.引数キー.k長));
                 }
 
                 if (l_k長 % 2 == 0)
                 {
-                    throw new ArgumentException(C_k長の奇数制約メッセージ);
+                    throw new ArgumentException(Messages.Get_文言(メッセージID.引数_奇数, Consts.引数キー.k長));
                 }
             }
 

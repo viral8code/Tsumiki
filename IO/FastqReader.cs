@@ -68,22 +68,14 @@ namespace Tsumiki.IO
         /// <returns></returns>
         public リードデータ Get_次のリード_軽量()
         {
-            try
+            var (l_ID, l_配列, l_クオリティ) = this.Get_次のレコード();
+            return new リードデータ()
             {
-                var (l_ID, l_配列, l_クオリティ) = this.Get_次のレコード();
-                return new リードデータ()
-                {
-                    A_ID = l_ID,
-                    A_塩基列 = Util.V_変換_塩基列(l_配列),
-                    A_生リード = l_配列,
-                    A_クオリティ = l_クオリティ,
-                };
-            }
-            catch (Exception l_例外)
-            {
-                Logger.V_出力_警告(Logger.Get_メソッド名(), l_例外);
-                throw;
-            }
+                A_ID = l_ID,
+                A_塩基列 = Util.V_変換_塩基列(l_配列),
+                A_生リード = l_配列,
+                A_クオリティ = l_クオリティ,
+            };
         }
 
         /// <summary>
@@ -98,6 +90,21 @@ namespace Tsumiki.IO
             var l_クオリティ = this.Get_次の行();
             this.V_検査(l_ID, l_配列, l_クオリティ);
             return (l_ID, l_配列, l_クオリティ);
+        }
+
+        /// <summary>
+        /// 最初の 1 行 (前にある空行は読み飛ばす) を読み込んで返す
+        /// </summary>
+        /// <returns>最初の行、中身が無ければ null</returns>
+        public string? Get_最初の行()
+        {
+            var l_行 = this.Get_次の行_生();
+            while (l_行 is not null && string.IsNullOrWhiteSpace(l_行))
+            {
+                l_行 = this.Get_次の行_生();
+            }
+
+            return l_行;
         }
 
         #endregion

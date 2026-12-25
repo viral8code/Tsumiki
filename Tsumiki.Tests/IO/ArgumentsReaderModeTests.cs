@@ -22,16 +22,6 @@ namespace Tsumiki.Tests.IO
         private const string C_項目_41 = "41";
 
         /// <summary>
-        /// 項目 odd number
-        /// </summary>
-        private const string C_項目_odd_number = "odd number";
-
-        /// <summary>
-        /// 知らない引数で止めるメッセージの頭
-        /// </summary>
-        private const string C_知らない引数のメッセージの頭 = "Unknown argument: ";
-
-        /// <summary>
         /// ファイル名 0 5
         /// </summary>
         private const string C_ファイル名_0_5 = "0.5";
@@ -119,7 +109,7 @@ namespace Tsumiki.Tests.IO
         {
             var l_例外 = Assert.Throws<ArgumentException>(() => ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス, ..p_引数.Split(' ')]));
             var l_キー = p_引数.Split(' ')[0];
-            Assert.Equal(C_知らない引数のメッセージの頭 + l_キー, l_例外.Message);
+            Assert.Equal(Messages.Get_文言(メッセージID.引数_知らない引数, l_キー), l_例外.Message);
             Assert.DoesNotContain(HelpText.Get_ヘルプ().Split('\n'), x => x.StartsWith(l_キー + ' ', StringComparison.Ordinal));
         }
 
@@ -134,7 +124,7 @@ namespace Tsumiki.Tests.IO
         public void V_偶数のkは受け付けない(string p_引数)
         {
             var l_例外 = Assert.Throws<ArgumentException>(() => ArgumentsReader.Get_実行時引数([Consts.引数キー.リード1のパス, this._ダミーリードパス, ..p_引数.Split(' ')]));
-            Assert.Contains(C_項目_odd_number, l_例外.Message, StringComparison.Ordinal);
+            Assert.Equal(Messages.Get_文言(メッセージID.引数_奇数, p_引数.Split(' ')[0]), l_例外.Message);
         }
 
         /// <summary>

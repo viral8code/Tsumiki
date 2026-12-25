@@ -13,6 +13,7 @@
 - [動作環境](#動作環境)
 - [インストール](#インストール)
 - [クイックスタート](#クイックスタート)
+- [結果の見方](#結果の見方)
 - [ベンチマーク](#ベンチマーク)
 - [入力](#入力)
 - [よく使うオプション](#よく使うオプション)
@@ -25,12 +26,35 @@
 
 - Windows (x64)
 - Linux (x64)：Ubuntu 24.04 で動作を確認しています。Release で配っている実行ファイルは glibc 2.34 以上が必要です (Ubuntu 22.04・Debian 12・RHEL 9 以降)
-- ビルドには [.NET 11 SDK](https://dotnet.microsoft.com/download) が必要です
-- Linux (arm64) / macOS は現時点で未検証です
+- Linux (arm64) / macOS：Release で実行ファイルを配っていますが、動作は確認していません
+
+時間とメモリの目安として、2.8 Mb の細菌のペアエンド (深度 53 倍) を 4 コアの Linux で組むと、約 4 分、メモリは最大 1.4 GiB でした。下のベンチマークで最も大きい 5.7 Mb の細菌 (深度 113 倍) も、`-maxmem 8G` で組めています。
 
 ## インストール
 
-ソースからビルドします。
+### 実行ファイルを使う
+
+1. [Releases](https://github.com/viral8code/Tsumiki/releases/latest) から、OS に合うファイルをダウンロードします (Windows は `win-x64.zip`、Linux は `linux-x64.tar.gz` で終わるもの)
+2. 展開します。中身は実行ファイル 1 つで、.NET のインストールは要りません
+3. 展開したフォルダで、次のコマンドを実行します。ヘルプが表示されれば準備完了です
+
+Windows (PowerShell):
+
+```powershell
+.\Tsumiki.exe -h
+```
+
+Linux / macOS:
+
+```bash
+./Tsumiki -h
+```
+
+このあとの例は Windows の書き方です。Linux と macOS では、`.\Tsumiki.exe` を `./Tsumiki` に読み替えてください。
+
+### ソースからビルドする
+
+[.NET 11 SDK](https://dotnet.microsoft.com/download) と、C++ のツールチェーンが必要です。Windows では Visual Studio の「C++ によるデスクトップ開発」ワークロード、Ubuntu / Debian では `clang` と `zlib1g-dev` を入れてください。
 
 ```bash
 git clone https://github.com/viral8code/Tsumiki.git
@@ -40,47 +64,51 @@ git clone https://github.com/viral8code/Tsumiki.git
 cd Tsumiki
 ```
 
-単体の実行ファイル (Native AOT) を作る場合は、Visual Studio の「C++ によるデスクトップ開発」ワークロードが必要です。
+`-r` には OS に合わせて `win-x64` か `linux-x64` を指定します。
 
 ```bash
-dotnet publish Tsumiki.csproj -c Release -o publish
+dotnet publish Tsumiki.csproj -c Release -r win-x64 -o publish
 ```
 
-C++ ツールチェーンがない場合は、Native AOT を無効にしてビルドします。この場合は `Tsumiki.exe` の実行に .NET 11 ランタイムが必要です。
+C++ のツールチェーンがない場合は、`-p:PublishAot=false` を付けるとビルドできます。この場合は、実行に .NET 11 ランタイムが必要です。
 
 ```bash
 dotnet publish Tsumiki.csproj -c Release -p:PublishAot=false -o publish
-```
-
-ヘルプが表示されればインストール完了です。
-
-```bash
-publish/Tsumiki.exe -h
 ```
 
 ## クイックスタート
 
 ペアエンドリード:
 
-```bash
-Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -t out
+```powershell
+.\Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -t out
 ```
 
 シングルエンドリード:
 
-```bash
-Tsumiki.exe -1 reads.fastq.gz -t out
+```powershell
+.\Tsumiki.exe -1 reads.fastq.gz -t out
 ```
 
 スレッド数・メモリ・k を指定する例:
 
-```bash
-Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -k 31,51,71 -th 16 -mem 4G -t out
+```powershell
+.\Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -k 31,51,71 -th 16 -mem 4G -t out
 ```
 
 完了すると `out/assembly.fasta` が最終的なアセンブリです。
+出力先の `out` がすでにあると、結果が混ざらないように実行を中止します。別の名前を指定するか、`-rs` で[途中から再実行](docs/outputs.md#途中から再実行する)してください。
 
 既定では前処理・エラー訂正・multi-k・局所ギャップ充填・ポリッシュなど主要な処理がすべて有効になっているため、通常は入力と出力先を指定するだけで十分です。
+
+## 結果の見方
+
+終わると、画面の最後にまとめが出ます。まず次の点を確かめてください。
+
+- **合計の長さ**: 近い種のゲノムの大きさに近いか。大きく外れるときは、別の菌の混入か、リードの不足が考えられます
+- **本数と N50**: N50 は、長い順に足していって全体の半分に届いたときの配列の長さです。ショートリードだけでは、同じ配列が何度も出てくる所で切れるので、染色体が 1 本に繋がらないのがふつうです
+- **繋ぎ間違いの見込み**: 離れた所どうしを誤って繋いだ箇所の数の推定です。どこが疑わしいかは `assembly.junctions.tsv` にあり、疑わしい所で切った配列が `assembly.safe.fasta` です
+- **「未達」や「完全長ではない」**: 染色体とプラスミドがどれも 1 本で閉じたかを調べた結果で、組み立ての失敗ではありません ([段階の意味](docs/outputs.md#完全長までの段階))
 
 ## ベンチマーク
 
@@ -99,14 +127,14 @@ Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -k 31,51,71 -th 16 -mem 4G
 | C. lari ATCC 35221 | NextSeq 2000 | 0 | 1 | 98.76% | 212,164 | 212,164 | 25 | 1,495,858 | 100x | 29.8 | 1 |
 | E. coli ATCC 25922 | NextSeq 2000 | 0 | 0 | 98.99% | 349,092 | 349,092 | 72 | 5,162,513 | 100x | 50.4 | 5 |
 | K. pneumoniae KPC2 | NextSeq 2000 | 0 | 0 | 98.69% | 299,426 | 299,426 | 68 | 5,591,868 | 100x | 57.1 | 4 |
-| K. variicola AJ292 | NextSeq 2000 | 0 | 0 | 99.27% | 1,464,707 | 1,464,815 | 25 | 5,410,886 | 100x | 57.6 | 1 |
+| K. variicola AJ292 | NextSeq 2000 | 0 | 0 | 99.27% | 1,464,707 | 1,464,815 | 25 | 5,410,862 | 100x | 57.6 | 1 |
 | L. monocytogenes ATCC BAA-679 | NextSeq 2000 | 0 | 0 | 99.05% | 584,068 | 584,068 | 12 | 2,917,738 | 100x | 38.0 | 1 |
 | L. welshimeri ATCC 35897 | NextSeq 2000 | 0 | 0 | 98.97% | 1,417,931 | 1,417,931 | 10 | 2,785,421 | 55x | 36.4 | 1 |
 | S. enterica ATCC 10708 | NextSeq 2000 | 0 | 0 | 98.66% | 224,511 | 224,511 | 52 | 4,739,765 | 100x | 52.2 | 2 |
 | V. parahaemolyticus ATCC 17802 | NextSeq 2000 | 0 | 0 | 98.59% | 521,268 | 521,268 | 46 | 5,076,605 | 100x | 45.3 | 2 |
-| M. tuberculosis mc26030 | NextSeq 500 | 2 | 0 | 97.75% | 74,714 | 74,929 | 140 | 4,310,389 | 100x | 65.6 | 1 |
-| S. dysgalactiae STG643 | NextSeq 500 | 1 | 0 | 94.47% | 44,156 | 44,156 | 139 | 2,084,675 | 100x | 39.5 | 1 |
-| S. pyogenes EMM113 | NextSeq 500 | 0 | 0 | 97.50% | 101,998 | 102,098 | 46 | 1,750,009 | 100x | 38.3 | 1 |
+| M. tuberculosis mc26030 | NextSeq 500 | 2 | 0 | 97.76% | 74,695 | 74,929 | 141 | 4,310,164 | 100x | 65.6 | 1 |
+| S. dysgalactiae STG643 | NextSeq 500 | 1 | 0 | 94.47% | 44,156 | 44,156 | 139 | 2,084,735 | 100x | 39.5 | 1 |
+| S. pyogenes EMM113 | NextSeq 500 | 0 | 0 | 97.51% | 102,113 | 102,113 | 46 | 1,749,779 | 100x | 38.3 | 1 |
 
 リード長は、MiSeq が 2×251 bp、NextSeq 2000 と NextSeq 500 が 2×151 bp です。
 
@@ -121,7 +149,7 @@ Tsumiki.exe -1 reads_R1.fastq.gz -2 reads_R2.fastq.gz -k 31,51,71 -th 16 -mem 4G
 
 ## よく使うオプション
 
-全オプションと、同時に指定できない組み合わせは [docs/options.md](docs/options.md) にあります。`Tsumiki.exe -h` でも確認できます。
+全オプションと、同時に指定できない組み合わせは [docs/options.md](docs/options.md) にあります。`-h` でも確認できます。
 
 | オプション | 説明 | 既定値 |
 |---|---|---|

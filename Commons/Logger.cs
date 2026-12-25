@@ -1,5 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using Tsumiki.Models.Foundation;
+﻿using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Commons
 {
@@ -9,11 +8,6 @@ namespace Tsumiki.Commons
     internal class Logger
     {
         #region 定数
-
-        /// <summary>
-        /// CallerMemberName が置換する既定値
-        /// </summary>
-        private const string C_呼び出し元の既定値 = "";
 
         /// <summary>
         /// 控えの上限
@@ -33,6 +27,11 @@ namespace Tsumiki.Commons
         /// 全量を残す書き出し先、まだ開いていなければ null
         /// </summary>
         private static StreamWriter? _ファイル;
+
+        /// <summary>
+        /// 全量を残すファイルのパス、まだ開いていなければ null
+        /// </summary>
+        private static string? _ファイルのパス;
 
         /// <summary>
         /// 一時ディレクトリを作る前に出た行の控え
@@ -58,16 +57,6 @@ namespace Tsumiki.Commons
         #region 公開メソッド
 
         /// <summary>
-        /// 呼び出し元のメソッド名を返す
-        /// </summary>
-        /// <param name="p_メソッド名">呼び出し元のメソッド名、コンパイラが埋める</param>
-        /// <returns>呼び出し元のメソッド名</returns>
-        public static string Get_メソッド名([CallerMemberName] string p_メソッド名 = C_呼び出し元の既定値)
-        {
-            return p_メソッド名;
-        }
-
-        /// <summary>
         /// 以降の出力をファイルにも残す
         /// </summary>
         /// <param name="p_一時ディレクトリ"></param>
@@ -80,7 +69,8 @@ namespace Tsumiki.Commons
                     return;
                 }
 
-                _ファイル = new StreamWriter(Path.Combine(p_一時ディレクトリ, Consts.ログファイル名), append: true)
+                _ファイルのパス = Path.Combine(p_一時ディレクトリ, Consts.ログファイル名);
+                _ファイル = new StreamWriter(_ファイルのパス, append: true)
                 {
                     AutoFlush = true,
                 };
@@ -140,29 +130,31 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
-        /// 警告を出力する
+        /// 止まった理由を画面へ 1 行で出し、例外の全文はファイルへ残す
         /// </summary>
-        /// <param name="p_メソッド名">警告を出した場所</param>
-        /// <param name="p_例外">警告の元になった例外</param>
-        public static void V_出力_警告(string p_メソッド名, Exception p_例外)
+        /// <param name="p_理由">画面に出す理由の行</param>
+        /// <param name="p_例外">止まった元の例外</param>
+        /// <param name="p_Is想定内">入力や使い方の誤りのように、理由の行だけで直せるもの</param>
+        public static void V_出力_停止(string p_理由, Exception p_例外, bool p_Is想定内)
         {
-            V_出力_標準エラー(メッセージID.例外を無視_見出し);
-            V_出力_標準エラー(メッセージID.例外を無視_メソッド, p_メソッド名);
-            var l_内容 = p_例外.ToString();
-            V_書き出し(l_内容, l_内容, p_Is標準エラー: true);
-        }
+            V_書き出し(p_理由, p_理由, p_Is標準エラー: true);
+            var l_全文 = p_例外.ToString();
+            lock (_錠)
+            {
+                if (_ファイル is { } l_ファイル)
+                {
+                    l_ファイル.WriteLine(l_全文);
+                }
+            }
 
-        /// <summary>
-        /// エラーを出力する
-        /// </summary>
-        /// <param name="p_メソッド名">エラーを出した場所</param>
-        /// <param name="p_例外">エラーの元になった例外</param>
-        public static void V_出力_エラー(string p_メソッド名, Exception p_例外)
-        {
-            V_出力_標準エラー(メッセージID.停止_見出し);
-            V_出力_標準エラー(メッセージID.停止_メソッド, p_メソッド名);
-            var l_内容 = p_例外.ToString();
-            V_書き出し(l_内容, l_内容, p_Is標準エラー: true);
+            if (_ファイルのパス is { } l_パス)
+            {
+                V_出力_標準エラー(メッセージID.停止_記録, l_パス);
+            }
+            else if (!p_Is想定内)
+            {
+                V_書き出し(l_全文, l_全文, p_Is標準エラー: true);
+            }
         }
 
         /// <summary>
@@ -190,6 +182,7 @@ namespace Tsumiki.Commons
             {
                 _ファイル?.Dispose();
                 _ファイル = null;
+                _ファイルのパス = null;
             }
         }
 
@@ -258,7 +251,7 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         private static ログ水準 Get_水準(string p_行)
         {
-            return p_行.StartsWith(Consts.ログ目印.詳細, StringComparison.Ordinal) ? ログ水準.詳細 : p_行.StartsWith(Consts.ログ目印.完全性, StringComparison.Ordinal) || p_行.StartsWith(Consts.ログ目印.レポート, StringComparison.Ordinal) ? ログ水準.最小 : ログ水準.標準;
+            return p_行.StartsWith(Consts.ログ目印.詳細, StringComparison.Ordinal) ? ログ水準.詳細 : p_行.StartsWith(Consts.ログ目印.結果, StringComparison.Ordinal) ? ログ水準.最小 : ログ水準.標準;
         }
 
         #endregion

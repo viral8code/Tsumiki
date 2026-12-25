@@ -81,12 +81,12 @@ namespace Tsumiki.IO
             List<string> l_指摘 = [];
             if (l_最小Q < 0 || l_最大Q > C_現実的なQ上限)
             {
-                l_指摘.Add($"observed quality ASCII range [{p_標本.A_最小ASCII}, {p_標本.A_最大ASCII}] decodes to Q[{l_最小Q}, {l_最大Q}] under Phred{p_有効オフセット}, which is implausible for real sequencing data (negative or > {C_現実的なQ上限}). This data may actually be Phred{l_別のオフセット} -- consider re-running with -p {l_別のオフセット} if so.");
+                l_指摘.Add(Messages.Get_文言(メッセージID.Phred_範囲が不自然, p_有効オフセット, l_最小Q, l_最大Q, l_別のオフセット, Consts.引数キー.Phredオフセット));
             }
 
             if (p_標本.A_Is一様)
             {
-                l_指摘.Add($"quality is completely uniform (every sampled base is ASCII {p_標本.A_最小ASCII}) across {p_標本.A_標本リード数} sampled read(s) -- this is unusual for real sequencer output and may indicate a placeholder/binned quality scheme rather than a genuine Phred offset mismatch.");
+                l_指摘.Add(Messages.Get_文言(メッセージID.Phred_品質が一様));
             }
 
             return l_指摘.Count == 0 ? null : string.Join(C_空白, l_指摘);

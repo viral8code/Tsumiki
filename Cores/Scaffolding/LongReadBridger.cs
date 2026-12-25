@@ -1606,7 +1606,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                 return l_結果;
             });
-            foreach (var (l_橋, l_区間) in l_取り出し.SelectMany(x => x))
+            foreach (var (l_橋, l_区間) in l_取り出し.AsSequential().SelectMany(static x => x))
             {
                 if (l_区間群[l_橋].Count < C_区間の数の上限)
                 {

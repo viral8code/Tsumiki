@@ -1,4 +1,6 @@
 ﻿using System.Globalization;
+using System.Reflection;
+using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Commons
 {
@@ -10,6 +12,16 @@ namespace Tsumiki.Commons
         #region 定数
 
         /// <summary>
+        /// ビルドが記録した版の、コミットの前の印
+        /// </summary>
+        private const char C_コミットの前の印 = '+';
+
+        /// <summary>
+        /// 版の表示に足すコミットの桁数
+        /// </summary>
+        private const int C_表示するコミットの桁 = 7;
+
+        /// <summary>
         /// メモリサイズの単位 G
         /// </summary>
         private const string C_メモリ単位_G = "G";
@@ -18,11 +30,6 @@ namespace Tsumiki.Commons
         /// メモリサイズの単位 T
         /// </summary>
         private const string C_メモリ単位_T = "T";
-
-        /// <summary>
-        /// メモリサイズ未指定メッセージ
-        /// </summary>
-        private const string C_メモリサイズ未指定メッセージ = "Memory size must not be empty (e.g. 2G, 512M, 1024)";
 
         /// <summary>
         /// メモリサイズの単位 K
@@ -45,6 +52,26 @@ namespace Tsumiki.Commons
         public static string Get_バージョン()
         {
             return typeof(Util).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
+        }
+
+        /// <summary>
+        /// 画面に出す版 (ビルドしたコミットが分かれば、その頭を括弧で足す)
+        /// </summary>
+        /// <param name="p_詳しい版">ビルドが記録した版 (「版+コミット」の形、コミットが無ければ版だけ)、無ければ null</param>
+        /// <returns>版の表示</returns>
+        public static string Get_バージョン表示(string? p_詳しい版)
+        {
+            var l_位置 = p_詳しい版?.IndexOf(C_コミットの前の印) ?? -1;
+            return l_位置 < 0 ? Get_バージョン() : $"{Get_バージョン()} ({string.Concat(p_詳しい版!.Skip(l_位置 + 1).Take(C_表示するコミットの桁))})";
+        }
+
+        /// <summary>
+        /// 画面に出す、このビルドの版
+        /// </summary>
+        /// <returns>版の表示</returns>
+        public static string Get_バージョン表示()
+        {
+            return Get_バージョン表示(typeof(Util).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         }
 
         /// <summary>
@@ -285,7 +312,7 @@ namespace Tsumiki.Commons
         {
             if (string.IsNullOrWhiteSpace(p_表記))
             {
-                throw new ArgumentException(C_メモリサイズ未指定メッセージ);
+                throw new ArgumentException(Messages.Get_文言(メッセージID.引数_容量, p_表記));
             }
 
             var l_本体 = p_表記.Trim();
@@ -319,11 +346,11 @@ namespace Tsumiki.Commons
 
             if (!double.TryParse(l_本体, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var l_数値) || l_数値 <= 0D)
             {
-                throw new ArgumentException($"Could not read '{p_表記}' as a memory size (e.g. 2G, 512M, 1024)");
+                throw new ArgumentException(Messages.Get_文言(メッセージID.引数_容量, p_表記));
             }
 
             var l_バイト数 = (long)(l_数値 * l_倍率);
-            return l_バイト数 <= 0L ? throw new ArgumentException($"Memory size '{p_表記}' is too small") : l_バイト数;
+            return l_バイト数 <= 0L ? throw new ArgumentException(Messages.Get_文言(メッセージID.引数_容量, p_表記)) : l_バイト数;
         }
 
         /// <summary>

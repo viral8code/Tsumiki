@@ -37,6 +37,20 @@ namespace Tsumiki.Tests.Common
             Assert.Equal(l_書いた版, Util.Get_バージョン());
         }
 
+        /// <summary>
+        /// 画面の版には、ビルドが記録したコミットの頭 7 桁を足し、無ければ版だけにする
+        /// </summary>
+        /// <param name="p_詳しい版">ビルドが記録した版</param>
+        /// <param name="p_足す分">版のあとに続くはずの文字</param>
+        [Theory]
+        [InlineData("1.2.3+0123456789abcdef", " (0123456)")]
+        [InlineData("1.2.3", "")]
+        [InlineData(null, "")]
+        public void V_コミットが分かれば版に足す(string? p_詳しい版, string p_足す分)
+        {
+            Assert.Equal(Util.Get_バージョン() + p_足す分, Util.Get_バージョン表示(p_詳しい版));
+        }
+
         #endregion
 
         #region 内部メソッド
