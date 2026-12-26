@@ -611,23 +611,29 @@ namespace Tsumiki.Cores.Pipeline
 
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
             V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0, l_長さ不明の番号);
-            V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
             using (new StageTimer("final-gfa"))
             {
                 FinalGfaWriter.V_出力(l_最終パス, Path.Combine(p_一時ディレクトリ, Consts.最終の配列のGFAファイル名));
             }
 
-            var l_繋ぎ間違いの見込み = Get_繋ぎ間違いの見込み(p_原入力, p_一時ディレクトリ, l_最終パス);
+            var l_継ぎ目の評価群 = Get_継ぎ目の評価群(p_原入力, p_一時ディレクトリ, l_最終パス);
             var l_閉鎖検証 = V_検証_環状閉鎖(p_原入力, l_最終パス);
             var l_支持検査 = V_検査_リード支持(p_原入力, l_最終パス);
             p_結果 = p_結果 with
             {
                 A_整合性検査 = Get_最終整合性(p_原入力, p_結果.A_k長, l_最終パス, p_一時ディレクトリ)
             };
+            V_分ける_短い配列(l_最終パス, p_一時ディレクトリ);
+            V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
+            if (l_継ぎ目の評価群 is not null)
+            {
+                JunctionRiskEvaluator.V_書き出し_切った配列(l_最終パス, l_継ぎ目の評価群, Path.Combine(p_一時ディレクトリ, Consts.安全版ファイル名));
+            }
+
             V_記録_出所(p_原入力, p_結果, l_最終パス, p_一時ディレクトリ, p_処理済み設定);
             V_出力_最終統計(p_一時ディレクトリ, l_最終パス);
             V_出力_完全性レポート(p_結果, p_原入力, l_最終パス, l_ポリッシュ統計, l_閉鎖検証, l_支持検査, p_一時ディレクトリ);
-            return V_出力_まとめ(l_最終パス, l_繋ぎ間違いの見込み);
+            return V_出力_まとめ(l_最終パス, l_継ぎ目の評価群?.Sum(static x => x.A_誤りの確率));
         }
 
         #endregion
@@ -1960,23 +1966,33 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// 最終成果物の継ぎ目ごとに、繋ぐ相手を誤っている確率を出し、確率の高い継ぎ目で切った安全版も書き出す
+        /// 最終成果物の継ぎ目ごとに、繋ぐ相手を誤っている確率を出す
         /// </summary>
-        /// <param name="p_引数">実行時引数</param>
+        /// <param name="p_引数">間引いたあと、前処理と訂正の前のリードを保持した設定</param>
         /// <param name="p_一時ディレクトリ">成果物の出力先</param>
         /// <param name="p_最終パス">評価する最終成果物パス</param>
-        /// <returns>継ぎ目ごとの確率の合計、評価できなければ null</returns>
-        private static double? Get_繋ぎ間違いの見込み(Parameters p_引数, string p_一時ディレクトリ, string p_最終パス)
+        /// <returns>継ぎ目ごとの評価、評価できなければ null</returns>
+        private static IReadOnlyList<継ぎ目の評価>? Get_継ぎ目の評価群(Parameters p_引数, string p_一時ディレクトリ, string p_最終パス)
         {
             Logger.V_出力_空行();
             var l_評価群 = JunctionRiskEvaluator.Get_評価結果(p_最終パス, p_引数.A_ライブラリ群, Path.Combine(p_一時ディレクトリ, Consts.継ぎ目ファイル名), p_引数.A_継ぎ目モデル);
-            if (l_評価群 is not null)
-            {
-                JunctionRiskEvaluator.V_書き出し_切った配列(p_最終パス, l_評価群, Path.Combine(p_一時ディレクトリ, Consts.安全版ファイル名));
-            }
-
             Logger.V_出力_タイムスタンプ();
-            return l_評価群?.Sum(static x => x.A_誤りの確率);
+            return l_評価群;
+        }
+
+        /// <summary>
+        /// 検査を終えた最終の配列から、短い配列を別のファイルに分ける
+        /// </summary>
+        /// <param name="p_最終パス">最終成果物</param>
+        /// <param name="p_一時ディレクトリ">成果物の出力先</param>
+        private static void V_分ける_短い配列(string p_最終パス, string p_一時ディレクトリ)
+        {
+            using var l_計測 = new StageTimer("short-split");
+            var (l_本数, l_総延長) = ShortSequenceSplitter.V_分ける(p_最終パス, Path.Combine(p_一時ディレクトリ, Consts.短い配列ファイル名));
+            if (l_本数 > 0)
+            {
+                Logger.V_出力(メッセージID.短い配列を分けた, l_本数, l_総延長, ShortSequenceSplitter.C_残す最短長, Consts.短い配列ファイル名);
+            }
         }
 
         /// <summary>

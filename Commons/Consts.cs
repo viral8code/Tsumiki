@@ -198,6 +198,11 @@
         public const string 安全版ファイル名 = "assembly.safe.fasta";
 
         /// <summary>
+        /// 最終の配列から分けた、短い配列のファイル名
+        /// </summary>
+        public const string 短い配列ファイル名 = "assembly.short.fasta";
+
+        /// <summary>
         /// 実行中に出した内容を全量残すファイル
         /// </summary>
         public const string ログファイル名 = "Tsumiki.log";

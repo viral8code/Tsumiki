@@ -5,12 +5,13 @@
 | ファイル | 内容 |
 |---|---|
 | `assembly.fasta` | **最終的なアセンブリ結果。通常はこれを使います** |
+| `assembly.short.fasta` | `assembly.fasta` から分けた短い配列。分けるものが無ければ作られません ([短い配列](#短い配列)) |
 | `scaffolds.fasta` | 採用した結果の scaffold 配列。リードで重なりを確かめた繋ぎ目は畳み、確かめられなかった繋ぎ目は長さ不明のギャップに置き換えてあります。最後の段で配列を繋ぐ処理、端を伸ばす処理と削る処理、短い配列を除く処理、ポリッシュは、`assembly.fasta` にだけ掛かります |
 | `contigs.fasta` | contig 配列 (scaffolding 前) |
 | `unitigs.fasta` | unitig 配列 |
 | `assembly.agp` | `assembly.fasta` の構成 (AGP v2.1)。ギャップの書き方は [長さ不明のギャップ](#長さ不明のギャップ) にあります |
 | `assembly.gfa` | 採用した k の unitig のグラフ (GFA1)。[Bandage](https://rrwick.github.io/Bandage/) などで可視化できます。配列の名前と中身は `assembly.fasta` と対応しません |
-| `assembly.final.gfa` | `assembly.fasta` の配列を、端どうしの重なりで結んだグラフ (GFA1) ([最終の配列のグラフ](#最終の配列のグラフ)) |
+| `assembly.final.gfa` | `assembly.fasta` と `assembly.short.fasta` の配列を、端どうしの重なりで結んだグラフ (GFA1) ([最終の配列のグラフ](#最終の配列のグラフ)) |
 | `assembly.report.json` | 配列統計と各種検証結果 |
 | `assembly.ambiguous.tsv` | 曖昧さが残った箇所の一覧 |
 | `ambiguous.history.tsv` | 曖昧さが残った箇所の、全 k を通じた累積の履歴。やり直しで上書きされる前の判定も含みます |
@@ -40,6 +41,19 @@
 
 ショートリードだけの組み立ては反復の所で切れるので、たいていは段階 1 か 2 になります。段階が低くても、組めた配列が誤っているという意味ではありません。繋ぎ間違いの見込みは [継ぎ目の誤り確率](junctions.md) で確かめてください。
 
+## 短い配列
+
+次のどちらかに当たる配列は、`assembly.fasta` ではなく `assembly.short.fasta` に書き出します。
+
+- 200 bp 未満の配列
+- 200〜499 bp で、500 bp 以上の配列のどれかに、同じ並びのまま丸ごと含まれる配列 (逆相補も含みます)
+
+環状の配列と `N` を含む配列は、短くても `assembly.fasta` に残します。200 bp 以上の配列が 1 本も無いときは分けません。
+
+分けた配列にも、長い配列には無いゲノムの部分が入っていることがあります。深さが足りず細かく切れた組み立てでは、とくに多くなります。リードから組めた配列をすべて使いたいときは、2 つのファイルを合わせてください。
+
+検査は分ける前の配列すべてで行います。そのため `assembly.junctions.tsv`・`assembly.unsupported.tsv`・`assembly.unjoined_ends.tsv` には、`assembly.short.fasta` の配列の名前が出ることがあります。`assembly.agp` と `assembly.safe.fasta` は `assembly.fasta` の配列だけです。
+
 ## 長さ不明のギャップ
 
 推定した長さのギャップは AGP の種類 `N` と記し、リードのペアで繋がるが重なりを確かめられなかった繋ぎ目は `N` を 100 個並べて種類 `U` (長さ不明) と記します。
@@ -51,7 +65,7 @@
 
 ## 最終の配列のグラフ
 
-`assembly.final.gfa` の節は `assembly.fasta` の配列で、名前も中身も同じです。端どうしが 12〜200 bp 完全に重なる組を、重なりの長さを付けた辺で結びます。環状の配列には、自分の末尾から先頭へ戻る `0M` の辺が付きます。[Bandage](https://rrwick.github.io/Bandage/) などで開くと、繋がらなかった端がどの配列へ続きうるかを図で見られます。
+`assembly.final.gfa` の節は `assembly.fasta` と `assembly.short.fasta` の配列で、名前も中身も同じです。端どうしが 12〜200 bp 完全に重なる組を、重なりの長さを付けた辺で結びます。環状の配列には、自分の末尾から先頭へ戻る `0M` の辺が付きます。[Bandage](https://rrwick.github.io/Bandage/) などで開くと、繋がらなかった端がどの配列へ続きうるかを図で見られます。
 
 辺は、端の配列が一致することだけを示します。リードで確かめたものではないので、短い重なりには偶然の一致も混ざります。500 bp 以上の配列の端を繋がなかった理由は、次の `assembly.unjoined_ends.tsv` にあります。
 
