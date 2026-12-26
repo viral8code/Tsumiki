@@ -15,7 +15,8 @@ namespace Tsumiki.Models.Evaluation
     /// <param name="A_ギャップの較正">ギャップの組の較正 (切片、得点、低い側の深さ比、切れ端)</param>
     /// <param name="A_跨げる組の較正">組で跨げる組の較正 (切片、得点)</param>
     /// <param name="A_跨げない組の較正">組で跨げない組の較正 (切片、得点、低い側の深さ比、切れ端)</param>
-    internal sealed record 継ぎ目モデル(string A_名前, string A_出所, double[] A_得点の係数, double[] A_得点の平均, double[] A_得点の幅, double[] A_ギャップの較正, double[] A_跨げる組の較正, double[] A_跨げない組の較正)
+    /// <param name="A_水準の較正">出す確率の水準の較正 (切片、組ごとの較正のロジットに掛ける傾き、傾きは正)</param>
+    internal sealed record 継ぎ目モデル(string A_名前, string A_出所, double[] A_得点の係数, double[] A_得点の平均, double[] A_得点の幅, double[] A_ギャップの較正, double[] A_跨げる組の較正, double[] A_跨げない組の較正, double[] A_水準の較正)
     {
         #region 定数
 
@@ -38,6 +39,11 @@ namespace Tsumiki.Models.Evaluation
         /// 組で跨げる組の較正の項の数
         /// </summary>
         public const int C_跨げる組の較正の項の数 = 2;
+
+        /// <summary>
+        /// 水準の較正の項の数
+        /// </summary>
+        public const int C_水準の較正の項の数 = 2;
 
         /// <summary>
         /// 版の名前の項目
@@ -75,6 +81,11 @@ namespace Tsumiki.Models.Evaluation
         public const string C_項目_跨げない組の較正 = "nospan";
 
         /// <summary>
+        /// 水準の較正の項目 (無いファイルは <see cref="A_変えない水準"/> で読む)
+        /// </summary>
+        public const string C_項目_水準の較正 = "level";
+
+        /// <summary>
         /// 正規の本文の値の区切り
         /// </summary>
         private const char C_値の区切り = '\t';
@@ -94,6 +105,11 @@ namespace Tsumiki.Models.Evaluation
         #region プロパティ
 
         /// <summary>
+        /// 確率を変えない水準の較正 (切片 0、傾き 1)
+        /// </summary>
+        public static double[] A_変えない水準 => [0D, 1D];
+
+        /// <summary>
         /// 正規の本文 (<see cref="Get_本文"/>) の SHA-256 (16 進の小文字、注釈・空白・改行の違いに依らない)
         /// </summary>
         public string A_SHA256 => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(this.Get_本文())));
@@ -108,7 +124,7 @@ namespace Tsumiki.Models.Evaluation
         /// <returns>項目名と値</returns>
         public (string A_項目, double[] A_値)[] Get_数の項目群()
         {
-            return [(C_項目_得点の係数, this.A_得点の係数), (C_項目_得点の平均, this.A_得点の平均), (C_項目_得点の幅, this.A_得点の幅), (C_項目_ギャップの較正, this.A_ギャップの較正), (C_項目_跨げる組の較正, this.A_跨げる組の較正), (C_項目_跨げない組の較正, this.A_跨げない組の較正)];
+            return [(C_項目_得点の係数, this.A_得点の係数), (C_項目_得点の平均, this.A_得点の平均), (C_項目_得点の幅, this.A_得点の幅), (C_項目_ギャップの較正, this.A_ギャップの較正), (C_項目_跨げる組の較正, this.A_跨げる組の較正), (C_項目_跨げない組の較正, this.A_跨げない組の較正), (C_項目_水準の較正, this.A_水準の較正)];
         }
 
         /// <summary>

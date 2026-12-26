@@ -17,7 +17,7 @@
 | `assembly.unsupported.tsv` | リードによる裏付けが得られなかった区間の一覧 |
 | `assembly.junctions.tsv` | 継ぎ目ごとの、繋ぐ相手を誤っている確率 ([継ぎ目の誤り確率](junctions.md)) |
 | `assembly.unjoined_ends.tsv` | 端どうしが完全に重なるのに繋がなかった組と、500 bp 以上の配列が 2 本以上重なる端と、閉じなかった環の候補の一覧 ([繋がなかった端](#繋がなかった端)) |
-| `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの |
+| `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの。切る継ぎ目が無ければ `assembly.fasta` と同じ配列です |
 | `assembly.provenance.json` | 実行時の設定・入力ファイルのハッシュなどの記録 |
 | `stats.md` | contig・scaffold・最終の配列の統計と、検査・計測の結果を人が読む形でまとめた表 |
 | `longread_bridges.tsv` | `-long` を渡したときに、ロングリードで決めた配列の端の組の一覧 (端の名前と向き、票の数、次点の票の数、間の長さの中央値、繋ぎ方) |

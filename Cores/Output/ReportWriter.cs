@@ -1190,7 +1190,7 @@ namespace Tsumiki.Cores.Output
         {
             var l_文 = new StringBuilder();
             _ = l_文.AppendLine(string.Join('\t', C_項目_sequence, C_項目_start, C_項目_end, C_項目_repeat_length, C_項目_gap, C_項目_copy_number, C_項目_spanning_reads, C_項目_spanning_pairs, C_項目_expected_pairs, C_項目_pair_ratio, C_項目_discordant_anchors, C_項目_discordant_fraction, C_項目_clipped, C_項目_left_depth_ratio, C_項目_right_depth_ratio, C_項目_class, C_項目_misjoin_probability));
-            foreach (var (l_候補, l_組, l_確率) in p_評価群)
+            foreach (var (l_候補, l_組, l_確率, _) in p_評価群)
             {
                 _ = l_文.AppendLine(string.Join('\t', l_候補.A_配列名, l_候補.A_開始, l_候補.A_終了, l_候補.A_反復長, l_候補.A_Isギャップ ? 1 : 0, Get_数値(l_候補.A_コピー数), l_候補.A_跨ぐ読み, l_候補.A_跨ぐ組, Get_数値(l_候補.A_期待の組), Get_数値(l_候補.A_組の比), l_候補.A_外れ錨, Get_数値(l_候補.A_外れ割合), Get_数値(l_候補.A_切れ端), Get_数値(l_候補.A_左の深さ比), Get_数値(l_候補.A_右の深さ比), Get_組コード(l_組), l_確率.ToString(C_ファイル名_0, CultureInfo.InvariantCulture)));
             }

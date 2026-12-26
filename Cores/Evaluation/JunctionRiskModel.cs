@@ -37,7 +37,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <summary>
         /// 組み込みのモデルの版の名前
         /// </summary>
-        private const string C_既定の名前 = "tsumiki-junction-v1";
+        private const string C_既定の名前 = "tsumiki-junction-v2";
 
         /// <summary>
         /// 得点の説明変数ごとの係数 (切片、log 反復長、コピー数、log 跨ぐ読み、log 跨ぐ組、log 期待の組、組の比、期待なし、外れ割合、log 外れ錨、切れ端、低い側の深さ比、ギャップ)
@@ -111,6 +111,11 @@ namespace Tsumiki.Cores.Evaluation
         /// </summary>
         private static readonly double[] C_跨げない組の較正 = [0.3030979086174536D, 0.928841530928149D, -2.7693864888039D, 2.177682353092452D];
 
+        /// <summary>
+        /// 出す確率の水準の較正 (切片、傾き)
+        /// </summary>
+        private static readonly double[] C_水準の較正 = [-3.410939577880268D, 0.4089522281506502D];
+
         #endregion
 
         #region プロパティ
@@ -118,7 +123,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <summary>
         /// 組み込みのモデル (検証データで合わせた既定の係数、雛形は <c>Cores/Evaluation/JunctionRiskModel.tsv</c>)
         /// </summary>
-        public static 継ぎ目モデル A_既定 { get; } = new(C_既定の名前, 継ぎ目モデル.C_組み込みの出所, C_得点の係数, C_得点の平均, C_得点の幅, C_ギャップの較正, C_跨げる組の較正, C_跨げない組の較正);
+        public static 継ぎ目モデル A_既定 { get; } = new(C_既定の名前, 継ぎ目モデル.C_組み込みの出所, C_得点の係数, C_得点の平均, C_得点の幅, C_ギャップの較正, C_跨げる組の較正, C_跨げない組の較正, C_水準の較正);
 
         #endregion
 
@@ -145,7 +150,8 @@ namespace Tsumiki.Cores.Evaluation
                 継ぎ目の組.組で跨げる => l_跨げる[0] + (l_跨げる[1] * l_得点),
                 _ => l_跨げない[0] + (l_跨げない[1] * l_得点) + (l_跨げない[2] * l_深さ) + (l_跨げない[3] * l_切れ端),
             };
-            return new 継ぎ目の評価(p_候補, l_組, Get_シグモイド(l_線形和));
+            var l_水準 = p_モデル.A_水準の較正;
+            return new 継ぎ目の評価(p_候補, l_組, Get_シグモイド(l_水準[0] + (l_水準[1] * l_線形和)), Get_シグモイド(l_線形和));
         }
 
         /// <summary>

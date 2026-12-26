@@ -25,7 +25,7 @@ namespace Tsumiki.Tests.IO
         /// <summary>
         /// 組み込みのモデルの版の名前
         /// </summary>
-        private const string C_組み込みの名前 = "tsumiki-junction-v1";
+        private const string C_組み込みの名前 = "tsumiki-junction-v2";
 
         /// <summary>
         /// テストで渡す出所
@@ -112,8 +112,8 @@ namespace Tsumiki.Tests.IO
             Assert.Equal(C_組み込みの名前, l_モデル.A_名前);
             Assert.Equal(継ぎ目モデル.C_組み込みの出所, l_モデル.A_出所);
             Assert.Equal(64, l_モデル.A_SHA256.Length);
-            int[] l_期待する数 = [13, 13, 13, 4, 2, 4];
-            int[] l_数 = [l_モデル.A_得点の係数.Length, l_モデル.A_得点の平均.Length, l_モデル.A_得点の幅.Length, l_モデル.A_ギャップの較正.Length, l_モデル.A_跨げる組の較正.Length, l_モデル.A_跨げない組の較正.Length];
+            int[] l_期待する数 = [13, 13, 13, 4, 2, 4, 2];
+            int[] l_数 = [l_モデル.A_得点の係数.Length, l_モデル.A_得点の平均.Length, l_モデル.A_得点の幅.Length, l_モデル.A_ギャップの較正.Length, l_モデル.A_跨げる組の較正.Length, l_モデル.A_跨げない組の較正.Length, l_モデル.A_水準の較正.Length];
             Assert.Equal(l_期待する数, l_数);
             Assert.Equal(-4.352129400596203D, l_モデル.A_得点の係数[0]);
             Assert.Equal(2.617854620679609D, l_モデル.A_跨げる組の較正[1]);
@@ -170,6 +170,8 @@ namespace Tsumiki.Tests.IO
         [InlineData("gap\t", "gap\t1\tnan\t1\t1", "is not a finite number")]
         [InlineData("nospan\t", "nospan\t1\t1\t1\t1\nfoo\t1", "unknown item \"foo\"")]
         [InlineData("span\t", "", "missing item \"span\"")]
+        [InlineData("level\t", "level\t0\t0", "must be positive")]
+        [InlineData("level\t", "level\t0", "\"level\" needs 2 values, found 1")]
         [InlineData("name\t", "name\ta\nname\tb", "\"name\" appears more than once")]
         public void Get_解釈_誤った本文は止める(string p_置き換える行, string p_新しい行, string p_メッセージの一部)
         {
@@ -177,6 +179,18 @@ namespace Tsumiki.Tests.IO
             var l_例外 = Assert.Throws<InvalidDataException>(() => JunctionRiskModelReader.Get_解釈(string.Join(C_LF, l_行群), C_テストの出所));
             Assert.Contains(p_メッセージの一部, l_例外.Message, StringComparison.Ordinal);
             Assert.StartsWith(C_テストの出所, l_例外.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 水準の較正の行が無い本文は、確率を変えない水準で読む
+        /// </summary>
+        [Fact]
+        public void Get_解釈_水準の較正が無ければ確率を変えない()
+        {
+            var l_行群 = JunctionRiskModel.A_既定.Get_本文().Split(C_LF).Where(static x => !x.StartsWith(継ぎ目モデル.C_項目_水準の較正, StringComparison.Ordinal));
+            var l_モデル = JunctionRiskModelReader.Get_解釈(string.Join(C_LF, l_行群), C_テストの出所);
+            Assert.Equal([0D, 1D], l_モデル.A_水準の較正);
+            Assert.Equal(JunctionRiskModel.A_既定.A_跨げない組の較正, l_モデル.A_跨げない組の較正);
         }
 
         /// <summary>

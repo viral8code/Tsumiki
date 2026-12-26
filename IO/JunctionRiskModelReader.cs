@@ -35,7 +35,8 @@ namespace Tsumiki.IO
             [継ぎ目モデル.C_項目_得点の幅] = 継ぎ目モデル.C_得点の項の数,
             [継ぎ目モデル.C_項目_ギャップの較正] = 継ぎ目モデル.C_深さつき較正の項の数,
             [継ぎ目モデル.C_項目_跨げる組の較正] = 継ぎ目モデル.C_跨げる組の較正の項の数,
-            [継ぎ目モデル.C_項目_跨げない組の較正] = 継ぎ目モデル.C_深さつき較正の項の数
+            [継ぎ目モデル.C_項目_跨げない組の較正] = 継ぎ目モデル.C_深さつき較正の項の数,
+            [継ぎ目モデル.C_項目_水準の較正] = 継ぎ目モデル.C_水準の較正の項の数
         };
 
         #endregion
@@ -129,14 +130,20 @@ namespace Tsumiki.IO
                     throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"every value in \"{継ぎ目モデル.C_項目_得点の幅}\" must be positive"));
                 }
 
+                if (l_項目 == 継ぎ目モデル.C_項目_水準の較正 && l_値[1] <= 0D)
+                {
+                    throw new InvalidDataException(Get_行のメッセージ(p_出所, l_行群の番号, $"the slope (second value) in \"{継ぎ目モデル.C_項目_水準の較正}\" must be positive"));
+                }
+
                 l_値群[l_項目] = l_値;
             }
 
+            _ = l_値群.TryAdd(継ぎ目モデル.C_項目_水準の較正, 継ぎ目モデル.A_変えない水準);
             return l_名前 is null
                 ? throw new InvalidDataException($"{p_出所}: missing item \"{継ぎ目モデル.C_項目_名前}\"")
                 : C_値の数.Keys.FirstOrDefault(x => !l_値群.ContainsKey(x)) is { } l_欠けた項目
                 ? throw new InvalidDataException($"{p_出所}: missing item \"{l_欠けた項目}\"")
-                : new 継ぎ目モデル(l_名前, p_出所, l_値群[継ぎ目モデル.C_項目_得点の係数], l_値群[継ぎ目モデル.C_項目_得点の平均], l_値群[継ぎ目モデル.C_項目_得点の幅], l_値群[継ぎ目モデル.C_項目_ギャップの較正], l_値群[継ぎ目モデル.C_項目_跨げる組の較正], l_値群[継ぎ目モデル.C_項目_跨げない組の較正]);
+                : new 継ぎ目モデル(l_名前, p_出所, l_値群[継ぎ目モデル.C_項目_得点の係数], l_値群[継ぎ目モデル.C_項目_得点の平均], l_値群[継ぎ目モデル.C_項目_得点の幅], l_値群[継ぎ目モデル.C_項目_ギャップの較正], l_値群[継ぎ目モデル.C_項目_跨げる組の較正], l_値群[継ぎ目モデル.C_項目_跨げない組の較正], l_値群[継ぎ目モデル.C_項目_水準の較正]);
         }
 
         #endregion

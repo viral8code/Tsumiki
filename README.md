@@ -107,7 +107,7 @@ dotnet publish Tsumiki.csproj -c Release -p:PublishAot=false -o publish
 
 - **合計の長さ**: 近い種のゲノムの大きさに近いか。大きく外れるときは、別の菌の混入か、リードの不足が考えられます
 - **本数と N50**: N50 は、長い順に足していって全体の半分に届いたときの配列の長さです。ショートリードだけでは、同じ配列が何度も出てくる所で切れるので、染色体が 1 本に繋がらないのがふつうです
-- **繋ぎ間違いの見込み**: 離れた所どうしを誤って繋いだ箇所の数の推定です。どこが疑わしいかは `assembly.junctions.tsv` にあり、疑わしい所で切った配列が `assembly.safe.fasta` です
+- **繋ぎ間違いの見込み**: 離れた所どうしを誤って繋いだ箇所の数の推定です。どこが疑わしいかは `assembly.junctions.tsv` にあり、誤りの方が起きやすい所で切った配列が `assembly.safe.fasta` です。切る所が無く、`assembly.fasta` と同じになるのがふつうです
 - **「未達」や「完全長ではない」**: 染色体とプラスミドがどれも 1 本で閉じたかを調べた結果で、組み立ての失敗ではありません ([段階の意味](docs/outputs.md#完全長までの段階))
 
 ## ベンチマーク
@@ -170,7 +170,7 @@ dotnet publish Tsumiki.csproj -c Release -p:PublishAot=false -o publish
 | ファイル | 内容 |
 |---|---|
 | `assembly.fasta` | 最終的なアセンブリ結果 |
-| `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの |
+| `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの。切る継ぎ目が無ければ `assembly.fasta` と同じ配列です |
 | `assembly.junctions.tsv` | 継ぎ目ごとの、繋ぐ相手を誤っている確率 ([継ぎ目の誤り確率](docs/junctions.md)) |
 | `assembly.final.gfa` | `assembly.fasta` の配列を、端どうしの重なりで結んだグラフ (GFA1)。[Bandage](https://rrwick.github.io/Bandage/) などで可視化できます |
 | `Tsumiki.log` | 実行ログ (`-log` の設定に関係なく全ログを保存) |
