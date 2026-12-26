@@ -48,6 +48,16 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_近傍拡張の乱数シード値 = 20_260_915;
 
         /// <summary>
+        /// 種の長さの下限 (これより短いと、無関係なリードが種に偶然当たりやすい)
+        /// </summary>
+        private const int C_種長の下限 = 17;
+
+        /// <summary>
+        /// 種の長さの上限 (64 bit に詰める)
+        /// </summary>
+        private const int C_種長の上限 = 31;
+
+        /// <summary>
         /// どのギャップにも当たらなかったことを表す空の集合 (リードごとに作らないために共有する)
         /// </summary>
         private static readonly IReadOnlySet<int> C_一致なし = new HashSet<int>();
@@ -74,7 +84,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_アンカー索引 = Get_アンカー索引(l_ギャップ一覧, p_k長);
-            var l_種長 = Math.Min(31, p_k長);
+            var l_種長 = Get_種長(p_k長);
             var l_種のふるい = Get_種のふるい(l_ギャップ一覧.SelectMany(static x => new[] { x.A_左アンカー, x.A_右アンカー }), l_アンカー索引.A_キー数, l_種長);
             var l_局所リード = Get_局所リード(l_アンカー索引, p_ライブラリ群, p_k長, l_ギャップ一覧.Count, l_種のふるい, l_種長);
             var l_結果 = new string?[l_ギャップ一覧.Count];
@@ -280,6 +290,53 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 種の長さを決める (k の半分にして、ふるいを引く間隔を空ける)
+        /// </summary>
+        /// <param name="p_k長">探す k-mer の長さ</param>
+        /// <returns>種の長さ (k 以下)</returns>
+        public static int Get_種長(int p_k長)
+        {
+            return Math.Min(p_k長, Math.Clamp(p_k長 / 2, C_種長の下限, C_種長の上限));
+        }
+
+        /// <summary>
+        /// リードの種のいずれかが、ふるいに残るか (k-mer が一致すれば、その中に続けて入る種のどれか 1 つに必ず当たる間隔で引く)
+        /// </summary>
+        /// <param name="p_リード">リードの配列</param>
+        /// <param name="p_種のふるい">探す k-mer の種をすべて入れたふるい</param>
+        /// <param name="p_種長">種の長さ (32 以下、k 以下)</param>
+        /// <param name="p_k長">探す k-mer の長さ</param>
+        /// <returns>一致する k-mer があれば必ず true (無くても true になることがある)</returns>
+        public static bool Has種の候補(string p_リード, ブルームフィルタ p_種のふるい, int p_種長, int p_k長)
+        {
+            var l_間隔 = p_k長 - p_種長 + 1;
+            var l_窓 = new SmallRollingKmer(p_種長);
+            var l_読み終え = 0;
+            for (var l_種の位置 = l_間隔 - 1; l_種の位置 + p_種長 <= p_リード.Length; l_種の位置 += l_間隔)
+            {
+                if (l_種の位置 > l_読み終え)
+                {
+                    l_窓 = new SmallRollingKmer(p_種長);
+                    l_読み終え = l_種の位置;
+                }
+
+                var l_Is揃い = false;
+                var l_キー = 0UL;
+                for (; l_読み終え < l_種の位置 + p_種長; l_読み終え++)
+                {
+                    l_Is揃い = l_窓.Is成功_追加(p_リード[l_読み終え], out l_キー);
+                }
+
+                if (l_Is揃い && p_種のふるい.Has候補(ブルームフィルタ.Get_混合(l_キー)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// 高 k で非連結だった局所グラフを救済する低 k 候補
         /// </summary>
         /// <param name="p_k長"></param>
@@ -358,27 +415,6 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             return l_ふるい;
-        }
-
-        /// <summary>
-        /// リードの種のいずれかが、ふるいに残るか
-        /// </summary>
-        /// <param name="p_リード">リードの配列</param>
-        /// <param name="p_種のふるい"></param>
-        /// <param name="p_種長">種の長さ (32 以下)</param>
-        /// <returns>当たる種が無ければ、まれに誤って true</returns>
-        private static bool Has種の候補(string p_リード, ブルームフィルタ p_種のふるい, int p_種長)
-        {
-            var l_窓 = new SmallRollingKmer(p_種長);
-            foreach (var l_塩基 in p_リード)
-            {
-                if (l_窓.Is成功_追加(l_塩基, out var l_キー) && p_種のふるい.Has候補(ブルームフィルタ.Get_混合(l_キー)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>
@@ -496,7 +532,7 @@ namespace Tsumiki.Cores.Scaffolding
         private static void V_拡張回収_近傍thread(List<int> p_未解決gap, List<読取証拠>[] p_局所リード, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_k長)
         {
             var l_拡張索引 = new ギャップkmer索引(p_k長);
-            var l_種長 = Math.Min(31, p_k長);
+            var l_種長 = Get_種長(p_k長);
             for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
                 foreach (var l_証拠 in p_局所リード[p_未解決gap[l_未解決gapの番号]])
@@ -683,7 +719,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns></returns>
         private static IReadOnlySet<int> Get_一致するギャップ_候補選別付き(ギャップkmer索引 p_アンカー索引, string p_リード, int p_k長, ブルームフィルタ p_種のふるい, int p_種長)
         {
-            return p_リード.Length >= p_k長 && Has種の候補(p_リード, p_種のふるい, p_種長) ? p_アンカー索引.Get_一致するギャップ(p_リード) ?? C_一致なし : C_一致なし;
+            return p_リード.Length >= p_k長 && Has種の候補(p_リード, p_種のふるい, p_種長, p_k長) ? p_アンカー索引.Get_一致するギャップ(p_リード) ?? C_一致なし : C_一致なし;
         }
 
         /// <summary>
