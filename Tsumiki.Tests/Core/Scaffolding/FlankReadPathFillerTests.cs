@@ -113,6 +113,24 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 出現数の下限を渡すと、品質によらず、下限の本数がそろった道だけで埋める
+        /// </summary>
+        /// <param name="p_本数">同じ所のリードの本数</param>
+        /// <param name="p_品質">リードの品質</param>
+        /// <param name="p_Is埋める">埋めるはずか</param>
+        [Theory]
+        [InlineData(1, C_高い品質, false)]
+        [InlineData(2, C_高い品質, false)]
+        [InlineData(3, C_低い品質, true)]
+        public void V_出現数の下限を渡すと下限に届く道だけで埋める(int p_本数, byte p_品質, bool p_Is埋める)
+        {
+            var l_リード群 = this.Get_リード群(this._ゲノム, p_本数, p_品質);
+            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, this.Get_隙間のある配列())], () => l_リード群, out var l_統計, out _, 3)[0].A_配列;
+            Assert.Equal(p_Is埋める ? this._ゲノム : this.Get_隙間のある配列(), l_結果);
+            Assert.Equal((p_Is埋める ? 1 : 0, 0), (l_統計.A_埋めた数, l_統計.A_確かな塩基だけの数));
+        }
+
+        /// <summary>
         /// 品質の低いリードが 2 本ずつあれば道だけで埋め、道の途中に 1 本だけの k-mer があれば、塩基ごとの支えを見て埋める
         /// </summary>
         /// <param name="p_本数">同じ所のリードの本数 (50 bp ずれたリードとも重なるので、1 本でも塩基は 2 本が支える)</param>

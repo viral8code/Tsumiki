@@ -43,7 +43,7 @@ namespace Tsumiki.Cores.Pipeline
         private const char C_k長の区切り = '/';
 
         /// <summary>
-        /// 余ったリードで端を繋ぐときの、跨ぐリードの必要本数<br/>
+        /// 余ったリードで端を繋ぐときの、跨ぐリードの必要本数 (N の列を埋めるときの、k-mer の出現数の下限にも使う)<br/>
         /// 余ったリードを含む全リードは間引いたリードより深く、読み誤りや異常なリードも多く跨ぐため、要るリード数を 1 つ上げる
         /// </summary>
         private const int C_余りで要るリード数 = 3;
@@ -585,7 +585,12 @@ namespace Tsumiki.Cores.Pipeline
             if (p_リード長 > 0)
             {
                 var l_一意の出現数 = V_繋ぐ_リードで跨げる端(l_最終パス, p_リード長 ?? 0, AssemblyPipeline.Get_全リードパス(p_原入力));
-                V_繋ぐ_余ったリードで端(l_最終パス, p_リード長 ?? 0, p_原入力, l_一意の出現数);
+                if (V_繋ぐ_余ったリードで端(l_最終パス, p_リード長 ?? 0, p_原入力, l_一意の出現数) is { } l_余ったリード)
+                {
+                    using var l_計測 = new StageTimer("end-extension-surplus");
+                    V_伸ばす_端(l_最終パス, p_リード長 ?? 0, l_余ったリード.A_索引, l_余ったリード.A_一意の出現数, メッセージID.端を余ったリードで伸ばした);
+                }
+
                 V_伸ばす_端(l_最終パス, p_リード長 ?? 0, AssemblyPipeline.Get_全リードパス(p_原入力), l_一意の出現数);
                 V_畳む_端の重なり(l_最終パス, AssemblyPipeline.Get_全リードパス(p_原入力));
             }
@@ -598,7 +603,12 @@ namespace Tsumiki.Cores.Pipeline
             var l_長さ不明の番号 = V_置換_未確認の繋ぎ目(l_最終パス, p_Isログ出力: true);
             _ = V_置換_未確認の繋ぎ目(l_scaffoldパス, p_Isログ出力: false);
             l_長さ不明の番号 = Get_ほかのkで直した後の番号(l_最終パス, p_結果.A_ほかのkのcontigパス群, p_結果.A_ほかのkのscaffoldパス群, l_長さ不明の番号, p_原入力, p_リード長 ?? 0);
-            l_長さ不明の番号 = Get_両脇のリードの道で埋めた後の番号(l_最終パス, l_長さ不明の番号, p_原入力);
+            l_長さ不明の番号 = Get_両脇の余ったリードの道で埋めた後の番号(l_最終パス, l_長さ不明の番号, p_原入力);
+            using (new StageTimer("flank-read-path-fill"))
+            {
+                l_長さ不明の番号 = Get_両脇のリードの道で埋めた後の番号(l_最終パス, l_長さ不明の番号, p_原入力, p_原入力.A_ライブラリ群, 0, メッセージID.両脇のリードの道でNの列を埋めた);
+            }
+
             var l_ポリッシュ統計 = V_磨く(p_原入力, p_一時ディレクトリ, l_最終パス);
             V_削る_リードに無い端(l_最終パス, p_原入力, p_リード長 ?? 0, l_長さ不明の番号);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
@@ -884,12 +894,13 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_原入力">間引く前のライブラリ群と採用割合を保持した設定</param>
         /// <param name="p_一意の出現数">間引いたリードから算出した一意の出現数</param>
-        private static void V_繋ぐ_余ったリードで端(string p_最終パス, int p_リード長, Parameters p_原入力, int p_一意の出現数)
+        /// <returns>端に触れるリードの索引と、そのリードでの一意の出現数の目安、間引いていないか端に触れるリードが無ければ null</returns>
+        internal static (ReadMinimizerIndex A_索引, int A_一意の出現数)? V_繋ぐ_余ったリードで端(string p_最終パス, int p_リード長, Parameters p_原入力, int p_一意の出現数)
         {
             var l_採用割合 = p_原入力.A_間引きの採用割合;
             if (p_原入力.A_間引き前ライブラリ群.Count == 0 || l_採用割合 <= 0 || l_採用割合 >= 1 || p_一意の出現数 <= 0)
             {
-                return;
+                return null;
             }
 
             using var l_計測 = new StageTimer("read-join-surplus");
@@ -897,7 +908,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_種集合 = Get_端の種集合(l_配列群.Where(x => x.A_配列.Length >= C_端つなぎの最短長 && !Util.Is環状の名前(x.A_ID)).Select(x => x.A_配列));
             if (l_種集合.Count == 0)
             {
-                return;
+                return null;
             }
 
             var l_端リード群 = new List<string>();
@@ -908,7 +919,7 @@ namespace Tsumiki.Cores.Pipeline
 
             if (l_端リード群.Count == 0)
             {
-                return;
+                return null;
             }
 
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_端リード群);
@@ -924,6 +935,7 @@ namespace Tsumiki.Cores.Pipeline
             }
 
             Logger.V_出力(メッセージID.余ったリードで端を繋いだ, l_端リード群.Count, l_候補数, l_繋いだ数, l_配列群.Count, l_繋いだ配列群.Count);
+            return (l_索引, l_目安);
         }
 
         /// <summary>
@@ -937,13 +949,25 @@ namespace Tsumiki.Cores.Pipeline
         private static void V_伸ばす_端(string p_最終パス, int p_リード長, IEnumerable<string> p_リードパス群, int p_一意の出現数)
         {
             using var l_計測 = new StageTimer("end-extension");
-            if (RepeatRMerVerifier.Get_リード索引(p_リードパス群) is not { } l_索引)
+            if (RepeatRMerVerifier.Get_リード索引(p_リードパス群) is { } l_索引)
             {
-                return;
+                V_伸ばす_端(p_最終パス, p_リード長, l_索引, p_一意の出現数, メッセージID.端をリードで伸ばした);
             }
+        }
 
+        /// <summary>
+        /// 配列の端を、索引のリードの続きの合意で伸ばす<br/>
+        /// 伸ばした端が 1 以上なら、同じパスに書き戻す
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_一意の出現数">一意な配列が索引のリードに出てくる数の目安</param>
+        /// <param name="p_知らせ">伸ばした端の数と塩基数を出すメッセージ</param>
+        private static void V_伸ばす_端(string p_最終パス, int p_リード長, ReadMinimizerIndex p_索引, int p_一意の出現数, メッセージID p_知らせ)
+        {
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
-            var l_伸ばした配列群 = ReadEndExtender.Get_伸ばした配列群(l_配列群, l_索引, p_リード長, p_一意の出現数, out var l_伸ばした端の数, out var l_伸ばした塩基数);
+            var l_伸ばした配列群 = ReadEndExtender.Get_伸ばした配列群(l_配列群, p_索引, p_リード長, p_一意の出現数, out var l_伸ばした端の数, out var l_伸ばした塩基数);
             if (l_伸ばした端の数 >= 1)
             {
                 using var l_書き込み = new FastaWriter(p_最終パス);
@@ -952,7 +976,7 @@ namespace Tsumiki.Cores.Pipeline
                     l_書き込み.V_書き込み(l_ID, l_配列);
                 }
 
-                Logger.V_出力(メッセージID.端をリードで伸ばした, l_伸ばした端の数, l_伸ばした塩基数);
+                Logger.V_出力(p_知らせ, l_伸ばした端の数, l_伸ばした塩基数);
             }
         }
 
@@ -1151,23 +1175,25 @@ namespace Tsumiki.Cores.Pipeline
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
         /// <param name="p_長さ不明の番号">配列名ごとの、長さ不明のギャップの N の列の番号 (埋める前)</param>
-        /// <param name="p_原入力">ライブラリ群と Phred オフセットを保持した設定</param>
+        /// <param name="p_原入力">Phred オフセットを保持した設定</param>
+        /// <param name="p_ライブラリ群">読むライブラリ群</param>
+        /// <param name="p_出現数の下限">1 以上なら、この数以上出る k-mer の道だけで埋める (FlankReadPathFiller)</param>
+        /// <param name="p_知らせ">埋めた結果を出すメッセージ</param>
         /// <returns>配列名ごとの、長さ不明のギャップの N の列の番号 (埋めた後)</returns>
-        private static Dictionary<string, HashSet<int>> Get_両脇のリードの道で埋めた後の番号(string p_最終パス, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力)
+        private static Dictionary<string, HashSet<int>> Get_両脇のリードの道で埋めた後の番号(string p_最終パス, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, int p_出現数の下限, メッセージID p_知らせ)
         {
             if (!File.Exists(p_最終パス))
             {
                 return p_長さ不明の番号;
             }
 
-            using var l_計測 = new StageTimer("flank-read-path-fill");
-            var l_埋めた配列群 = FlankReadPathFiller.Get_埋めた配列群(FastaReader.Get_全エントリ(p_最終パス), () => Get_品質付きペア列(p_原入力), out var l_統計, out var l_残る列の数);
+            var l_埋めた配列群 = FlankReadPathFiller.Get_埋めた配列群(FastaReader.Get_全エントリ(p_最終パス), () => Get_品質付きペア列(p_原入力, p_ライブラリ群), out var l_統計, out var l_残る列の数, p_出現数の下限);
             if (l_統計.A_対象数 == 0)
             {
                 return p_長さ不明の番号;
             }
 
-            Logger.V_出力(メッセージID.両脇のリードの道でNの列を埋めた, l_統計.A_対象数, l_統計.A_埋めた数, l_統計.A_一部を埋めた数, l_統計.A_道が無い数, l_統計.A_道が多い数, l_統計.A_食い違う数, l_統計.A_確かな塩基だけの数);
+            Logger.V_出力(p_知らせ, l_統計.A_対象数, l_統計.A_埋めた数, l_統計.A_一部を埋めた数, l_統計.A_道が無い数, l_統計.A_道が多い数, l_統計.A_食い違う数, l_統計.A_確かな塩基だけの数);
             if (l_統計.A_埋めた数 + l_統計.A_一部を埋めた数 + l_統計.A_確かな塩基だけの数 == 0)
             {
                 return p_長さ不明の番号;
@@ -1186,16 +1212,47 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
+        /// 残った N の列を、間引く前の全リードのうち両脇に触れるものの道で埋める<br/>
+        /// 間引いたときだけ行う。続く k-mer は、間引いた深さでの 1 回に当たる数より少なければ使わない
+        /// </summary>
+        /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
+        /// <param name="p_長さ不明の番号">配列名ごとの、長さ不明のギャップの N の列の番号 (埋める前)</param>
+        /// <param name="p_原入力">間引く前のライブラリ群と採用割合を保持した設定</param>
+        /// <returns>配列名ごとの、長さ不明のギャップの N の列の番号 (埋めた後)</returns>
+        internal static Dictionary<string, HashSet<int>> Get_両脇の余ったリードの道で埋めた後の番号(string p_最終パス, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力)
+        {
+            var l_採用割合 = p_原入力.A_間引きの採用割合;
+            if (p_原入力.A_間引き前ライブラリ群.Count == 0 || l_採用割合 <= 0 || l_採用割合 >= 1)
+            {
+                return p_長さ不明の番号;
+            }
+
+            using var l_計測 = new StageTimer("flank-read-path-fill-surplus");
+            return Get_両脇のリードの道で埋めた後の番号(p_最終パス, p_長さ不明の番号, p_原入力, p_原入力.A_間引き前ライブラリ群, Get_余ったリードでの出現数の下限(l_採用割合), メッセージID.両脇の余ったリードの道でNの列を埋めた);
+        }
+
+        /// <summary>
+        /// 間引く前の全リードで、道に使う k-mer の出現数の下限を求める
+        /// </summary>
+        /// <param name="p_採用割合">間引きで採ったリードの割合 (0 より大きく 1 以下)</param>
+        /// <returns>間引いた深さでの 1 回に当たる数 (切り上げ) と、決まった下限の大きいほう</returns>
+        internal static int Get_余ったリードでの出現数の下限(double p_採用割合)
+        {
+            return Math.Max(C_余りで要るリード数, (int)Math.Ceiling(1D / p_採用割合));
+        }
+
+        /// <summary>
         /// ライブラリ群のリードを、組ごとに配列と Phred 値で順に流す
         /// </summary>
-        /// <param name="p_原入力">ライブラリ群と Phred オフセットを保持した設定</param>
+        /// <param name="p_原入力">Phred オフセットを保持した設定</param>
+        /// <param name="p_ライブラリ群">流すライブラリ群 (Phred オフセットの番号と同じ並び)</param>
         /// <returns>順リードと逆リード (無ければ空) の配列と Phred 値</returns>
-        private static IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> Get_品質付きペア列(Parameters p_原入力)
+        private static IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> Get_品質付きペア列(Parameters p_原入力, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群)
         {
-            for (var l_ライブラリの番号 = 0; l_ライブラリの番号 < p_原入力.A_ライブラリ群.Count; l_ライブラリの番号++)
+            for (var l_ライブラリの番号 = 0; l_ライブラリの番号 < p_ライブラリ群.Count; l_ライブラリの番号++)
             {
                 var l_オフセット = p_原入力.Get_Phredオフセット(l_ライブラリの番号);
-                var (l_順リード, l_逆リード) = p_原入力.A_ライブラリ群[l_ライブラリの番号];
+                var (l_順リード, l_逆リード) = p_ライブラリ群[l_ライブラリの番号];
                 using var l_順の読み込み = new FastqReader(l_順リード);
                 using var l_逆の読み込み = string.IsNullOrWhiteSpace(l_逆リード) ? null : new FastqReader(l_逆リード);
                 while (l_順の読み込み.Has続き())

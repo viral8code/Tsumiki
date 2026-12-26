@@ -59,6 +59,22 @@ namespace Tsumiki.Tests.Core.Scaffolding
         }
 
         /// <summary>
+        /// 出現数で選ぶときは、品質が高くても、下限より少ない k-mer を集めない
+        /// </summary>
+        /// <param name="p_本数">同じリードの本数</param>
+        /// <param name="p_品質">リードの品質</param>
+        /// <param name="p_Is集める">集めるはずか</param>
+        [Theory]
+        [InlineData(2, C_高い品質, false)]
+        [InlineData(3, C_低い品質, true)]
+        public void Get_両方の向き_出現数で_下限以上だけを集める(int p_本数, byte p_品質, bool p_Is集める)
+        {
+            var l_表 = FlankKmerCounter.Get_数えた表([.. Enumerable.Repeat(Get_リード("AAC", p_品質), p_本数)], C_k長);
+            HashSet<ulong> l_両方 = [Get_値("AAC"), Get_値("GTT")];
+            Assert.Equal(p_Is集める ? l_両方 : [], FlankKmerCounter.Get_両方の向き_出現数で(l_表, C_k長, 3));
+        }
+
+        /// <summary>
         /// 確かに違うリードがあるときは、確かに同じリードがそれより多いときだけ書く
         /// </summary>
         /// <param name="p_同じ数">同じ塩基のリードの数</param>

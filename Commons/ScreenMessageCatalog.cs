@@ -107,6 +107,7 @@ namespace Tsumiki.Commons
         private static readonly Dictionary<メッセージID, int> C_0件なら出さないID群 = new()
         {
             [メッセージID.端をリードで伸ばした] = 0,
+            [メッセージID.端を余ったリードで伸ばした] = 0,
             [メッセージID.読み誤りの断片を除いた] = 0,
             [メッセージID.長さ不明のギャップへ置換] = 0,
             [メッセージID.消去法で繋いだ] = 1,

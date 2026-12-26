@@ -126,8 +126,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_ペア群">リードの組を流す関数 (N の列があるときだけ 1 回呼ぶ)。品質は Phred 値、逆リードが無ければ空</param>
         /// <param name="p_統計">結果の統計</param>
         /// <param name="p_残る列の数">配列の ID ごとの、長さが決まった N の列の番号 (埋める前の配列での 0 始まり) と、そこに残った N の列の数 (丸ごと埋めたら 0)</param>
+        /// <param name="p_出現数の下限">1 以上なら、この数以上出る k-mer の道だけで埋める (品質の高い 1 本だけの k-mer も、確かな塩基だけを書く埋め方も使わない)</param>
         /// <returns>埋めた後の配列の ID と配列 (順と ID は入力のまま)</returns>
-        public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, Func<IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)>> p_ペア群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, Dictionary<int, int>> p_残る列の数)
+        public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, Func<IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)>> p_ペア群, out 両脇の道で埋めた統計 p_統計, out Dictionary<string, Dictionary<int, int>> p_残る列の数, int p_出現数の下限 = 0)
         {
             p_残る列の数 = [];
             var l_片群 = Get_片群(p_配列群);
@@ -142,9 +143,9 @@ namespace Tsumiki.Cores.Scaffolding
             _ = Parallel.For(0, l_片群.Count, Get_並列設定(), l_番号 =>
             {
                 var l_数えた表 = FlankKmerCounter.Get_数えた表(l_リード群[l_番号], C_k長);
-                var l_kmer群 = FlankKmerCounter.Get_両方の向き(l_数えた表, C_k長, true);
+                var l_kmer群 = p_出現数の下限 > 0 ? FlankKmerCounter.Get_両方の向き_出現数で(l_数えた表, C_k長, p_出現数の下限) : FlankKmerCounter.Get_両方の向き(l_数えた表, C_k長, true);
                 var l_結果 = Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_kmer群);
-                l_結果群[l_番号] = l_結果.A_埋め方 is null && ConfidentBaseFiller.Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_数えた表, l_kmer群) is { } l_埋め方 ? (両脇の道の判定.確かな塩基だけを書いた, l_埋め方) : l_結果;
+                l_結果群[l_番号] = l_結果.A_埋め方 is null && p_出現数の下限 <= 0 && ConfidentBaseFiller.Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_数えた表, l_kmer群) is { } l_埋め方 ? (両脇の道の判定.確かな塩基だけを書いた, l_埋め方) : l_結果;
             });
             var l_出力 = new List<(string A_ID, string A_配列)>(p_配列群.Count);
             var l_次の片 = 0;
@@ -529,9 +530,20 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_当たり">触れる N の列の番号 (足す先、無ければ作る)</param>
         private static void V_足す_触れる番号(string p_リード, Dictionary<ulong, List<int>> p_表, ref SortedSet<int>? p_当たり)
         {
-            for (var l_位置 = 0; l_位置 + C_k長 <= p_リード.Length; l_位置 += C_触れるかを見る間隔)
+            var (l_順, l_逆, l_連続) = (0UL, 0UL, 0);
+            for (var l_位置 = 0; l_位置 < p_リード.Length; l_位置++)
             {
-                if (Get_正準値(p_リード.AsSpan(l_位置, C_k長)) is { } l_値 && p_表.TryGetValue(l_値, out var l_番号群))
+                var l_塩基番号 = C_塩基.IndexOf(p_リード[l_位置]);
+                if (l_塩基番号 < 0)
+                {
+                    l_連続 = 0;
+                    continue;
+                }
+
+                l_順 = ((l_順 << C_塩基のビット数) & C_kmerのマスク) | (uint)l_塩基番号;
+                l_逆 = (l_逆 >> C_塩基のビット数) | ((C_塩基のマスク - (uint)l_塩基番号) << C_先頭のずれ);
+                l_連続++;
+                if (l_連続 >= C_k長 && (l_位置 + 1 - C_k長) % C_触れるかを見る間隔 == 0 && p_表.TryGetValue(Math.Min(l_順, l_逆), out var l_番号群))
                 {
                     p_当たり ??= [];
                     p_当たり.UnionWith(l_番号群);

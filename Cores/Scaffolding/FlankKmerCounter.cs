@@ -87,14 +87,38 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>両方の向きの k-mer</returns>
         public static HashSet<ulong> Get_両方の向き(Dictionary<ulong, (int A_数, bool A_Is確か)> p_表, int p_k長, bool p_Is確かなものだけ)
         {
+            return Get_両方の向き(p_表.Where(x => !p_Is確かなものだけ || x.Value.A_Is確か || x.Value.A_数 >= C_確かとみなす数).Select(static x => x.Key), p_k長);
+        }
+
+        /// <summary>
+        /// 数えた表の k-mer のうち、品質によらず決まった数以上出るものを、両方の向きで集める
+        /// </summary>
+        /// <param name="p_表">数えた表</param>
+        /// <param name="p_k長">k-mer の長さ</param>
+        /// <param name="p_出現数の下限">出現数の下限</param>
+        /// <returns>両方の向きの k-mer</returns>
+        public static HashSet<ulong> Get_両方の向き_出現数で(Dictionary<ulong, (int A_数, bool A_Is確か)> p_表, int p_k長, int p_出現数の下限)
+        {
+            return Get_両方の向き(p_表.Where(x => x.Value.A_数 >= p_出現数の下限).Select(static x => x.Key), p_k長);
+        }
+
+        #endregion
+
+        #region 内部メソッド
+
+        /// <summary>
+        /// k-mer を両方の向きで集める
+        /// </summary>
+        /// <param name="p_値群">逆相補と比べて小さいほうの値</param>
+        /// <param name="p_k長">k-mer の長さ</param>
+        /// <returns>両方の向きの k-mer</returns>
+        private static HashSet<ulong> Get_両方の向き(IEnumerable<ulong> p_値群, int p_k長)
+        {
             HashSet<ulong> l_結果 = [];
-            foreach (var (l_値, l_記録) in p_表)
+            foreach (var l_値 in p_値群)
             {
-                if (!p_Is確かなものだけ || l_記録.A_Is確か || l_記録.A_数 >= C_確かとみなす数)
-                {
-                    _ = l_結果.Add(l_値);
-                    _ = l_結果.Add(TrustedKmerIndex.Get_逆相補_小(l_値, p_k長));
-                }
+                _ = l_結果.Add(l_値);
+                _ = l_結果.Add(TrustedKmerIndex.Get_逆相補_小(l_値, p_k長));
             }
 
             return l_結果;
