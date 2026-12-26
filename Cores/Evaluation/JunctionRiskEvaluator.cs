@@ -169,7 +169,7 @@ namespace Tsumiki.Cores.Evaluation
                 return null;
             }
 
-            var l_名前群 = p_エントリ群.Select(x => x.A_ID.TrimStart('>').Split(' ', 2)[0]).ToList();
+            var l_名前群 = p_エントリ群.Select(x => Util.Get_配列名(x.A_ID)).ToList();
             return [.. Get_候補群(l_証拠, l_名前群).Select(x => JunctionRiskModel.Get_評価(x, p_モデル))];
         }
 
@@ -187,7 +187,7 @@ namespace Tsumiki.Cores.Evaluation
             {
                 foreach (var (l_ID, l_配列) in FastaReader.Get_全エントリ(p_FASTAパス))
                 {
-                    var l_名前 = l_ID.TrimStart('>').Split(' ', 2)[0];
+                    var l_名前 = Util.Get_配列名(l_ID);
                     foreach (var (l_片の名前, l_片) in Get_切った配列群(l_名前, l_配列, l_切る所.GetValueOrDefault(l_名前) ?? []))
                     {
                         l_書き込み.V_書き込み(l_片の名前, l_片);

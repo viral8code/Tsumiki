@@ -133,6 +133,16 @@ namespace Tsumiki.Commons
         }
 
         /// <summary>
+        /// FASTA の ID 行から配列名 (最初の空白まで) を取り出す
+        /// </summary>
+        /// <param name="p_ID">ID 行</param>
+        /// <returns>配列名</returns>
+        public static string Get_配列名(string p_ID)
+        {
+            return p_ID.TrimStart('>').Split(' ', 2)[0];
+        }
+
+        /// <summary>
         /// 配列 ID に環状の目印が付いているか (大文字と小文字は区別しない)
         /// </summary>
         /// <param name="p_ID">配列 ID</param>

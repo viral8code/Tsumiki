@@ -429,7 +429,7 @@ namespace Tsumiki.Cores.Pipeline
                     l_書き込み.V_書き込み(l_ID, Get_長さ不明のギャップへ置換(l_配列, l_番号群));
                     if (l_番号群.Count > 0)
                     {
-                        l_長さ不明の番号[Get_配列名(l_ID)] = l_番号群;
+                        l_長さ不明の番号[Util.Get_配列名(l_ID)] = l_番号群;
                         l_置換数 += l_番号群.Count;
                     }
                 }
@@ -516,7 +516,7 @@ namespace Tsumiki.Cores.Pipeline
             l_書き込み.WriteLine(C_見出し_agp_version_2_1);
             foreach (var (l_ID, l_配列) in FastaReader.Get_全エントリ(p_FASTAパス))
             {
-                var l_名前 = Get_配列名(l_ID);
+                var l_名前 = Util.Get_配列名(l_ID);
                 foreach (var l_行 in Get_AGP行(l_名前, l_配列, p_長さ不明の番号.GetValueOrDefault(l_名前)))
                 {
                     l_書き込み.WriteLine(l_行);
@@ -1213,7 +1213,7 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
-            var l_名前ごとの列の数 = l_残る列の数.ToDictionary(static x => Get_配列名(x.Key), static x => x.Value);
+            var l_名前ごとの列の数 = l_残る列の数.ToDictionary(static x => Util.Get_配列名(x.Key), static x => x.Value);
             return p_長さ不明の番号.ToDictionary(static x => x.Key, x => l_名前ごとの列の数.TryGetValue(x.Key, out var l_列の数) ? FlankReadPathFiller.Get_変えた後の番号(x.Value, l_列の数) : x.Value);
         }
 
@@ -1301,7 +1301,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns>配列名ごとの、長さ不明のギャップの N の列の番号 (埋めた後)</returns>
         internal static Dictionary<string, HashSet<int>> Get_埋めた後の長さ不明の番号(Dictionary<string, HashSet<int>> p_長さ不明の番号, Dictionary<string, HashSet<int>> p_埋めた番号)
         {
-            var l_名前ごとの埋めた番号 = p_埋めた番号.ToDictionary(static x => Get_配列名(x.Key), static x => x.Value);
+            var l_名前ごとの埋めた番号 = p_埋めた番号.ToDictionary(static x => Util.Get_配列名(x.Key), static x => x.Value);
             return p_長さ不明の番号.ToDictionary(static x => x.Key, x => l_名前ごとの埋めた番号.TryGetValue(x.Key, out var l_埋めた) ? OtherKGapFiller.Get_埋めた後の番号(x.Value, l_埋めた) : x.Value);
         }
 
@@ -1520,7 +1520,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.両端が同じ反復の配列を繋いだ, l_統計.A_候補数, l_統計.A_繋いだ組数, l_統計.A_深い数, p_配列群.Count, l_繋いだ配列群.Count, l_統計.A_違う数);
             foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
             {
-                _ = p_長さ不明の番号.Remove(Get_配列名(l_ID));
+                _ = p_長さ不明の番号.Remove(Util.Get_配列名(l_ID));
             }
 
             return l_繋いだ配列群;
@@ -1542,7 +1542,7 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力(メッセージID.縦列反復の端を繋いだ, l_統計.A_対象の端数, l_統計.A_候補の組数, l_統計.A_繋いだ組数, l_統計.A_輪の無い組数, l_統計.A_深い組数, p_配列群.Count, l_繋いだ配列群.Count, string.Join(C_k長の区切り, l_統計.A_辿ったk長群), l_統計.A_食い違う組数);
             foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
             {
-                _ = p_長さ不明の番号.Remove(Get_配列名(l_ID));
+                _ = p_長さ不明の番号.Remove(Util.Get_配列名(l_ID));
             }
 
             return l_繋いだ配列群;
@@ -1829,9 +1829,11 @@ namespace Tsumiki.Cores.Pipeline
             List<(string A_ID, string A_配列)> l_削った配列群;
             List<(string A_ID, string A_配列)> l_配列群;
             端を削った統計 l_統計;
+            端の連なりを外した統計 l_連なりの統計;
             using (new StageTimer("unsupported-end-trim"))
             {
-                l_削った配列群 = UnsupportedEndTrimmer.Get_削った配列群(FastaReader.Get_全エントリ(p_最終パス), l_索引, p_リード長, out l_統計);
+                var l_外した配列群 = EndHomopolymerTrimmer.Get_外した配列群(FastaReader.Get_全エントリ(p_最終パス), p_長さ不明の番号, l_索引, p_リード長, out l_連なりの統計);
+                l_削った配列群 = UnsupportedEndTrimmer.Get_削った配列群(l_外した配列群, l_索引, p_リード長, out l_統計);
                 l_配列群 = ErrorFragmentRemover.Get_残した配列群(l_削った配列群, l_索引, p_リード長);
             }
 
@@ -1863,12 +1865,17 @@ namespace Tsumiki.Cores.Pipeline
 
             V_書き出し_繋がなかった端(p_最終パス, l_繋がなかった端群);
             RepeatRMerVerifier.V_解放_共有索引();
+            if (l_連なりの統計.A_所の数 > 0)
+            {
+                Logger.V_出力(メッセージID.端の連なりを外した, l_連なりの統計.A_所の数, l_連なりの統計.A_長さ);
+            }
+
             Logger.V_出力(メッセージID.端のリードに無い形を削った, l_統計.A_調べた端の数, l_統計.A_削った端の数, l_統計.A_削った長さ, l_統計.A_除いた数, l_統計.A_Nで削らなかった数);
             if (l_配列群.Count < l_削った配列群.Count)
             {
                 Logger.V_出力(メッセージID.読み誤りの断片を除いた, l_削った配列群.Count - l_配列群.Count, l_削った配列群.Sum(x => (long)x.A_配列.Length) - l_配列群.Sum(x => (long)x.A_配列.Length));
             }
-            else if (l_統計.A_削った端の数 == 0 && l_閉じた環.Count == 0 && l_開いた環.Count == 0 && l_繋いだ配列群.Count == l_開いた配列群.Count)
+            else if (l_連なりの統計.A_所の数 == 0 && l_統計.A_削った端の数 == 0 && l_閉じた環.Count == 0 && l_開いた環.Count == 0 && l_繋いだ配列群.Count == l_開いた配列群.Count)
             {
                 return;
             }
@@ -1888,7 +1895,7 @@ namespace Tsumiki.Cores.Pipeline
         /// <param name="p_新">閉じた・開いたあとの配列 (元の先頭を回したもの)</param>
         internal static void V_写し替え_長さ不明の番号(Dictionary<string, HashSet<int>> p_長さ不明の番号, (string A_ID, string A_配列) p_元, (string A_ID, string A_配列) p_新)
         {
-            if (p_元 == p_新 || !p_長さ不明の番号.Remove(Get_配列名(p_元.A_ID), out var l_元の番号))
+            if (p_元 == p_新 || !p_長さ不明の番号.Remove(Util.Get_配列名(p_元.A_ID), out var l_元の番号))
             {
                 return;
             }
@@ -1896,7 +1903,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_新しい番号 = Get_回した配列の長さ不明の番号(p_元.A_配列, p_新.A_配列, l_元の番号);
             if (l_新しい番号.Count > 0)
             {
-                p_長さ不明の番号[Get_配列名(p_新.A_ID)] = l_新しい番号;
+                p_長さ不明の番号[Util.Get_配列名(p_新.A_ID)] = l_新しい番号;
             }
         }
 
@@ -2073,16 +2080,6 @@ namespace Tsumiki.Cores.Pipeline
                 ReportWriter.V_書き出し_未支持箇所(l_支持パス, l_支持検査.A_区間, l_支持検査.A_r長);
                 Logger.V_出力(メッセージID.支持のない箇所を書き出した, l_支持検査.A_区間.Count, l_支持パス);
             }
-        }
-
-        /// <summary>
-        /// FASTA の ID 行から配列名 (最初の空白まで) を取り出す
-        /// </summary>
-        /// <param name="p_ID">ID 行</param>
-        /// <returns>配列名</returns>
-        private static string Get_配列名(string p_ID)
-        {
-            return p_ID.TrimStart('>').Split(' ', 2)[0];
         }
 
         #endregion

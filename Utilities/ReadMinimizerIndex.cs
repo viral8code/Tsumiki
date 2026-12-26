@@ -293,6 +293,18 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 配列がリードに出てくる箇所の数を、リードを読んだ向きごとに数える
+        /// </summary>
+        /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上、A・C・G・T だけ)</param>
+        /// <returns>(配列の向きに読んだリードの箇所の数, 逆相補の向きに読んだリードの箇所の数)</returns>
+        public (int A_同じ向き, int A_反対向き) Get_向きごとの出現数(ReadOnlySpan<char> p_配列)
+        {
+            var l_場所群 = this.Get_出現場所群_小さい束で(p_配列, int.MaxValue);
+            var l_反対向き = l_場所群.Count(static x => x.A_Is逆鎖);
+            return (l_場所群.Count - l_反対向き, l_反対向き);
+        }
+
+        /// <summary>
         /// 配列がリードかその逆相補に出てくる箇所ごとに、リードで配列の次に続く塩基を種類ごとに数える (リードの端で終わる箇所は数えない)
         /// </summary>
         /// <param name="p_配列">調べる配列 (最短の問い合わせ長以上、A・C・G・T だけ)</param>

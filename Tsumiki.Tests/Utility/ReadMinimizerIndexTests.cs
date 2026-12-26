@@ -20,6 +20,20 @@ namespace Tsumiki.Tests.Utility
         #region 公開メソッド
 
         /// <summary>
+        /// 向きごとの出現数: 同じ向きのリード 2 本と、逆相補のリード 1 本を分けて数える
+        /// </summary>
+        [Fact]
+        public void 向きごとの出現数はリードの向きで分かれる()
+        {
+            var l_配列 = "ATGCATTACGGATCCATTAGCAATCTGAACTTGATCCAGGTACGTTAGC";
+            string[] l_リード群 = [l_配列, "TT" + l_配列, Util.V_逆相補(l_配列) + "GA"];
+            var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード群);
+
+            Assert.Equal((2, 1), l_索引.Get_向きごとの出現数(l_配列));
+            Assert.Equal((1, 2), l_索引.Get_向きごとの出現数(Util.V_逆相補(l_配列)));
+        }
+
+        /// <summary>
         /// 愚直な照合と一致する
         /// </summary>
         /// <param name="p_種"></param>

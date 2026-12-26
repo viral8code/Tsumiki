@@ -57,7 +57,7 @@ namespace Tsumiki.Cores.Output
         /// <returns>見出し、配列の順の S 行、始点と終点の頂点の番号順の L 行 (向きを入れ替えただけの同じ辺は 1 本だけ)</returns>
         internal static List<string> Get_行群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
         {
-            var l_名前群 = p_配列群.Select(static x => Get_配列名(x.A_ID)).ToList();
+            var l_名前群 = p_配列群.Select(static x => Util.Get_配列名(x.A_ID)).ToList();
             var l_行群 = new List<string> { C_見出し };
             l_行群.AddRange(p_配列群.Select((x, l_配列の番号) => $"S\t{l_名前群[l_配列の番号]}\t{x.A_配列}\tLN:i:{x.A_配列.Length}"));
             var l_頂点 = new string[2 * p_配列群.Count];
@@ -116,16 +116,6 @@ namespace Tsumiki.Cores.Output
         private static string Get_向き(int p_頂点の番号)
         {
             return (p_頂点の番号 & 1) == 0 ? C_順向き : C_逆向き;
-        }
-
-        /// <summary>
-        /// FASTA の見出しから配列名 (最初の空白まで) を取り出す
-        /// </summary>
-        /// <param name="p_ID">見出し</param>
-        /// <returns>配列名</returns>
-        private static string Get_配列名(string p_ID)
-        {
-            return p_ID.TrimStart('>').Split(' ', 2)[0];
         }
 
         #endregion
