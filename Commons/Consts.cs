@@ -198,6 +198,11 @@
         public const string 安全版ファイル名 = "assembly.safe.fasta";
 
         /// <summary>
+        /// 最終の配列から分けた、対照 (PhiX174) の配列のファイル名
+        /// </summary>
+        public const string 対照の配列ファイル名 = "assembly.control.fasta";
+
+        /// <summary>
         /// 最終の配列から分けた、短い配列のファイル名
         /// </summary>
         public const string 短い配列ファイル名 = "assembly.short.fasta";

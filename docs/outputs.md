@@ -6,6 +6,7 @@
 |---|---|
 | `assembly.fasta` | **最終的なアセンブリ結果。通常はこれを使います** |
 | `assembly.short.fasta` | `assembly.fasta` から分けた短い配列。分けるものが無ければ作られません ([短い配列](#短い配列)) |
+| `assembly.control.fasta` | `assembly.fasta` から分けた、Illumina の対照の PhiX174 の配列。無ければ作られません ([対照の配列](#対照の配列-phix174)) |
 | `scaffolds.fasta` | 採用した結果の scaffold 配列。リードで重なりを確かめた繋ぎ目は畳み、確かめられなかった繋ぎ目は長さ不明のギャップに置き換えてあります。最後の段で配列を繋ぐ処理、端を伸ばす処理と削る処理、短い配列を除く処理、ポリッシュは、`assembly.fasta` にだけ掛かります |
 | `contigs.fasta` | contig 配列 (scaffolding 前) |
 | `unitigs.fasta` | unitig 配列 |
@@ -53,6 +54,14 @@
 分けた配列にも、長い配列には無いゲノムの部分が入っていることがあります。深さが足りず細かく切れた組み立てでは、とくに多くなります。リードから組めた配列をすべて使いたいときは、2 つのファイルを合わせてください。
 
 検査は分ける前の配列すべてで行います。そのため `assembly.junctions.tsv`・`assembly.unsupported.tsv`・`assembly.unjoined_ends.tsv` には、`assembly.short.fasta` の配列の名前が出ることがあります。`assembly.agp` と `assembly.safe.fasta` は `assembly.fasta` の配列だけです。
+
+## 対照の配列 (PhiX174)
+
+Illumina の装置では、動作を確かめるために PhiX174 (5,386 bp の環状のファージ) の DNA を試料に混ぜることがあります。そのリードが残っていると、試料に無い環状の配列が 1 本組み上がります。
+
+1 塩基ずつずらして取った 31 塩基の並びのうち、95% より多くが PhiX174 にある配列は、`assembly.fasta` ではなく `assembly.control.fasta` に書き出します。環の本数や完全性の段階にも数えません。すべての配列が PhiX174 と一致したときは、PhiX174 そのものを読んだ試料とみなして分けません。
+
+PhiX174 とほとんど同じファージを調べているときは、`assembly.control.fasta` も確かめてください。
 
 ## 長さ不明のギャップ
 

@@ -623,6 +623,8 @@ namespace Tsumiki.Cores.Pipeline
             {
                 A_整合性検査 = Get_最終整合性(p_原入力, p_結果.A_k長, l_最終パス, p_一時ディレクトリ)
             };
+            var l_対照の名前群 = Get_分けた対照の名前群(l_最終パス, p_一時ディレクトリ);
+            l_閉鎖検証 = [.. l_閉鎖検証.Where(x => !l_対照の名前群.Contains(x.A_配列ID))];
             V_分ける_短い配列(l_最終パス, p_一時ディレクトリ);
             V_書き出し_AGP(l_最終パス, l_長さ不明の番号, Path.ChangeExtension(l_最終パス, C_AGP拡張子));
             if (l_継ぎ目の評価群 is not null)
@@ -1985,6 +1987,24 @@ namespace Tsumiki.Cores.Pipeline
             var l_評価群 = JunctionRiskEvaluator.Get_評価結果(p_最終パス, p_引数.A_ライブラリ群, Path.Combine(p_一時ディレクトリ, Consts.継ぎ目ファイル名), p_引数.A_継ぎ目モデル);
             Logger.V_出力_タイムスタンプ();
             return l_評価群;
+        }
+
+        /// <summary>
+        /// 検査を終えた最終の配列から、Illumina の対照の PhiX174 を別のファイルに分ける
+        /// </summary>
+        /// <param name="p_最終パス">最終成果物</param>
+        /// <param name="p_一時ディレクトリ">成果物の出力先</param>
+        /// <returns>分けた配列の ID</returns>
+        private static HashSet<string> Get_分けた対照の名前群(string p_最終パス, string p_一時ディレクトリ)
+        {
+            using var l_計測 = new StageTimer("control-split");
+            var l_分けた配列群 = ControlSequenceSplitter.V_分ける(p_最終パス, Path.Combine(p_一時ディレクトリ, Consts.対照の配列ファイル名));
+            if (l_分けた配列群.Count > 0)
+            {
+                Logger.V_出力(メッセージID.対照の配列を分けた, l_分けた配列群.Count, l_分けた配列群.Sum(static x => (long)x.A_配列.Length), Consts.対照の配列ファイル名);
+            }
+
+            return [.. l_分けた配列群.Select(static x => x.A_ID)];
         }
 
         /// <summary>

@@ -166,7 +166,7 @@ namespace Tsumiki.Cores.Output
         /// </summary>
         /// <param name="p_パス">書き出す先</param>
         /// <param name="p_配列群">書く配列の ID と配列</param>
-        private static void V_書き出し(string p_パス, IEnumerable<(string A_ID, string A_配列)> p_配列群)
+        internal static void V_書き出し(string p_パス, IEnumerable<(string A_ID, string A_配列)> p_配列群)
         {
             using var l_書き込み = new FastaWriter(p_パス);
             foreach (var (l_ID, l_配列) in p_配列群)

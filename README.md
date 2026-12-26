@@ -171,6 +171,7 @@ dotnet publish Tsumiki.csproj -c Release -p:PublishAot=false -o publish
 |---|---|
 | `assembly.fasta` | 最終的なアセンブリ結果 |
 | `assembly.short.fasta` | `assembly.fasta` から分けた配列。200 bp 未満のものと、500 bp 以上の配列に丸ごと含まれるもの ([短い配列](docs/outputs.md#短い配列)) |
+| `assembly.control.fasta` | `assembly.fasta` から分けた、Illumina の対照の PhiX174 の配列。無ければ作られません ([対照の配列](docs/outputs.md#対照の配列-phix174)) |
 | `assembly.safe.fasta` | `assembly.fasta` を、誤りの確率が 0.5 以上の継ぎ目で切ったもの。切る継ぎ目が無ければ `assembly.fasta` と同じ配列です |
 | `assembly.junctions.tsv` | 継ぎ目ごとの、繋ぐ相手を誤っている確率 ([継ぎ目の誤り確率](docs/junctions.md)) |
 | `assembly.final.gfa` | `assembly.fasta` と `assembly.short.fasta` の配列を、端どうしの重なりで結んだグラフ (GFA1)。[Bandage](https://rrwick.github.io/Bandage/) などで可視化できます |
