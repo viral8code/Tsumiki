@@ -11,7 +11,8 @@ namespace Tsumiki.Cores.UnitigBuilding
     /// 隣の印を見て、1 歩に 1 回だけ k-mer を引きながら進む unitig の walk (呼ぶ前に、集合に隣の印を用意しておく)
     /// </summary>
     /// <param name="p_kmerインデックス">隣の印を用意した、信頼できる k-mer 集合</param>
-    internal sealed class UnitigWalk(TrustedKmerIndex p_kmerインデックス)
+    /// <param name="p_Is折り返しで止める">次の k-mer が今の k-mer の逆相補なら止めるか (環を 1 周する走査だけ偽)</param>
+    internal sealed class UnitigWalk(TrustedKmerIndex p_kmerインデックス, bool p_Is折り返しで止める = true)
     {
         #region 内部変数
 
@@ -35,7 +36,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         #region 公開メソッド
 
         /// <summary>
-        /// 開始 k-mer から、続きが 1 つで、その入次数も 1 である間だけ前進して unitig を返す
+        /// 開始 k-mer から、続きが 1 つで、その入次数も 1 である間だけ前進して unitig を返す (自分の逆相補への折り返しでも止まる)
         /// </summary>
         /// <param name="p_開始kmer">walk の起点となる、信頼できる k-mer</param>
         /// <returns>組み上がった unitig</returns>
@@ -75,7 +76,13 @@ namespace Tsumiki.Cores.UnitigBuilding
                 }
 
                 var l_塩基の値 = BitOperations.TrailingZeroCount(l_後ろの印);
-                l_状態 = p_辿り.Get_後ろへ足した(l_状態, l_塩基の値);
+                var l_次 = p_辿り.Get_後ろへ足した(l_状態, l_塩基の値);
+                if (p_Is折り返しで止める && l_次.A_順上 == l_状態.A_逆上 && l_次.A_順下 == l_状態.A_逆下)
+                {
+                    return l_合計;
+                }
+
+                l_状態 = l_次;
                 l_値 = p_kmerインデックス.Get_生の値(l_状態);
                 if (!BitOperations.IsPow2((uint)TrustedKmerIndex.Get_前の印(l_値, PackedKmerStepper.Is順が正規(l_状態))) || (l_状態.A_順上 == p_開始.A_順上 && l_状態.A_順下 == p_開始.A_順下))
                 {
@@ -112,6 +119,11 @@ namespace Tsumiki.Cores.UnitigBuilding
 
                 var l_塩基の値 = BitOperations.TrailingZeroCount(l_後ろの印);
                 p_作業域.V_書く_後ろの候補(p_作業域.A_順, p_作業域.A_逆, l_塩基の値);
+                if (p_Is折り返しで止める && p_作業域.A_候補.AsSpan().SequenceEqual(p_作業域.A_逆))
+                {
+                    return l_合計;
+                }
+
                 l_Is正規 = p_作業域.Is候補が正規();
                 l_値 = p_kmerインデックス.Get_生の値(p_作業域.Get_候補の鍵());
                 if (!BitOperations.IsPow2((uint)TrustedKmerIndex.Get_前の印(l_値, l_Is正規)) || p_作業域.A_候補.AsSpan().SequenceEqual(l_開始))

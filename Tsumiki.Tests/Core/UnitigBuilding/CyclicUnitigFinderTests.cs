@@ -200,7 +200,7 @@ namespace Tsumiki.Tests.Core
             Assert.Empty(l_通常の走査);
             var l_開始kmer = CyclicUnitigFinder.Get_閉路開始kmer(l_インデックス, l_通常の走査, C_k長);
             _ = Assert.Single(l_開始kmer);
-            var l_配列 = Assert.Single(UnitigMaker.Get_walk結果(l_インデックス, l_開始kmer));
+            var l_配列 = Assert.Single(UnitigMaker.Get_walk結果(l_インデックス, l_開始kmer, p_Is折り返しで止める: false));
             Assert.Equal(l_環状.Length + C_k長 - 1, l_配列.Length);
             Assert.True(Is環1周(l_配列, l_環状), C_項目_環の1周になっていない);
             var l_覆った = Enumerable.Range(0, l_配列.Length - C_k長 + 1).Select(x => Get_正規形(l_配列.Substring(x, C_k長))).ToHashSet();

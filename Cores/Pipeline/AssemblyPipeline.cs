@@ -690,7 +690,7 @@ namespace Tsumiki.Cores.Pipeline
             if (l_閉路の開始kmer.Count > 0)
             {
                 Logger.V_出力(メッセージID.分岐のない閉路, l_閉路の開始kmer.Count);
-                l_正規形.UnionWith(UnitigMaker.Get_walk結果(p_kmerインデックス, l_閉路の開始kmer).Select(x => Get_正規回転(x, p_k長)));
+                l_正規形.UnionWith(UnitigMaker.Get_walk結果(p_kmerインデックス, l_閉路の開始kmer, p_Is折り返しで止める: false).Select(x => Get_正規回転(x, p_k長)));
             }
 
             Dictionary<int, string> l_unitig配列 = [];

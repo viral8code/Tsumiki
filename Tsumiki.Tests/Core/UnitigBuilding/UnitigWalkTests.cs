@@ -180,6 +180,51 @@ namespace Tsumiki.Tests.Core
             this.V_両実装が一致する(p_kmer長, l_半分 + Util.V_逆相補(l_半分));
         }
 
+        /// <summary>
+        /// X と X の逆相補を繋いだ配列では、折り返しで止まり、走査は X か X の逆相補になる
+        /// </summary>
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(97)]
+        [InlineData(191)]
+        public void V_自分の逆相補への折り返しで止まる(int p_kmer長)
+        {
+            var l_半分 = V_生成_乱数配列(700, p_乱数種: 852);
+            using var l_索引 = this.V_構築_索引(p_kmer長, l_半分 + Util.V_逆相補(l_半分));
+            var l_走査 = UnitigMaker.Get_walk結果(l_索引, l_索引.Get_開始kmer一覧());
+            Assert.NotEmpty(l_走査);
+            Assert.All(l_走査, x => Assert.Equal(l_半分.Length + ((p_kmer長 - 1) / 2), x.Length));
+            Assert.All(l_走査, x => Assert.StartsWith(l_半分, x));
+        }
+
+        /// <summary>
+        /// 折り返しの前後に別の配列が続いても、折り返しを挟む k + 1 塩基の並びはどの走査にも出ず、集合の k-mer はどれかの走査に載る
+        /// </summary>
+        /// <param name="p_kmer長"></param>
+        [Theory]
+        [InlineData(31)]
+        [InlineData(97)]
+        [InlineData(191)]
+        public void V_前後に配列のある折り返しでも通り抜けない(int p_kmer長)
+        {
+            var l_前 = V_生成_乱数配列(600, p_乱数種: 853);
+            var l_半分 = V_生成_乱数配列(700, p_乱数種: 854);
+            var l_後ろ = V_生成_乱数配列(600, p_乱数種: 855);
+            var l_配列 = l_前 + l_半分 + Util.V_逆相補(l_半分) + l_後ろ;
+            using var l_索引 = this.V_構築_索引(p_kmer長, l_配列);
+            var l_走査 = UnitigMaker.Get_walk結果(l_索引, l_索引.Get_開始kmer一覧());
+            var l_折り返し = l_配列.Substring(l_前.Length + l_半分.Length - ((p_kmer長 + 1) / 2), p_kmer長 + 1);
+            Assert.Equal(l_折り返し, Util.V_逆相補(l_折り返し));
+            Assert.All(l_走査, x => Assert.DoesNotContain(l_折り返し, x));
+            foreach (var l_位置 in Enumerable.Range(0, l_配列.Length - p_kmer長 + 1))
+            {
+                var l_kmer = l_配列.Substring(l_位置, p_kmer長);
+                var l_逆 = Util.V_逆相補(l_kmer);
+                Assert.Contains(l_走査, x => x.Contains(l_kmer, StringComparison.Ordinal) || x.Contains(l_逆, StringComparison.Ordinal));
+            }
+        }
+
         #endregion
 
         #region 内部メソッド
