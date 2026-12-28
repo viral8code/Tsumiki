@@ -290,6 +290,38 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
+        /// 大きい k から順に固定の k で探し、一意で、経路の支持がある最初の充填配列を求める<br/>
+        /// k より長いリードが 2 本に満たない k は飛ばす
+        /// </summary>
+        /// <param name="p_ギャップ">充填対象</param>
+        /// <param name="p_局所リード">局所に集めたリード</param>
+        /// <param name="p_k長群">試す k 長 (大きい順)</param>
+        /// <param name="p_判定">探索の結果 (埋まらず、一意でない k があれば一意でない、ほかは到達不能)</param>
+        /// <param name="p_長さの余裕幅">見込みの長さから外れてよい幅</param>
+        /// <returns>充填配列、どの k でも決まらなければ null</returns>
+        public static string? Get_大きいkからの局所結果(局所ギャップ p_ギャップ, IEnumerable<読取証拠> p_局所リード, IReadOnlyList<int> p_k長群, out ギャップ充填判定 p_判定, int p_長さの余裕幅 = Consts.ギャップ充填の長さの余裕幅)
+        {
+            var l_異なるリード = p_局所リード.DistinctBy(static x => x.A_配列, StringComparer.Ordinal).ToList();
+            p_判定 = ギャップ充填判定.到達不能;
+            foreach (var l_k長 in p_k長群.Where(k => l_異なるリード.Count(x => x.A_配列.Length > k) >= 2))
+            {
+                var l_経路 = Get_固定kの局所結果(p_ギャップ, l_異なるリード, l_k長, out var l_kの判定, p_長さの余裕幅);
+                if (l_経路 is not null && Has経路支持(p_ギャップ, l_経路, l_異なるリード, l_k長))
+                {
+                    p_判定 = ギャップ充填判定.充填済み;
+                    return l_経路;
+                }
+
+                if (l_kの判定 == ギャップ充填判定.一意でない)
+                {
+                    p_判定 = ギャップ充填判定.一意でない;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// 種の長さを決める (k の半分にして、ふるいを引く間隔を空ける)
         /// </summary>
         /// <param name="p_k長">探す k-mer の長さ</param>

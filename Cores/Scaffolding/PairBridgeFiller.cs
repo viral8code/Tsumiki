@@ -282,6 +282,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const ulong C_種のマスク = (1UL << (2 * C_種長)) - 1UL;
 
+        /// <summary>
+        /// ほかの繋ぎ方で決まらない辺の局所組み立てで試す k (大きい順。大きいほど反復で道が分かれず、小さいほど浅い所に届く)
+        /// </summary>
+        private static readonly int[] C_残った辺で試すk群 = [151, 127, 111, 99, 87, 75, 63, 51, 41, 31, 21];
+
         #endregion
 
         #region 公開メソッド
@@ -432,7 +437,8 @@ namespace Tsumiki.Cores.Scaffolding
                 return [.. p_配列群];
             }
 
-            var (l_結果, l_判定, l_長い道) = l_候補.Count == 0 ? (Array.Empty<string?>(), Array.Empty<ギャップ充填判定>(), Array.Empty<bool>()) : Get_局所結果群(l_頂点, l_候補, l_削り群, Get_局所リード群(l_頂点, l_表, p_ライブラリ群, l_候補, l_削り群, l_並列数));
+            (List<読取証拠>[] 読み, List<読取証拠>[] 片側の読み) l_読み = l_候補.Count == 0 ? ([], []) : Get_局所リード群(l_頂点, l_表, p_ライブラリ群, l_候補, l_削り群, l_並列数);
+            var (l_結果, l_判定, l_長い道) = l_候補.Count == 0 ? (Array.Empty<string?>(), Array.Empty<ギャップ充填判定>(), Array.Empty<bool>()) : Get_局所結果群(l_頂点, l_候補, l_削り群, l_読み);
 
             var l_出る = new (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[l_頂点.Length];
             var l_入る = new int[l_頂点.Length];
@@ -557,6 +563,12 @@ namespace Tsumiki.Cores.Scaffolding
             var l_入り組んだ反復の端で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_入り組んだ反復の端の辺, l_出る, l_入る);
             var l_票の少ない短い反復で繋いだ数 = V_繋ぐ_長さ不明のギャップで(l_票の少ない短い反復の辺, l_出る, l_入る) + V_繋ぐ_反復の端を長さ不明のギャップで(l_競う相手の無い反復の端の辺, l_頂点, l_見込みの下限, l_出る, l_入る);
             l_票の少ない辺を印で繋いだ数 += l_票の少ない短い反復で繋いだ数;
+            var l_残った辺を埋めた数 = Get_索引() is { } l_残りの索引 ? V_埋める_残った辺(l_頂点, l_候補, l_重なり群, l_削り群, l_読み, l_残りの索引, p_リード長, p_Is票の少ない辺だけ, l_出る, l_入る) : 0;
+            if (l_残った辺を埋めた数 > 0)
+            {
+                Logger.V_出力(メッセージID.残った端の組を長いkで埋めた, l_残った辺を埋めた数);
+            }
+
             var l_書き出し = ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out _);
             p_統計 = new 橋渡し統計(l_挿入長, l_候補全体.Count, l_埋めた数, l_一意でない数, l_届かない数, l_印の数, l_多コピーの反復の端の数 - l_反復の端から繋いだ数 + l_反復の端の辺.Count - l_ほかのkで繋いだ数 - l_入り組んだ反復の端で繋いだ数 - l_票の少ない短い反復で繋いだ数, l_重なりで畳んだ数, l_多コピーの端で除いた数 - (l_縦の反復の片で繋いだ数 - l_反復の端から繋いだ数), l_短い反復で繋いだ数, l_リードに無い重なりの数, l_重なりと食い違う埋め方の数, l_削って埋めた数, l_写しで繋いだ数, l_ほかのkで繋いだ数, l_縦の反復の片で繋いだ数, l_反復を越えて繋いだ数, l_入り組んだ反復の端で繋いだ数, l_片端だけ濃い数, l_票の少ない辺を印で繋いだ数);
             return l_書き出し;
@@ -565,6 +577,78 @@ namespace Tsumiki.Cores.Scaffolding
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// ほかの繋ぎ方を済ませても N の列のままか、両端とも空いている候補の辺を、大きい k から順に試す局所組み立てで埋める<br/>
+        /// 埋めた形は、ほかの埋め方と同じ確かめを通ったものだけを使う
+        /// </summary>
+        /// <param name="p_頂点">頂点の文字列</param>
+        /// <param name="p_候補">候補の辺</param>
+        /// <param name="p_重なり群">候補の辺ごとの、端の一致する重なりの長さ</param>
+        /// <param name="p_削り群">候補の辺ごとの、端の重なりを削ってから埋める長さ、削らなければ null</param>
+        /// <param name="p_読み">候補の辺ごとの局所リードと、相方に種が無いペアのリード</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_リード長">代表リード長</param>
+        /// <param name="p_Is空いた端も繋ぐ">両端とも空いている辺も繋ぐか (偽なら N の列だけを置き換える)</param>
+        /// <param name="p_出る">頂点ごとの出る辺 (埋めた辺を書き込む)</param>
+        /// <param name="p_入る">頂点ごとの入る辺 (埋めた辺を書き込む)</param>
+        /// <returns>埋めた辺の数</returns>
+        private static int V_埋める_残った辺(string[] p_頂点, List<候補の辺> p_候補, List<int?> p_重なり群, List<(int A_u側, int A_x側, int A_x先頭の余り, int A_u末尾の余り)?> p_削り群, (List<読取証拠>[] 読み, List<読取証拠>[] 片側の読み) p_読み, ReadMinimizerIndex p_索引, int p_リード長, bool p_Is空いた端も繋ぐ, (int A_先, int A_左から削る長さ, string A_埋める配列, int A_右から削る長さ)?[] p_出る, int[] p_入る)
+        {
+            var l_埋めた数 = 0;
+            for (var l_番号 = 0; l_番号 < p_候補.Count; l_番号++)
+            {
+                var l_u = p_候補[l_番号].A_u;
+                var l_x = p_候補[l_番号].A_x;
+                var l_IsN列 = p_出る[l_u] is { } l_今 && l_今.A_先 == l_x && l_今.A_埋める配列.Length > 0 && l_今.A_埋める配列.All(static x => x == Consts.塩基コード.N);
+                if (!l_IsN列 && !(p_Is空いた端も繋ぐ && p_出る[l_u] is null && p_入る[l_x] < 0))
+                {
+                    continue;
+                }
+
+                List<読取証拠> l_リード = [.. p_読み.読み[l_番号], .. p_読み.片側の読み[l_番号]];
+                var (l_u側, l_x側, _, _) = p_削り群[l_番号] ?? (0, 0, 0, 0);
+                var l_u文字列 = p_頂点[l_u][..^l_u側];
+                var l_x文字列 = p_頂点[l_x][l_x側..];
+                var (l_ギャップ, l_余裕幅) = Get_局所ギャップ(l_u文字列, l_x文字列, p_候補[l_番号], p_削り群[l_番号]);
+                if (LocalAssembler.Get_大きいkからの局所結果(l_ギャップ, l_リード, C_残った辺で試すk群, out _, l_余裕幅) is not { } l_埋める配列)
+                {
+                    continue;
+                }
+
+                var l_Is退ける = p_削り群[l_番号] is null
+                    ? p_重なり群[l_番号] is { } l_一致の長さ && Is重なりと食い違う埋め方(p_索引, l_u文字列, l_埋める配列, l_x文字列, l_一致の長さ, p_リード長)
+                    : Is削って埋めた形がリードに無い(p_索引, l_u文字列, l_埋める配列, l_x文字列, p_リード長)
+                        || (Is長い道がある(l_ギャップ.A_長さ + l_余裕幅, l_ギャップ.A_左アンカー, l_ギャップ.A_右アンカー, l_リード) && !Is長い道もある埋め方がリードにある(p_索引, l_u文字列, l_埋める配列, l_x文字列, p_リード長));
+                if (l_Is退ける)
+                {
+                    continue;
+                }
+
+                l_埋めた数++;
+                p_出る[l_u] = (l_x, l_u側, l_埋める配列, l_x側);
+                p_出る[l_x ^ 1] = (l_u ^ 1, l_x側, Util.V_逆相補_曖昧塩基あり(l_埋める配列), l_u側);
+                p_入る[l_x] = l_u;
+                p_入る[l_u ^ 1] = l_x ^ 1;
+            }
+
+            return l_埋めた数;
+        }
+
+        /// <summary>
+        /// 候補の辺の、局所組み立てで埋めるアンカーと見込みの間の長さを決める
+        /// </summary>
+        /// <param name="p_u文字列">u の文字列 (端の重なりを削った後)</param>
+        /// <param name="p_x文字列">x の文字列 (端の重なりを削った後)</param>
+        /// <param name="p_辺">候補の辺</param>
+        /// <param name="p_削り">端の重なりを削る長さ、削らなければ null</param>
+        /// <returns>埋めるギャップと、長さの余裕幅</returns>
+        private static (局所ギャップ A_ギャップ, int A_余裕幅) Get_局所ギャップ(string p_u文字列, string p_x文字列, 候補の辺 p_辺, (int A_u側, int A_x側, int A_x先頭の余り, int A_u末尾の余り)? p_削り)
+        {
+            var (l_u側, l_x側, _, _) = p_削り ?? (0, 0, 0, 0);
+            var l_間 = p_削り is null ? Math.Max(0, p_辺.A_間の長さ) : (l_u側 + l_x側) / 2;
+            return (new 局所ギャップ(0, 0, l_間, p_u文字列[Math.Max(0, p_u文字列.Length - C_アンカー長)..], p_x文字列[..Math.Min(C_アンカー長, p_x文字列.Length)]), C_長さの余裕幅 + (Math.Abs(l_u側 - l_x側) / 2));
+        }
 
         /// <summary>
         /// 反復の端と見なした辺を、ほかの k の contig の配列で繋ぐ (OtherKEdgeBridger.Get_繋ぐ形)<br/>
@@ -1539,11 +1623,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var (l_u側, l_x側, _, _) = p_削り群[i] ?? (0, 0, 0, 0);
                 var l_u文字列 = p_頂点[p_候補[i].A_u][..^l_u側];
                 var l_x文字列 = p_頂点[p_候補[i].A_x][l_x側..];
-                var l_左 = l_u文字列[Math.Max(0, l_u文字列.Length - C_アンカー長)..];
-                var l_右 = l_x文字列[..Math.Min(C_アンカー長, l_x文字列.Length)];
-                var l_間 = p_削り群[i] is null ? Math.Max(0, p_候補[i].A_間の長さ) : (l_u側 + l_x側) / 2;
-                var l_余裕幅 = C_長さの余裕幅 + (Math.Abs(l_u側 - l_x側) / 2);
-                var l_ギャップ = new 局所ギャップ(0, 0, l_間, l_左, l_右);
+                var (l_ギャップ, l_余裕幅) = Get_局所ギャップ(l_u文字列, l_x文字列, p_候補[i], p_削り群[i]);
                 var l_局所判定 = ギャップ充填判定.到達不能;
                 l_結果[i] = p_読み.読み[i].Count == 0 ? null : LocalAssembler.Get_適応kの局所結果(l_ギャップ, p_読み.読み[i], C_局所k, out l_局所判定, l_余裕幅);
                 if (l_結果[i] is null && l_局所判定 == ギャップ充填判定.到達不能 && p_読み.片側の読み[i].Count > 0)
@@ -1552,7 +1632,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
 
                 l_判定[i] = l_局所判定;
-                l_長い道[i] = p_削り群[i] is not null && l_結果[i] is not null && Is長い道がある(l_間 + l_余裕幅, l_左, l_右, [.. p_読み.読み[i], .. p_読み.片側の読み[i]]);
+                l_長い道[i] = p_削り群[i] is not null && l_結果[i] is not null && Is長い道がある(l_ギャップ.A_長さ + l_余裕幅, l_ギャップ.A_左アンカー, l_ギャップ.A_右アンカー, [.. p_読み.読み[i], .. p_読み.片側の読み[i]]);
             });
             return (l_結果, l_判定, l_長い道);
         }

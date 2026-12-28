@@ -234,6 +234,42 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 大きい k から探すと、小さい k では道が分かれる反復を越えて埋まる
+        /// </summary>
+        [Fact]
+        public void Get_大きいkからの局所結果_反復を大きいkで越える()
+        {
+            var l_左 = V_生成_ランダム配列(300, 91);
+            var l_反復 = V_生成_ランダム配列(25, 93);
+            var l_右 = V_生成_ランダム配列(300, 92);
+            var l_充填 = l_反復 + V_生成_ランダム配列(5, 94) + l_反復;
+            var l_証拠 = Get_証拠([.. Get_ずらしたリード群(l_左 + l_充填 + l_右, 100)]);
+            var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);
+            Assert.Null(LocalAssembler.Get_大きいkからの局所結果(l_ギャップ, l_証拠, [21], out var l_小さいkの判定));
+            Assert.Equal(ギャップ充填判定.一意でない, l_小さいkの判定);
+            Assert.Equal(l_充填, LocalAssembler.Get_大きいkからの局所結果(l_ギャップ, l_証拠, [51, 21], out var l_判定));
+            Assert.Equal(ギャップ充填判定.充填済み, l_判定);
+        }
+
+        /// <summary>
+        /// 大きい k ではリードが届かない所を、小さい k で埋める (どの k でも届かなければ到達不能)
+        /// </summary>
+        [Fact]
+        public void Get_大きいkからの局所結果_浅い所は小さいkで埋める()
+        {
+            var l_左 = V_生成_ランダム配列(300, 501);
+            var l_充填 = V_生成_ランダム配列(90, 502);
+            var l_右 = V_生成_ランダム配列(300, 503);
+            var l_正解 = l_左 + l_充填 + l_右;
+            var l_証拠 = Get_証拠([.. Enumerable.Range(0, 22).Select(x => l_正解.Substring(l_左.Length - 35 + (x * 5), 50))]);
+            var l_ギャップ = new 局所ギャップ(0, l_左.Length, l_充填.Length, l_左, l_右);
+            Assert.Null(LocalAssembler.Get_大きいkからの局所結果(l_ギャップ, l_証拠, [75, 47], out var l_届かない判定));
+            Assert.Equal(ギャップ充填判定.到達不能, l_届かない判定);
+            Assert.Equal(l_充填, LocalAssembler.Get_大きいkからの局所結果(l_ギャップ, l_証拠, [75, 47, 21], out var l_判定));
+            Assert.Equal(ギャップ充填判定.充填済み, l_判定);
+        }
+
+        /// <summary>
         /// base-k の結果も、fallback 候補と同じ「複数リードの支持」ゲートを通すべきことを確かめる
         /// </summary>
         [Fact]
@@ -488,6 +524,17 @@ namespace Tsumiki.Tests.Core
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 1 塩基ずつずらして切り出したリードを作る
+        /// </summary>
+        /// <param name="p_配列">元の配列</param>
+        /// <param name="p_リード長">リードの長さ</param>
+        /// <returns>リード</returns>
+        private static IEnumerable<string> Get_ずらしたリード群(string p_配列, int p_リード長)
+        {
+            return Enumerable.Range(0, p_配列.Length - p_リード長 + 1).Select(x => p_配列.Substring(x, p_リード長));
+        }
 
         /// <summary>
         /// pair 情報の無い単独読み取りとして、配列群を読取証拠のリストへ変換する
