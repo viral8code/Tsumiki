@@ -54,10 +54,11 @@ namespace Tsumiki.Models.Preprocessing
         #region 公開メソッド
 
         /// <summary>
-        /// 鍵を 1 回数える
+        /// 鍵を数える
         /// </summary>
         /// <param name="p_語群">鍵の語の並び</param>
-        public void V_数える(ReadOnlySpan<ulong> p_語群)
+        /// <param name="p_回数">足す回数 (1 以上)</param>
+        public void V_数える(ReadOnlySpan<ulong> p_語群, uint p_回数 = 1U)
         {
             var l_ハッシュ = 0UL;
             foreach (var l_語 in p_語群)
@@ -72,7 +73,7 @@ namespace Tsumiki.Models.Preprocessing
                 var l_番号 = this._番号群[l_場所] - 1;
                 if (this._ハッシュ群[l_番号] == l_ハッシュ && this.Get_語群(l_番号).SequenceEqual(p_語群))
                 {
-                    this._回数群[l_番号]++;
+                    this._回数群[l_番号] += p_回数;
                     return;
                 }
 
@@ -81,7 +82,7 @@ namespace Tsumiki.Models.Preprocessing
 
             this._語群.AddRange(p_語群);
             this._ハッシュ群.Add(l_ハッシュ);
-            this._回数群.Add(1U);
+            this._回数群.Add(p_回数);
             this._番号群[l_場所] = this._回数群.Count;
             if (this._回数群.Count * 2L > this._番号群.Length)
             {

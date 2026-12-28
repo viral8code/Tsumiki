@@ -24,6 +24,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const int C_救済に必要な観測数 = 2;
 
+        /// <summary>
+        /// 置いたリードの片を一度に見る窓の数
+        /// </summary>
+        private const int C_一度に見る窓数 = 512;
+
         #endregion
 
         #region 公開メソッド
@@ -43,13 +48,20 @@ namespace Tsumiki.Cores.Preprocessing
             var l_行き止まり = new 行き止まりの集合(p_kmerインデックス.Get_行き止まり一覧(), p_k長);
             Logger.V_出力_そのまま(FormattableString.Invariant($"[Mercy] dead-end k-mers: {l_行き止まり.A_件数}"));
 
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列([.. p_引数.A_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, _) =>
+            var l_置いたリード = PlacedReadStore.Get_使える分(KmerCounting.Get_ファイル群(p_引数));
+            var l_リード列 = l_置いたリード?.A_残りの控えパス群.SelectMany(塩基列控え.Get_控えの塩基列) ?? FastqReader.Get_生リード列([.. p_引数.A_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]);
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, l_リード列, (l_リード, _) =>
             {
                 if (l_行き止まり.Is含む(l_リード))
                 {
-                    V_集める_1リード(l_リード, p_kmerインデックス, p_k長, l_候補);
+                    V_集める_1リード(l_リード, p_kmerインデックス, p_k長, l_候補, static (_, _) => 1);
                 }
             });
+            if (l_置いたリード is not null)
+            {
+                V_集める_置いたリード(l_置いたリード, p_kmerインデックス, p_k長, l_行き止まり, l_候補, l_スレッド数);
+            }
+
             var l_追加数 = 0;
             foreach (var (_, l_候補中身) in l_候補.OrderBy(x => x.Key))
             {
@@ -85,13 +97,51 @@ namespace Tsumiki.Cores.Preprocessing
         #region 内部メソッド
 
         /// <summary>
+        /// 片に置いたリードから救済候補を集める (片を窓の重なりを付けて切り、連と両脇の窓を丸ごと含むリードの本数を数える)
+        /// </summary>
+        /// <param name="p_置いたリード"></param>
+        /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
+        /// <param name="p_k長">この k の長さ</param>
+        /// <param name="p_行き止まり"></param>
+        /// <param name="p_候補">集めた救済候補</param>
+        /// <param name="p_スレッド数"></param>
+        private static void V_集める_置いたリード(置いたリード p_置いたリード, TrustedKmerIndex p_kmerインデックス, int p_k長, 行き止まりの集合 p_行き止まり, ConcurrentDictionary<UInt128, (int A_観測数, byte[] A_kmer)> p_候補, int p_スレッド数)
+        {
+            var l_切れ端群 = Enumerable.Range(0, p_置いたリード.A_片群.Count).SelectMany(x => Get_開始位置群(p_置いたリード.A_片群[x].Length - p_k長 + 1).Select(y => (A_片番号: x, A_開始: y)));
+            ReadPipeline.V_実行(p_スレッド数, p_スレッド数 * 256, l_切れ端群, (l_切れ端, _) =>
+            {
+                var (l_片番号, l_開始) = l_切れ端;
+                var l_片 = p_置いたリード.A_片群[l_片番号];
+                var l_配列 = l_片.Substring(l_開始, Math.Min(C_一度に見る窓数 + C_救済する連の上限 + 1 + p_k長, l_片.Length - l_開始));
+                if (p_行き止まり.Is含む(l_配列))
+                {
+                    V_集める_1リード(l_配列, p_kmerインデックス, p_k長, p_候補, (l_左の窓, l_右の窓) => l_左の窓 >= C_一度に見る窓数 ? 0 : p_置いたリード.Get_含む本数(l_片番号, l_開始 + l_左の窓, l_開始 + l_右の窓 + p_k長));
+                }
+            });
+        }
+
+        /// <summary>
+        /// 一度に見る窓の数ごとの開始位置
+        /// </summary>
+        /// <param name="p_窓数">片の窓の数</param>
+        /// <returns></returns>
+        private static IEnumerable<int> Get_開始位置群(int p_窓数)
+        {
+            for (var l_開始 = 0; l_開始 < p_窓数; l_開始 += C_一度に見る窓数)
+            {
+                yield return l_開始;
+            }
+        }
+
+        /// <summary>
         /// 1 本のリードから救済候補を集める
         /// </summary>
         /// <param name="p_リード">リードの配列</param>
         /// <param name="p_kmerインデックス">この k の信頼できる k-mer 集合</param>
         /// <param name="p_k長">この k の長さ</param>
         /// <param name="p_候補">集めた救済候補</param>
-        private static void V_集める_1リード(string p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, ConcurrentDictionary<UInt128, (int A_観測数, byte[] A_kmer)> p_候補)
+        /// <param name="p_観測数">連の直前と直後の窓の番号から、足す観測数を返す処理</param>
+        private static void V_集める_1リード(string p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, ConcurrentDictionary<UInt128, (int A_観測数, byte[] A_kmer)> p_候補, Func<int, int, int> p_観測数)
         {
             if (p_リード.Length < p_k長 + 2)
             {
@@ -125,14 +175,14 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 var l_連の長さ = l_終わり - l_インデックス;
-                if (l_終わり < l_窓数 && l_信頼[l_終わり] && l_連の長さ <= C_救済する連の上限 && Is行き止まり同士(p_kmerインデックス, l_塩基列.AsSpan(l_インデックス - 1, p_k長), l_塩基列.AsSpan(l_終わり, p_k長)))
+                if (l_終わり < l_窓数 && l_信頼[l_終わり] && l_連の長さ <= C_救済する連の上限 && Is行き止まり同士(p_kmerインデックス, l_塩基列.AsSpan(l_インデックス - 1, p_k長), l_塩基列.AsSpan(l_終わり, p_k長)) && p_観測数(l_インデックス - 1, l_終わり) is var l_観測数 and > 0)
                 {
                     for (var l_内側のインデックス = l_インデックス; l_内側のインデックス < l_終わり; l_内側のインデックス++)
                     {
                         var l_窓 = l_塩基列.AsSpan(l_内側のインデックス, p_k長);
                         var l_キー = KmerPacking.Get_正規化キー(l_窓);
                         var l_控え = l_窓.ToArray();
-                        _ = p_候補.AddOrUpdate(l_キー, _ => (1, l_控え), (_, l_既存) => (l_既存.A_観測数 + 1, l_既存.A_kmer));
+                        _ = p_候補.AddOrUpdate(l_キー, _ => (l_観測数, l_控え), (_, l_既存) => (l_既存.A_観測数 + l_観測数, l_既存.A_kmer));
                     }
                 }
 

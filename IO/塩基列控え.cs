@@ -128,6 +128,33 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
+        /// 塩基列だけの控えを新しく書く (元のファイルとは結び付かないので、使い終えたら呼び手が消す)
+        /// </summary>
+        /// <param name="p_配列群">書く塩基列の並び</param>
+        /// <returns>控えのパス</returns>
+        public static string Get_書いた控え(IEnumerable<string> p_配列群)
+        {
+            var l_控えパス = Path.Combine(A_置き場所!, $"{Interlocked.Increment(ref _通し番号)}{C_控えの拡張子}");
+            using var l_書き込み = new BufferedStream(中間データ置き場.Get_書込ストリーム(l_控えパス), C_バッファの大きさ);
+            foreach (var l_配列 in p_配列群)
+            {
+                V_書込_1本(l_書き込み, string.Empty, l_配列);
+            }
+
+            return l_控えパス;
+        }
+
+        /// <summary>
+        /// 控えの場所を指定して、塩基列を順に返す
+        /// </summary>
+        /// <param name="p_控えパス">Get_書いた控え が返したパス</param>
+        /// <returns>塩基列の並び</returns>
+        public static IEnumerable<string> Get_控えの塩基列(string p_控えパス)
+        {
+            return Get_控えの記録列(p_控えパス, false).Select(static x => x.A_配列);
+        }
+
+        /// <summary>
         /// 元のファイルが書き換わる・消えるときに、その控えを捨てる
         /// </summary>
         /// <param name="p_パス">元のパス</param>

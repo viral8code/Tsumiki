@@ -135,6 +135,11 @@ namespace Tsumiki.Cores.Pipeline
 
                 l_実行結果一覧.Add(l_結果);
                 l_直前 = l_結果;
+                if (l_Is次段引き継ぎ必要 && l_実行結果一覧.Count == 1)
+                {
+                    PlacedReadStore.V_登録(p_引数, l_結果.A_最終パス, l_k長);
+                }
+
                 if (l_Is次段引き継ぎ必要)
                 {
                     l_Is次への引き継ぎに合成リード込み = p_引数.A_Hasペア && l_合成リードの控え.A_本数 > 0;

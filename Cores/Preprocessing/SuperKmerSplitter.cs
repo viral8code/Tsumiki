@@ -1,4 +1,5 @@
 ﻿using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using Tsumiki.Commons;
 using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
@@ -24,6 +25,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// 並びの塩基数を書くバイト数
         /// </summary>
         public const int C_塩基数のバイト数 = 2;
+
+        /// <summary>
+        /// k-mer 1 つの重みを書くバイト数
+        /// </summary>
+        public const int C_重みのバイト数 = 4;
 
         /// <summary>
         /// 束を選ぶ部分配列の長さの上限
@@ -84,17 +90,34 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private ulong[] _混ぜた値 = [];
 
+        /// <summary>
+        /// 読んでいる配列の k-mer ごとの重み、重みを付けないなら null
+        /// </summary>
+        private int[]? _重み群;
+
         #endregion
 
         #region 公開メソッド
 
         /// <summary>
+        /// 配列 1 本を切り、k-mer ごとの重みを並びのあとに付けて溜める (重みが 0 の k-mer は溜めない)
+        /// </summary>
+        /// <param name="p_配列">曖昧塩基を含まない配列</param>
+        /// <param name="p_重み群">k-mer ごとの重み</param>
+        public void V_分ける_重み付き(string p_配列, int[] p_重み群)
+        {
+            this._重み群 = p_重み群;
+            this.V_分ける(p_配列, null, 0);
+            this._重み群 = null;
+        }
+
+        /// <summary>
         /// リード 1 本を切って溜める
         /// </summary>
         /// <param name="p_配列"></param>
-        /// <param name="p_クオリティ"></param>
+        /// <param name="p_クオリティ">品質の文字、null なら品質を見ない</param>
         /// <param name="p_品質下限">これより低い品質の塩基は、曖昧塩基と同じに扱う</param>
-        public void V_分ける(string p_配列, string p_クオリティ, int p_品質下限)
+        public void V_分ける(string p_配列, string? p_クオリティ, int p_品質下限)
         {
             if (p_配列.Length < p_k長)
             {
@@ -115,7 +138,7 @@ namespace Tsumiki.Cores.Preprocessing
             var (l_今の束, l_並びの開始) = (-1, 0);
             for (var l_位置 = 0; l_位置 < p_配列.Length; l_位置++)
             {
-                var l_塩基ID = p_クオリティ[l_位置] < p_品質下限 ? Consts.無効な塩基 : Util.Get_塩基ID(p_配列[l_位置]);
+                var l_塩基ID = p_クオリティ is not null && p_クオリティ[l_位置] < p_品質下限 ? Consts.無効な塩基 : Util.Get_塩基ID(p_配列[l_位置]);
                 if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
                 {
                     this.V_書く(l_今の束, l_並びの開始, l_位置);
@@ -151,7 +174,7 @@ namespace Tsumiki.Cores.Preprocessing
                     (l_最小の位置, l_最小の値) = (l_部分配列の位置, l_混ぜた値);
                 }
 
-                var l_束 = (int)(l_最小の値 & (C_束の数 - 1));
+                var l_束 = this._重み群 is { } l_重み群 && l_重み群[l_kmerの開始] == 0 ? -1 : (int)(l_最小の値 & (C_束の数 - 1));
                 if (l_束 != l_今の束 || l_位置 - l_並びの開始 >= C_並びの塩基数の上限)
                 {
                     this.V_書く(l_今の束, l_並びの開始, l_位置);
@@ -221,11 +244,12 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             var l_塩基数 = p_終了 - p_開始;
-            var l_書く先 = this.Get_書く先(p_束, C_塩基数のバイト数 + ((l_塩基数 + 3) >> 2));
+            var l_重みの位置 = C_塩基数のバイト数 + ((l_塩基数 + 3) >> 2);
+            var l_書く先 = this.Get_書く先(p_束, l_重みの位置 + (this._重み群 is null ? 0 : (l_塩基数 - p_k長 + 1) * C_重みのバイト数));
             BinaryPrimitives.WriteUInt16LittleEndian(l_書く先, (ushort)l_塩基数);
             var l_塩基群 = this._塩基の値.AsSpan(p_開始, l_塩基数);
             var l_位置 = 0;
-            for (var l_バイト = C_塩基数のバイト数; l_バイト < l_書く先.Length; l_バイト++)
+            for (var l_バイト = C_塩基数のバイト数; l_バイト < l_重みの位置; l_バイト++)
             {
                 var l_詰めた値 = 0;
                 for (var l_桁 = 0; l_桁 < 8 && l_位置 < l_塩基数; l_桁 += 2)
@@ -234,6 +258,11 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 l_書く先[l_バイト] = (byte)l_詰めた値;
+            }
+
+            if (this._重み群 is not null)
+            {
+                MemoryMarshal.AsBytes(this._重み群.AsSpan(p_開始, l_塩基数 - p_k長 + 1)).CopyTo(l_書く先[l_重みの位置..]);
             }
         }
 

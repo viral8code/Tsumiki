@@ -57,11 +57,12 @@
         #region 公開メソッド
 
         /// <summary>
-        /// 鍵を 1 回数える
+        /// 鍵を数える
         /// </summary>
         /// <param name="p_鍵"></param>
         /// <param name="p_ハッシュ"></param>
-        public void V_数える(T p_鍵, ulong p_ハッシュ)
+        /// <param name="p_回数">足す回数 (1 以上)</param>
+        public void V_数える(T p_鍵, ulong p_ハッシュ, uint p_回数 = 1U)
         {
             var l_マスク = this._回数群.Length - 1;
             var l_場所 = (int)p_ハッシュ & l_マスク;
@@ -69,7 +70,7 @@
             {
                 if (this._鍵群[l_場所].Equals(p_鍵))
                 {
-                    this._回数群[l_場所]++;
+                    this._回数群[l_場所] += p_回数;
                     return;
                 }
 
@@ -78,7 +79,7 @@
 
             this._鍵群[l_場所] = p_鍵;
             this._ハッシュ群[l_場所] = p_ハッシュ;
-            this._回数群[l_場所] = 1U;
+            this._回数群[l_場所] = p_回数;
             if (++this._件数 * 8L > this._回数群.Length * (long)C_広げる割合)
             {
                 this.V_広げる();

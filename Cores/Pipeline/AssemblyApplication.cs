@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using Tsumiki.Commons;
+using Tsumiki.Cores.Preprocessing;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
@@ -47,6 +48,7 @@ namespace Tsumiki.Cores.Pipeline
             }
             finally
             {
+                PlacedReadStore.V_消去();
                 塩基列控え.V_全消去();
                 塩基列控え.A_置き場所 = null;
                 RepeatRMerVerifier.V_解放_共有索引();

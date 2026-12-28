@@ -344,10 +344,11 @@ namespace Tsumiki.Cores.Preprocessing
         {
             using var l_計測 = new StageTimer($"kmer-count k={p_k長}");
             var l_設定 = ConfigurationManager.A_実行時引数;
-            var l_組の数 = SuperKmerCounter.Get_組の数(Get_延べ数の見込み(p_ファイル群), l_設定.A_メモリ予算バイト数);
+            var l_置いたリード = PlacedReadStore.Get_使える分(p_ファイル群);
+            var l_組の数 = SuperKmerCounter.Get_組の数((long)(Get_延べ数の見込み(p_ファイル群) * (l_置いたリード?.A_残りの割合 ?? 1D)), l_設定.A_メモリ予算バイト数);
             var l_読んだ回数 = new int[p_ファイル群.Count];
-            var l_レコード群 = p_ファイル群.Select((x, i) => ((Func<IEnumerable<(string A_配列, string A_クオリティ)>>)(() => Get_進捗を出すレコード列(x.A_パス, x.A_Phredオフセット, l_読んだ回数[i]++ == 0)), x.A_Phredオフセット + l_設定.A_クオリティカットオフ)).ToList();
-            var l_結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, l_組の数, Math.Max(1, l_設定.A_スレッド数), p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ);
+            var l_レコード群 = p_ファイル群.Select((x, i) => ((Func<IEnumerable<(string A_配列, string A_クオリティ)>>)(() => Get_進捗を出すレコード列(x.A_パス, l_置いたリード is null ? Get_レコード列(x.A_パス, x.A_Phredオフセット) : 塩基列控え.Get_控えの塩基列(l_置いたリード.A_残りの控えパス群[i]).Select(static y => (y, Get_下限より高いクオリティ(y.Length))), l_読んだ回数[i]++ == 0)), x.A_Phredオフセット + l_設定.A_クオリティカットオフ)).ToList();
+            var l_結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, l_組の数, Math.Max(1, l_設定.A_スレッド数), p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, l_置いたリード);
             Logger.V_出力(メッセージID.束に分けて数えたkmer, l_結果.A_通しの数, l_結果.A_残さなかった数);
             return l_結果;
         }
@@ -356,13 +357,13 @@ namespace Tsumiki.Cores.Preprocessing
         /// リードを順に返しながら、初めの回だけ読んだ本数をログに出す
         /// </summary>
         /// <param name="p_ファイルパス"></param>
-        /// <param name="p_Phredオフセット"></param>
+        /// <param name="p_レコード列"></param>
         /// <param name="p_Is進捗を出す"></param>
         /// <returns></returns>
-        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_進捗を出すレコード列(string p_ファイルパス, int p_Phredオフセット, bool p_Is進捗を出す)
+        private static IEnumerable<(string A_配列, string A_クオリティ)> Get_進捗を出すレコード列(string p_ファイルパス, IEnumerable<(string A_配列, string A_クオリティ)> p_レコード列, bool p_Is進捗を出す)
         {
             var l_本数 = 0UL;
-            foreach (var l_レコード in Get_レコード列(p_ファイルパス, p_Phredオフセット))
+            foreach (var l_レコード in p_レコード列)
             {
                 yield return l_レコード;
                 if (++l_本数 % Consts.進捗ログ間隔 == 0UL && p_Is進捗を出す)
