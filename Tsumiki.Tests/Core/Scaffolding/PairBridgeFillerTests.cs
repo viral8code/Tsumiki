@@ -1684,13 +1684,56 @@ namespace Tsumiki.Tests.Core
                 l_入る空き[1] = false;
             }
 
-            var l_結果 = PairBridgeFiller.Get_反復を越える辺(l_向きの票数, l_長さ, l_比, l_出る空き, l_入る空き);
+            var l_結果 = PairBridgeFiller.Get_反復を越える辺(l_向きの票数, l_長さ, l_比, l_出る空き, l_入る空き, static (_, _) => 0);
 
             Assert.Equal(p_期待する数, l_結果.Count);
             if (p_期待する数 == 1)
             {
                 Assert.Equal((0, 4, C_判定の反復長), l_結果[0]);
             }
+        }
+
+        /// <summary>
+        /// 反復を越える N 列の長さ: A → R → B の R (713 bp) に、A の末尾が 100 bp、B の先頭が 80 bp 入り込んでいれば 713 − 180 = 533。
+        /// 片側しか重ならなければ 713、2 つの重なりの和が R より長ければ下限の 10
+        /// </summary>
+        /// <param name="p_左の重なり">A の末尾と R の先頭の重なり</param>
+        /// <param name="p_右の重なり">R の末尾と B の先頭の重なり</param>
+        /// <param name="p_期待">N 列の長さ</param>
+        [Theory]
+        [InlineData(100, 80, 533)]
+        [InlineData(100, 0, 713)]
+        [InlineData(400, 400, 10)]
+        public void 反復を越えるN列の長さ_両側の重なりを引く(int p_左の重なり, int p_右の重なり, int p_期待)
+        {
+            var l_向きの票数 = new Dictionary<int, List<(int A_先, int A_票数)>>
+            {
+                [0] = [(2, C_判定の反復への票), (4, 4)],
+                [5] = [(3, C_判定の反復への票), (1, 4)],
+            };
+            var l_重なり = new Dictionary<(int, int), int> { [(0, 2)] = p_左の重なり, [(3, 1)] = p_左の重なり, [(2, 4)] = p_右の重なり, [(5, 3)] = p_右の重なり };
+            int[] l_長さ = [C_判定の配列長, C_判定の配列長, C_判定の反復長, C_判定の反復長, C_判定の配列長, C_判定の配列長];
+
+            var l_結果 = PairBridgeFiller.Get_反復を越える辺(l_向きの票数, l_長さ, [1D, 1D, 9D, 9D, 1D, 1D], [.. l_長さ.Select(static _ => true)], [.. l_長さ.Select(static _ => true)], (l_前, l_後) => l_重なり[(l_前, l_後)]);
+
+            Assert.Equal([(0, 4, p_期待)], l_結果);
+        }
+
+        /// <summary>
+        /// 端の一致の長さ: 末尾 60 bp を共有すれば 60、共有が 24 bp なら 0 (25 bp から数える)、無関係なら 0
+        /// </summary>
+        /// <param name="p_共有">共有する長さ</param>
+        /// <param name="p_期待">返す長さ</param>
+        [Theory]
+        [InlineData(60, 60)]
+        [InlineData(24, 0)]
+        [InlineData(0, 0)]
+        public void 端の一致の長さ_末尾と先頭の一番長い一致を返す(int p_共有, int p_期待)
+        {
+            var l_前 = V_生成_ゲノム(C_A長, C_ゲノムの種);
+            var l_後 = l_前[(l_前.Length - p_共有)..] + V_生成_ゲノム(C_挟むB長, C_越える種 + 1);
+
+            Assert.Equal(p_期待, PairBridgeFiller.Get_端の一致の長さ(l_前, l_後));
         }
 
         /// <summary>

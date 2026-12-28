@@ -895,7 +895,7 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_長さ = p_頂点.Select(x => x.Length).ToArray();
             var l_比 = Enumerable.Range(0, p_頂点.Length).Select(v => Get_密度(p_当たり数, p_頂点, v) / l_基準).ToArray();
-            return Get_反復を越える辺(Get_向きの票数(p_票), l_長さ, l_比, p_出る.Select(x => x is null).ToArray(), p_入る.Select(x => x < 0).ToArray());
+            return Get_反復を越える辺(Get_向きの票数(p_票), l_長さ, l_比, p_出る.Select(x => x is null).ToArray(), p_入る.Select(x => x < 0).ToArray(), (l_前, l_後) => Get_端の一致の長さ(p_頂点[l_前], p_頂点[l_後]));
         }
 
         /// <summary>
@@ -919,15 +919,16 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 短い多コピーの反復を挟む単一コピーの端どうしの辺を、u の番号の小さい順に選ぶ<br/>
         /// u から反復の向こうの相手 x を選び (Get_反復の向こうの相手)、u の出る辺と x の入る辺が空いていて、x^1 から選んだ相手が u^1 なら選ぶ。
-        /// N 列の長さは max(C_縦の反復のN列の最小数, 両側から見た反復の長さ)。選んだ辺の両端は埋まったものとする
+        /// N 列の長さは、両側から見た長さ (Get_反復を越えるN列の長さ) の大きいほう。選んだ辺の両端は埋まったものとする
         /// </summary>
         /// <param name="p_向きの票数">頂点ごとの出る票 (票の多い順)</param>
         /// <param name="p_長さ">頂点ごとの長さ</param>
         /// <param name="p_比">頂点ごとの、右端の窓の密度 ÷ 基準の密度</param>
         /// <param name="p_Is出る空き">頂点ごとに、出る辺が空いているか</param>
         /// <param name="p_Is入る空き">頂点ごとに、入る辺が空いているか</param>
+        /// <param name="p_端の一致">前の頂点の末尾と後の頂点の先頭の、完全に一致する長さ (無ければ 0) を返す</param>
         /// <returns>選んだ辺 (u、x、N 列の長さ)</returns>
-        internal static List<(int A_u, int A_x, int A_N列の長さ)> Get_反復を越える辺(IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比, bool[] p_Is出る空き, bool[] p_Is入る空き)
+        internal static List<(int A_u, int A_x, int A_N列の長さ)> Get_反復を越える辺(IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比, bool[] p_Is出る空き, bool[] p_Is入る空き, Func<int, int, int> p_端の一致)
         {
             var l_出る空き = (bool[])p_Is出る空き.Clone();
             var l_入る空き = (bool[])p_Is入る空き.Clone();
@@ -949,10 +950,49 @@ namespace Tsumiki.Cores.Scaffolding
                 l_出る空き[l_x ^ 1] = false;
                 l_入る空き[l_x] = false;
                 l_入る空き[l_u ^ 1] = false;
-                l_結果.Add((l_u, l_x, Math.Max(C_縦の反復のN列の最小数, Math.Max(l_相手.A_反復の長さ, l_逆.A_反復の長さ))));
+                l_結果.Add((l_u, l_x, Math.Max(Get_反復を越えるN列の長さ(l_u, l_相手.A_反復, l_x, p_長さ, p_端の一致), Get_反復を越えるN列の長さ(l_x ^ 1, l_逆.A_反復, l_u ^ 1, p_長さ, p_端の一致))));
             }
 
             return l_結果;
+        }
+
+        /// <summary>
+        /// 反復を挟んで u と x を繋ぐ N 列の長さを決める<br/>
+        /// u の末尾と反復の先頭、反復の末尾と x の先頭がどちらも重なっていれば、反復の長さから 2 つの重なりを引いた長さ (C_N列の最小数 以上)。
+        /// どちらかの重なりが無ければ max(C_縦の反復のN列の最小数, 反復の長さ)
+        /// </summary>
+        /// <param name="p_u">反復の手前の頂点</param>
+        /// <param name="p_反復">反復の頂点</param>
+        /// <param name="p_x">反復の向こうの頂点</param>
+        /// <param name="p_長さ">頂点ごとの長さ</param>
+        /// <param name="p_端の一致">前の頂点の末尾と後の頂点の先頭の、完全に一致する長さ (無ければ 0) を返す</param>
+        /// <returns>N 列の長さ</returns>
+        private static int Get_反復を越えるN列の長さ(int p_u, int p_反復, int p_x, int[] p_長さ, Func<int, int, int> p_端の一致)
+        {
+            var l_左の重なり = p_端の一致(p_u, p_反復);
+            var l_右の重なり = p_端の一致(p_反復, p_x);
+            return l_左の重なり > 0 && l_右の重なり > 0
+                ? Math.Max(C_N列の最小数, p_長さ[p_反復] - l_左の重なり - l_右の重なり)
+                : Math.Max(C_縦の反復のN列の最小数, p_長さ[p_反復]);
+        }
+
+        /// <summary>
+        /// 前の配列の末尾と後の配列の先頭が完全に一致する、一番長い長さを返す (C_種長 以上 C_窓長 以下)
+        /// </summary>
+        /// <param name="p_前">前の配列</param>
+        /// <param name="p_後">後の配列</param>
+        /// <returns>一致する長さ、無ければ 0</returns>
+        internal static int Get_端の一致の長さ(string p_前, string p_後)
+        {
+            for (var l_長さ = Math.Min(C_窓長, Math.Min(p_前.Length, p_後.Length)); l_長さ >= C_種長; l_長さ--)
+            {
+                if (p_前.AsSpan(p_前.Length - l_長さ).SequenceEqual(p_後.AsSpan(0, l_長さ)))
+                {
+                    return l_長さ;
+                }
+            }
+
+            return 0;
         }
 
         /// <summary>
@@ -965,8 +1005,8 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_向きの票数">頂点ごとの出る票 (票の多い順)</param>
         /// <param name="p_長さ">頂点ごとの長さ</param>
         /// <param name="p_比">頂点ごとの、右端の窓の密度 ÷ 基準の密度</param>
-        /// <returns>相手の頂点と反復の長さ、無ければ null</returns>
-        private static (int A_先, int A_反復の長さ)? Get_反復の向こうの相手(int p_u, IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比)
+        /// <returns>相手の頂点と反復の頂点、無ければ null</returns>
+        private static (int A_先, int A_反復)? Get_反復の向こうの相手(int p_u, IReadOnlyDictionary<int, List<(int A_先, int A_票数)>> p_向きの票数, int[] p_長さ, double[] p_比)
         {
             if (p_長さ[p_u] < C_窓長 || p_比[p_u] > C_多コピーとみなす密度の比 || !p_向きの票数.TryGetValue(p_u, out var l_票) || l_票.Count < 2 || !Is短い多コピーの反復(l_票[0].A_先, p_長さ, p_比))
             {
@@ -982,7 +1022,7 @@ namespace Tsumiki.Cores.Scaffolding
             var (l_x, l_票数) = l_相手群[0];
             var l_次の票数 = l_相手群.Count > 1 ? l_相手群[1].A_票数 : 0;
             var l_Is選ぶ = l_票数 >= C_越える票の下限 && l_票数 >= C_首位の優勢比 * l_次の票数 && p_長さ[l_x] >= C_窓長 && p_比[l_x ^ 1] <= C_多コピーとみなす密度の比;
-            return l_Is選ぶ ? (l_x, p_長さ[l_票[0].A_先]) : null;
+            return l_Is選ぶ ? (l_x, l_票[0].A_先) : null;
         }
 
         /// <summary>
