@@ -8,7 +8,7 @@ namespace Tsumiki.Cores.Scaffolding
     /// <summary>
     /// 縦列反復などで切れた両端を、間の長さを決めずに長さ不明のギャップで繋ぐ<br/>
     /// 端からリードの k-mer を辿り、届くほかの配列の端が互いに相手だけで、両方の配列が反復ほど深くない組を選ぶ<br/>
-    /// k-mer は決まった長さと、それよりリード長に近い長さの 2 通りで辿る。長いほうで決まった組は、出現数の少ない枝まで辿ってもほかの端に届かないものだけを使う<br/>
+    /// k-mer は決まった長さと、それよりリード長に近い長さの 2 通りで辿る。決まった組は、出現数の少ない枝まで辿ってもほかの端に届かないものだけを使う<br/>
     /// 配列 i の順向きを頂点 2i、逆相補を頂点 2i+1 とする
     /// </summary>
     internal static class TandemEndJoiner
@@ -26,7 +26,7 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_出現数の下限 = 3;
 
         /// <summary>
-        /// 長いほうの k-mer で決まった相手を確かめるときの、出現数の下限 (長いほど出現数が減り、本物の枝も 3 回に届かないことがある)
+        /// 決まった相手を確かめるときの、出現数の下限 (浅いデータや長い k-mer では、本物の枝も 3 回に届かないことがある)
         /// </summary>
         private const int C_確かめる出現数の下限 = 1;
 
@@ -157,11 +157,7 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_中ほどへ入った = Get_中ほどへ入った頂点群(p_頂点, l_範囲群, [.. l_組群.SelectMany(static x => new[] { x.A_u, x.A_x ^ 1, })], p_k長);
             _ = l_組群.RemoveAll(x => l_中ほどへ入った.Contains(x.A_u) || l_中ほどへ入った.Contains(x.A_x ^ 1));
-            if (p_k長 > C_短いk長)
-            {
-                _ = l_組群.RemoveAll(x => !Isほかの端に届かない(p_頂点, x.A_u, x.A_x, l_先頭の表, l_続き, p_k長) || !Isほかの端に届かない(p_頂点, x.A_x ^ 1, x.A_u ^ 1, l_先頭の表, l_続き, p_k長));
-            }
-
+            _ = l_組群.RemoveAll(x => !Isほかの端に届かない(p_頂点, x.A_u, x.A_x, l_先頭の表, l_続き, p_k長) || !Isほかの端に届かない(p_頂点, x.A_x ^ 1, x.A_u ^ 1, l_先頭の表, l_続き, p_k長));
             return l_組群;
         }
 

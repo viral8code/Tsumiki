@@ -183,6 +183,27 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 91-mer だけで辿るときも、左の端から別の配列の端へ続くリードがあれば繋がない (境目を跨ぐ 91-mer は 1 組につき 1 回で、辿る下限の 3 回に届かない)<br/>
+        /// 1 回だけの枝は、もう片方の枝 (20 回ほど) の 1/10 に満たないので読み誤りとみる
+        /// </summary>
+        /// <param name="p_足す本数">別の配列の端へ続くリードの本数</param>
+        /// <param name="p_繋ぐ組数">繋ぐはずの組の数</param>
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 1)]
+        [InlineData(2, 0)]
+        public void 繋いだ配列群_短いkの相手も少ない枝で確かめる(int p_足す本数, int p_繋ぐ組数)
+        {
+            var l_別 = V_生成(C_脇の長さ, 4);
+            string[] l_続くリード群 = [_左[^100..] + l_別[..50], _左[^40..] + l_別[..110], l_別[..C_リード長]];
+            var l_足すリード群 = l_続くリード群.SelectMany(x => Enumerable.Repeat(x, p_足す本数));
+
+            _ = TandemEndJoiner.Get_繋いだ配列群([("a", _左), ("b", _右), ("c", l_別)], ReadMinimizerIndex.V_構築(() => Get_リード群(_左 + _単位 + _右).Concat(l_足すリード群)), 0, 1, out var l_統計);
+
+            Assert.Equal(p_繋ぐ組数, l_統計.A_繋いだ組数);
+        }
+
+        /// <summary>
         /// 長いほうの k-mer は、91 とリード長の中間の奇数。91 より長くならなければ使わない
         /// </summary>
         /// <param name="p_リード長">代表リード長</param>
