@@ -90,7 +90,7 @@ namespace Tsumiki.Cores.Scaffolding
             }
 
             var l_染色体の下限 = l_場所.Values.All(x => x.Count == 0) ? 0D : C_染色体とみなす比 * Get_中央の本数([.. p_配列群.Where(x => !l_候補.Contains(x)).Select(x => x.A_配列)], p_リード索引);
-            return [.. p_配列群.AsParallel().AsOrdered().Where(x => !l_候補.Contains(x) || !Is読み誤り(x.A_配列, l_場所, p_リード索引, l_染色体の下限))];
+            return [.. p_配列群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Where(x => !l_候補.Contains(x) || !Is読み誤り(x.A_配列, l_場所, p_リード索引, l_染色体の下限))];
         }
 
         #endregion

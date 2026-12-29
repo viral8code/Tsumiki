@@ -218,7 +218,8 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// 1 つの周期で、s[i] = s[i+周期] (A・C・G・T どうし) が C_続きの下限 以上続く所を集める
+        /// 1 つの周期で、s[i] = s[i+周期] (A・C・G・T どうし) が C_続きの下限 以上続く所を集める<br/>
+        /// 続きの始めから C_続きの下限 だけ先を後ろから比べ、違う所があればその次まで飛ばす
         /// </summary>
         /// <param name="p_配列">配列</param>
         /// <param name="p_周期">周期</param>
@@ -226,29 +227,45 @@ namespace Tsumiki.Cores.Scaffolding
         private static List<(int A_始め, int A_終わり)> Get_続き群(string p_配列, int p_周期)
         {
             List<(int A_始め, int A_終わり)> l_続き群 = [];
-            var l_続き = 0;
-            for (var l_配列の位置 = 0; l_配列の位置 + p_周期 < p_配列.Length; l_配列の位置++)
+            var l_比べる終わり = p_配列.Length - p_周期;
+            var l_始め = 0;
+            while (l_始め + C_続きの下限 <= l_比べる終わり)
             {
-                if (Is塩基(p_配列[l_配列の位置]) && p_配列[l_配列の位置] == p_配列[l_配列の位置 + p_周期])
+                var l_違う所 = l_始め + C_続きの下限 - 1;
+                while (l_違う所 >= l_始め && Is続く(p_配列, l_違う所, p_周期))
                 {
-                    l_続き++;
+                    l_違う所--;
+                }
+
+                if (l_違う所 >= l_始め)
+                {
+                    l_始め = l_違う所 + 1;
                     continue;
                 }
 
-                if (l_続き >= C_続きの下限)
+                var l_終わり = l_始め + C_続きの下限;
+                while (l_終わり < l_比べる終わり && Is続く(p_配列, l_終わり, p_周期))
                 {
-                    l_続き群.Add((l_配列の位置 - l_続き, l_配列の位置 + p_周期));
+                    l_終わり++;
                 }
 
-                l_続き = 0;
-            }
-
-            if (l_続き >= C_続きの下限)
-            {
-                l_続き群.Add((p_配列.Length - p_周期 - l_続き, p_配列.Length));
+                l_続き群.Add((l_始め, l_終わり + p_周期));
+                l_始め = l_終わり + 1;
             }
 
             return l_続き群;
+        }
+
+        /// <summary>
+        /// 位置の塩基が A・C・G・T で、周期だけ後ろの文字と同じか
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_位置">位置</param>
+        /// <param name="p_周期">周期</param>
+        /// <returns>同じなら真</returns>
+        private static bool Is続く(string p_配列, int p_位置, int p_周期)
+        {
+            return p_配列[p_位置] == p_配列[p_位置 + p_周期] && Is塩基(p_配列[p_位置]);
         }
 
         /// <summary>

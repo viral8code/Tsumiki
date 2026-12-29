@@ -13,7 +13,7 @@ namespace Tsumiki.IO
         /// <summary>
         /// バッファサイズ
         /// </summary>
-        private const int C_バッファサイズ = 1 << 25;
+        private const int C_バッファサイズ = 1 << 18;
 
         /// <summary>
         /// 圧縮された配列ファイルの拡張子
@@ -61,7 +61,7 @@ namespace Tsumiki.IO
         /// まだ読める行があるか
         /// </summary>
         /// <returns>続きがあれば true</returns>
-        public bool Has続き()
+        public virtual bool Has続き()
         {
             return !this._読み込み.EndOfStream;
         }
@@ -94,8 +94,16 @@ namespace Tsumiki.IO
         /// <returns>見出し行の前か終わりなら true</returns>
         protected bool Is見出しの前か終わり(char p_印)
         {
-            var l_次 = this._読み込み.Peek();
-            return l_次 < 0 || l_次 == p_印;
+            return this._読み込み.EndOfStream || this._読み込み.Peek() == p_印;
+        }
+
+        /// <summary>
+        /// 次の文字が改行か
+        /// </summary>
+        /// <returns>空行の前なら true</returns>
+        protected bool Is空行の前()
+        {
+            return !this._読み込み.EndOfStream && this._読み込み.Peek() is '\r' or '\n';
         }
 
         /// <summary>

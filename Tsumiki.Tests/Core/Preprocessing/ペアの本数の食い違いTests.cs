@@ -92,6 +92,21 @@ namespace Tsumiki.Tests.Core.Preprocessing
             Assert.Equal(5, File.ReadLines(l_出力1).Count() / 4);
         }
 
+        /// <summary>
+        /// 途中から順がずれたペアは、本数が同じでも前処理が止める
+        /// </summary>
+        [Fact]
+        public void V_途中から順がずれていれば前処理が止まる()
+        {
+            var l_順 = this.V_書く_FASTQ("r_1.fq", 300);
+            var l_逆 = this.V_書く_FASTQ("r_2.fq", 301);
+            var l_行群 = File.ReadAllLines(l_逆);
+            File.WriteAllLines(l_逆, l_行群[..800].Concat(l_行群[804..]));
+            var l_例外 = Assert.ThrowsAny<Exception>(() => Preprocessor.V_前処理_リードファイル(l_順, l_逆, Path.Combine(this._作業ディレクトリ, "p_1.fq"), Path.Combine(this._作業ディレクトリ, "p_2.fq"), 33));
+            var l_文言 = Messages.Get_文言(メッセージID.入力_ペアの名前が違う, l_順, l_逆, 201, "@read200", "@read201");
+            Assert.Contains(l_例外 is AggregateException l_束 ? l_束.Flatten().InnerExceptions : [l_例外], x => x.Message == l_文言);
+        }
+
         #endregion
 
         #region 内部メソッド

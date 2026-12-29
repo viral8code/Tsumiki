@@ -358,7 +358,7 @@ namespace Tsumiki.Core
             {
                 var (l_ID1, l_基準配列) = l_読み込み1.Current;
                 var (l_ID2, l_比較配列) = l_読み込み2.Current;
-                if (Util.Get_ペア共通ID(l_ID1) != Util.Get_ペア共通ID(l_ID2))
+                if (!Util.Isペアの名前(l_ID1, l_ID2))
                 {
                     if (!l_Is不一致警告済み)
                     {

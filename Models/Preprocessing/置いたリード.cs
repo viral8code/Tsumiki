@@ -1,4 +1,6 @@
-﻿namespace Tsumiki.Models.Preprocessing
+﻿using Tsumiki.Commons;
+
+namespace Tsumiki.Models.Preprocessing
 {
     /// <summary>
     /// 配列の片に置いて場所だけを持つリードと、置けずに塩基列で残したリード
@@ -71,7 +73,7 @@
                 this._置き場所群[l_場所.A_片番号][--l_本数群[l_場所.A_片番号]] = l_場所;
             }
 
-            _ = Parallel.ForEach(this._置き場所群, static x => Array.Sort(x, static (l_前, l_後) => l_前.A_開始.CompareTo(l_後.A_開始)));
+            _ = Parallel.ForEach(this._置き場所群, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, static x => Array.Sort(x, static (l_前, l_後) => l_前.A_開始.CompareTo(l_後.A_開始)));
             this.A_置いた本数 = this._置き場所群.Sum(static x => x.Length);
             this.A_残りの割合 = l_置いた塩基数 + p_残りの塩基数 == 0L ? 1D : (double)p_残りの塩基数 / (l_置いた塩基数 + p_残りの塩基数);
         }

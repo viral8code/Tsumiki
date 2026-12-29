@@ -51,6 +51,22 @@ namespace Tsumiki.IO
             }
         }
 
+        /// <summary>
+        /// ペアの 2 本の名前がそろっているかを確かめ、そろっていなければ例外にする
+        /// </summary>
+        /// <param name="p_順リードのパス">順リードのパス</param>
+        /// <param name="p_逆リードのパス">逆リードのパス</param>
+        /// <param name="p_本目">ファイルの先頭から何本目か</param>
+        /// <param name="p_順リードのID">順リードの ID</param>
+        /// <param name="p_逆リードのID">逆リードの ID</param>
+        public static void V_確かめる_名前(string p_順リードのパス, string p_逆リードのパス, long p_本目, string p_順リードのID, string p_逆リードのID)
+        {
+            if (!Util.Isペアの名前(p_順リードのID, p_逆リードのID))
+            {
+                throw new InvalidDataException(Messages.Get_文言(メッセージID.入力_ペアの名前が違う, p_順リードのパス, p_逆リードのパス, p_本目, p_順リードのID, p_逆リードのID));
+            }
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -79,15 +95,16 @@ namespace Tsumiki.IO
         {
             using var l_読み込み1 = new FastqReader(p_順リード);
             using var l_読み込み2 = new FastqReader(p_逆リード);
+            var l_Is同じ = true;
             for (var l_本目 = 0; l_本目 < C_比べるリード数 && l_読み込み1.Has続き() && l_読み込み2.Has続き(); l_本目++)
             {
-                if (l_読み込み1.Get_次のレコード().A_配列 != l_読み込み2.Get_次のレコード().A_配列)
-                {
-                    return false;
-                }
+                var (l_順のID, l_順, _) = l_読み込み1.Get_次のレコード();
+                var (l_逆のID, l_逆, _) = l_読み込み2.Get_次のレコード();
+                V_確かめる_名前(p_順リード, p_逆リード, l_本目 + 1L, l_順のID, l_逆のID);
+                l_Is同じ &= l_順 == l_逆;
             }
 
-            return true;
+            return l_Is同じ;
         }
 
         #endregion

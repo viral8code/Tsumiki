@@ -171,9 +171,59 @@ namespace Tsumiki.Tests.IO
             Assert.Equal([(Consts.塩基文字, C_塩基配列_TTTT), (C_塩基配列_CCCC, C_塩基配列_AAAA), (C_塩基配列_GGGG, string.Empty)], l_組群);
         }
 
+        /// <summary>
+        /// 長さ 0 のリードは空文字で返し、後ろのリードをずらさない
+        /// </summary>
+        /// <param name="p_改行">改行の文字</param>
+        [Theory]
+        [InlineData("\n")]
+        [InlineData("\r\n")]
+        public void Get_次のレコード_長さ0のリードがあっても後ろをずらさない(string p_改行)
+        {
+            var l_パス = this.Get_書き出し先(string.Join(p_改行, "@a", "ACGT", "+", "IIII", "@b", "", "+", "", "@c", "GGCC", "+", "JJJJ", "@d", "", "+", "", ""));
+            Assert.Equal([("@a", "ACGT", "IIII"), ("@b", "", ""), ("@c", "GGCC", "JJJJ"), ("@d", "", "")], Get_全レコード(l_パス));
+        }
+
+        /// <summary>
+        /// レコードの間と末尾の空行は読み飛ばす
+        /// </summary>
+        [Fact]
+        public void Get_次のレコード_レコードの間と末尾の空行は読み飛ばす()
+        {
+            var l_パス = this.Get_書き出し先("\n@a\nACGT\n+\nIIII\n\n@b\nGGCC\n+\nJJJJ\n\n\n");
+            Assert.Equal([("@a", "ACGT", "IIII"), ("@b", "GGCC", "JJJJ")], Get_全レコード(l_パス));
+        }
+
+        /// <summary>
+        /// 小文字の塩基は大文字にそろえ、品質の文字は変えない
+        /// </summary>
+        [Fact]
+        public void Get_次のレコード_小文字の塩基は大文字にそろえる()
+        {
+            var l_パス = this.Get_書き出し先("@a\nacgtnN\n+\nabcdef\n");
+            Assert.Equal([("@a", "ACGTNN", "abcdef")], Get_全レコード(l_パス));
+        }
+
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// ファイルの全部のレコードを読む
+        /// </summary>
+        /// <param name="p_パス">FASTQ のパス</param>
+        /// <returns>ID・配列・品質の並び</returns>
+        private static List<(string A_ID, string A_配列, string A_クオリティ)> Get_全レコード(string p_パス)
+        {
+            List<(string, string, string)> l_レコード群 = [];
+            using var l_読み込み = new FastqReader(p_パス);
+            while (l_読み込み.Has続き())
+            {
+                l_レコード群.Add(l_読み込み.Get_次のレコード());
+            }
+
+            return l_レコード群;
+        }
 
         /// <summary>
         /// 中身を書き出した一時ファイルのパスを返す

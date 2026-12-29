@@ -389,17 +389,22 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static string Get_ペア共通ID(string p_ID)
         {
-            var l_空白位置 = p_ID.IndexOf(' ');
-            if (l_空白位置 >= 0 && l_空白位置 + 1 < p_ID.Length)
-            {
-                var l_後半 = p_ID[(l_空白位置 + 1)..];
-                if (l_後半.Length > 1 && l_後半[1] == ':' && (l_後半[0] == '1' || l_後半[0] == '2'))
-                {
-                    return p_ID[..l_空白位置];
-                }
-            }
+            var l_空白位置 = p_ID.AsSpan().IndexOfAny(' ', '\t');
+            var l_名前 = l_空白位置 > 0 ? p_ID.AsSpan(0, l_空白位置) : p_ID.AsSpan();
+            return (l_名前.Length > 2 && l_名前[^2] == '/' && l_名前[^1] is '1' or '2' or 'A' or 'B' ? l_名前[..^2] : l_名前).ToString();
+        }
 
-            return p_ID.Length > 2 && p_ID[^2] == '/' && (p_ID[^1] == '1' || p_ID[^1] == '2') ? p_ID[..^2] : p_ID.Length > 2 && p_ID[^2] == '/' && (p_ID[^1] == 'A' || p_ID[^1] == 'B') ? p_ID[..^2] : p_ID;
+        /// <summary>
+        /// 2 つのリード ID が、同じペアの順リードと逆リードの名前か
+        /// </summary>
+        /// <param name="p_順リードのID">順リードの ID</param>
+        /// <param name="p_逆リードのID">逆リードの ID</param>
+        /// <returns>同じペアの名前なら true</returns>
+        public static bool Isペアの名前(string p_順リードのID, string p_逆リードのID)
+        {
+            var l_順 = Get_ペア共通ID(p_順リードのID);
+            var l_逆 = Get_ペア共通ID(p_逆リードのID);
+            return l_順 == l_逆 || (l_順.Length == l_逆.Length && l_順.Length > 2 && l_順[^1] is '1' or '2' && l_逆[^1] is '1' or '2' && l_順[^2] is '.' or '_' && l_順.AsSpan(0, l_順.Length - 1).SequenceEqual(l_逆.AsSpan(0, l_逆.Length - 1)));
         }
 
         #endregion

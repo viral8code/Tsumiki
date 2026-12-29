@@ -500,7 +500,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                         var l_pairID1 = Util.Get_ペア共通ID(l_ID1);
                         var l_pairID2 = Util.Get_ペア共通ID(l_ID2);
-                        if (l_pairID1 != l_pairID2)
+                        if (!Util.Isペアの名前(l_ID1, l_ID2))
                         {
                             V_追加_局所リード(l_局所リード, l_遭遇数, l_乱数, l_一致1, new 読取証拠(l_基準配列, string.Empty));
                             V_追加_局所リード(l_局所リード, l_遭遇数, l_乱数, l_一致2, new 読取証拠(l_比較配列, string.Empty));
@@ -600,7 +600,7 @@ namespace Tsumiki.Cores.Scaffolding
 
                         var l_pairID1 = Util.Get_ペア共通ID(l_ID1);
                         var l_pairID2 = Util.Get_ペア共通ID(l_ID2);
-                        var l_pairID = l_pairID1 == l_pairID2 ? l_pairID1 : string.Empty;
+                        var l_pairID = Util.Isペアの名前(l_ID1, l_ID2) ? l_pairID1 : string.Empty;
                         V_追加_局所リード(l_拡張プール, l_遭遇数, l_乱数, l_一致1, new 読取証拠(l_基準配列, l_pairID));
                         V_追加_局所リード(l_拡張プール, l_遭遇数, l_乱数, l_一致2, new 読取証拠(l_比較配列, l_pairID));
                     }

@@ -242,10 +242,12 @@ namespace Tsumiki.Utilities
 
             var l_絞り込み = p_k長 > 0 && p_k長 < p_r長 ? p_kmerインデックス : null;
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            _ = Parallel.ForEach(l_パス群, l_パス =>
+            var l_同時に読む数 = Math.Min(l_パス群.Count, l_スレッド数);
+            var l_ファイルあたりのスレッド数 = Math.Max(1, l_スレッド数 / Math.Max(1, l_同時に読む数));
+            _ = Parallel.ForEach(l_パス群, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, l_同時に読む数) }, l_パス =>
             {
-                var l_束群 = Enumerable.Range(0, l_スレッド数).Select(_ => new 登録束(l_検証器)).ToArray();
-                ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列(l_パス), (l_リード, l_ワーカー番号) =>
+                var l_束群 = Enumerable.Range(0, l_ファイルあたりのスレッド数).Select(_ => new 登録束(l_検証器)).ToArray();
+                ReadPipeline.V_実行(l_ファイルあたりのスレッド数, l_ファイルあたりのスレッド数 * 256, FastqReader.Get_生リード列(l_パス), (l_リード, l_ワーカー番号) =>
                 {
                     if (l_リード is not null)
                     {

@@ -287,6 +287,31 @@ namespace Tsumiki.Tests.Core
             Assert.Contains(l_結果[0].A_配列, new[] { l_ゲノム, Util.V_逆相補_曖昧塩基あり(l_ゲノム) });
         }
 
+        /// <summary>
+        /// 首位の票が次点の 3 倍に届かなければ繋がず、別の続きのリードが 1 本だけなら繋ぐことを検証する
+        /// </summary>
+        /// <param name="p_別の続きの間隔">別の続きを持つリードを切り出す間隔</param>
+        /// <param name="p_繋ぐ数">繋ぐはずの数</param>
+        [Theory]
+        [InlineData(20, 0)]
+        [InlineData(1000, 1)]
+        public void Get_繋いだ配列群_首位の票が次点の3倍に届かなければ繋がない(int p_別の続きの間隔, int p_繋ぐ数)
+        {
+            var l_ゲノム = Get_ゲノム();
+            var l_C = Get_ランダムな塩基(new Random(778), 3000);
+            var l_配列群 = new List<(string A_ID, string A_配列)>
+            {
+                (C_項目_A, l_ゲノム[..3000]),
+                (C_項目_B, l_ゲノム[3000..]),
+                (C_項目_C, l_C),
+            };
+            var l_別の続き = l_ゲノム[..3000] + l_C;
+            var l_リード群 = Get_リード群(l_ゲノム).Concat(Get_リード群(l_C)).Concat(Get_リード群(l_別の続き, s => s is >= 2860 and < 2990 && (s - 2920) % p_別の続きの間隔 == 0)).ToList();
+            var (l_結果, _, l_繋いだ数) = Get_実行(l_配列群, l_リード群);
+            Assert.Equal(p_繋ぐ数, l_繋いだ数);
+            Assert.Equal(p_繋ぐ数 == 0, l_結果.Any(x => x.A_配列 == l_ゲノム[..3000]));
+        }
+
         #endregion
 
         #region 内部メソッド

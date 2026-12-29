@@ -79,15 +79,16 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
-        /// ID ・配列・クオリティの 1 レコードを読み込んで返す
+        /// ID ・配列・クオリティの 1 レコードを読み込んで返す<br/>
+        /// 配列は大文字にそろえ、長さ 0 のリードは空文字で返す
         /// </summary>
         /// <returns></returns>
         public (string A_ID, string A_配列, string A_クオリティ) Get_次のレコード()
         {
             var l_ID = this.Get_次の行();
-            var l_配列 = this.Get_次の行();
-            _ = this.Get_次の行();
-            var l_クオリティ = this.Get_次の行();
+            var l_配列 = this.Get_レコードの行().ToUpperInvariant();
+            _ = this.Get_レコードの行();
+            var l_クオリティ = l_配列.Length == 0 ? this.Get_次の行_生() ?? string.Empty : this.Get_レコードの行();
             this.V_検査(l_ID, l_配列, l_クオリティ);
             return (l_ID, l_配列, l_クオリティ);
         }
@@ -112,6 +113,20 @@ namespace Tsumiki.IO
         #region 継承メソッド
 
         /// <summary>
+        /// (オーバーライド) まだ読めるレコードがあるか (レコードの前の空行は読み飛ばす)
+        /// </summary>
+        /// <returns>続きがあれば true</returns>
+        public override bool Has続き()
+        {
+            while (this.Is空行の前())
+            {
+                _ = this.Get_次の行_生();
+            }
+
+            return base.Has続き();
+        }
+
+        /// <summary>
         /// (オーバーライド) 次の 1 行を読み込んで返す
         /// </summary>
         /// <returns></returns>
@@ -134,6 +149,15 @@ namespace Tsumiki.IO
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// レコードの途中の 1 行を、空行もそのまま読み込んで返す
+        /// </summary>
+        /// <returns>読み込んだ行</returns>
+        private string Get_レコードの行()
+        {
+            return this.Get_次の行_生() ?? throw new InvalidDataException($"{this.A_ファイルパス}: FASTQ が4行の途中で終わっている。");
+        }
 
         /// <summary>
         /// 配列とクオリティの長さを確かめる

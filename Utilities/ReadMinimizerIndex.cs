@@ -362,6 +362,15 @@ namespace Tsumiki.Utilities
         #region 内部メソッド
 
         /// <summary>
+        /// 実行時引数のスレッド数を上限にした並列の設定
+        /// </summary>
+        /// <returns></returns>
+        private static ParallelOptions Get_並列設定()
+        {
+            return new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) };
+        }
+
+        /// <summary>
         /// 詰めたリードと区間群から、指定の窓の種数で minimizer を集めて並べ、索引を組み立てる
         /// </summary>
         /// <param name="p_語">詰めたリード</param>
@@ -374,7 +383,7 @@ namespace Tsumiki.Utilities
         {
             var l_束数 = (p_区間群.Length + C_区間の束の大きさ - 1) / C_区間の束の大きさ;
             var l_束の先頭 = new long[l_束数 + 1];
-            _ = Parallel.For(0, l_束数, l_束 =>
+            _ = Parallel.For(0, l_束数, Get_並列設定(), l_束 =>
             {
                 l_束の先頭[l_束 + 1] = V_集める_束(p_語, p_区間群, l_束, p_窓の種数, null, null, null, 0L);
             });
@@ -387,7 +396,7 @@ namespace Tsumiki.Utilities
             var l_Is32bit = p_塩基数 <= uint.MaxValue;
             var l_位置32 = l_Is32bit ? new uint[l_種.LongLength] : null;
             var l_位置64 = l_Is32bit ? null : new long[l_種.LongLength];
-            _ = Parallel.For(0, l_束数, l_束 =>
+            _ = Parallel.For(0, l_束数, Get_並列設定(), l_束 =>
             {
                 _ = V_集める_束(p_語, p_区間群, l_束, p_窓の種数, l_種, l_位置32, l_位置64, l_束の先頭[l_束]);
             });
@@ -684,7 +693,7 @@ namespace Tsumiki.Utilities
             var l_件数 = p_束.Count;
             var l_開始位置 = new long[l_件数 + 1];
             var l_長い区間の先頭 = new int[l_件数 + 1];
-            _ = Parallel.For(0, l_件数, i =>
+            _ = Parallel.For(0, l_件数, Get_並列設定(), i =>
             {
                 var (l_塩基数, l_長い区間数) = Get_塩基数と長い区間数(p_束[i]);
                 l_開始位置[i + 1] = l_塩基数;
@@ -713,7 +722,7 @@ namespace Tsumiki.Utilities
             var l_語 = p_語;
             var l_末尾印 = p_末尾印;
             var l_長い区間 = new (long A_開始, int A_長さ)[l_長い区間の先頭[l_件数]];
-            _ = Parallel.For(0, l_件数, i =>
+            _ = Parallel.For(0, l_件数, Get_並列設定(), i =>
             {
                 var l_配列 = p_束[i];
                 var l_今 = l_開始位置[i];
@@ -818,7 +827,7 @@ namespace Tsumiki.Utilities
                 l_位置[l_先] = p_位置[l_インデックス];
             }
 
-            _ = Parallel.For(0, l_先頭.Length - 1, b =>
+            _ = Parallel.For(0, l_先頭.Length - 1, Get_並列設定(), b =>
             {
                 var l_長さ = (int)(l_先頭[b + 1] - l_先頭[b]);
                 if (l_長さ > 1)

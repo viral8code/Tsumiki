@@ -221,6 +221,20 @@ namespace Tsumiki.Tests.Core
             Assert.DoesNotContain(l_反復群, static x => x.A_周期 is 30 or 45);
         }
 
+        /// <summary>
+        /// 反復群: 短い周期と N を混ぜた乱数の配列で、1 塩基ずつ比べた続きから作った反復と同じになる
+        /// </summary>
+        [Fact]
+        public void 反復群_1塩基ずつ比べた結果と同じになる()
+        {
+            var l_乱数 = new Random(C_ゲノムの種);
+            for (var l_回 = 0; l_回 < 40; l_回++)
+            {
+                var l_配列 = V_生成_反復の多い配列(l_乱数, 5 + l_乱数.Next(600));
+                Assert.Equal(Get_素直な反復群(l_配列), TandemCopyAdder.Get_反復群(l_配列));
+            }
+        }
+
         #endregion
 
         #region 内部メソッド
@@ -247,6 +261,63 @@ namespace Tsumiki.Tests.Core
         private static (string A_A, string A_単位, string A_B) V_生成_縦の反復(int p_単位長)
         {
             return (V_生成_ゲノム(C_脇の長さ, C_ゲノムの種), V_生成_ゲノム(p_単位長, C_ゲノムの種 + 1), V_生成_ゲノム(C_脇の長さ, C_ゲノムの種 + 2));
+        }
+
+        /// <summary>
+        /// 前に出た所の写しと、乱数の塩基と、N を混ぜて配列を作る
+        /// </summary>
+        /// <param name="p_乱数">乱数</param>
+        /// <param name="p_長さ">長さ</param>
+        /// <returns>配列</returns>
+        private static string V_生成_反復の多い配列(Random p_乱数, int p_長さ)
+        {
+            var l_配列 = new List<char>();
+            while (l_配列.Count < p_長さ)
+            {
+                var l_周期 = 11 + p_乱数.Next(40);
+                var l_続ける長さ = p_乱数.Next(120);
+                for (var l_番目 = 0; l_番目 < l_続ける長さ; l_番目++)
+                {
+                    l_配列.Add(l_配列.Count >= l_周期 ? l_配列[^l_周期] : Consts.塩基文字[p_乱数.Next(4)]);
+                }
+
+                l_配列.Add(p_乱数.Next(5) == 0 ? 'N' : Consts.塩基文字[p_乱数.Next(4)]);
+            }
+
+            return string.Concat(l_配列.Take(p_長さ));
+        }
+
+        /// <summary>
+        /// 1 塩基ずつ比べて反復を集める
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <returns>反復の始め、終わり (含まない)、周期 (始め、周期の順)</returns>
+        private static List<(int A_始め, int A_終わり, int A_周期)> Get_素直な反復群(string p_配列)
+        {
+            List<(int A_始め, int A_終わり, int A_周期)> l_採った = [];
+            for (var l_周期 = TandemCopyAdder.C_周期の最小; l_周期 <= Math.Min(TandemCopyAdder.C_周期の最大, p_配列.Length - 1); l_周期++)
+            {
+                var l_続き = 0;
+                for (var l_位置 = 0; l_位置 + l_周期 <= p_配列.Length; l_位置++)
+                {
+                    if (l_位置 + l_周期 < p_配列.Length && p_配列[l_位置] != 'N' && p_配列[l_位置] == p_配列[l_位置 + l_周期])
+                    {
+                        l_続き++;
+                        continue;
+                    }
+
+                    var l_始め = l_位置 - l_続き;
+                    var l_終わり = l_位置 + l_周期;
+                    if (l_続き >= TandemCopyAdder.C_続きの下限 && !l_採った.Any(x => x.A_周期 < l_周期 && l_周期 % x.A_周期 == 0 && l_始め < x.A_終わり && x.A_始め < l_終わり && Math.Min(l_終わり, x.A_終わり) - Math.Max(l_始め, x.A_始め) >= (l_終わり - l_始め) / 2))
+                    {
+                        l_採った.Add((l_始め, l_終わり, l_周期));
+                    }
+
+                    l_続き = 0;
+                }
+            }
+
+            return [.. l_採った.OrderBy(static x => x.A_始め).ThenBy(static x => x.A_周期)];
         }
 
         /// <summary>

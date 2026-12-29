@@ -379,6 +379,7 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 using var l_読み込み1 = new FastqReader(p_順リードのパス);
                 using var l_読み込み2 = new FastqReader(p_逆リードのパス);
+                var l_本目 = 0L;
                 while (l_読み込み1.Has続き() && l_読み込み2.Has続き())
                 {
                     var l_バッチ = new 前処理バッチ();
@@ -386,6 +387,7 @@ namespace Tsumiki.Cores.Preprocessing
                     {
                         var l_順リード = l_読み込み1.Get_次のリード_軽量();
                         var l_逆リード = l_読み込み2.Get_次のリード_軽量();
+                        InputReadChecker.V_確かめる_名前(p_順リードのパス, p_逆リードのパス, ++l_本目, l_順リード.A_ID!, l_逆リード.A_ID!);
                         l_バッチ.A_順リードID群[l_バッチ.A_件数] = l_順リード.A_ID;
                         l_バッチ.A_逆リードID群[l_バッチ.A_件数] = l_逆リード.A_ID;
                         l_バッチ.A_順リード配列群[l_バッチ.A_件数] = l_順リード.A_生リード;
