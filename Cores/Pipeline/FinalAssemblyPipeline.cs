@@ -1095,23 +1095,6 @@ namespace Tsumiki.Cores.Pipeline
 
             if (l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
             {
-                Nの列を畳んだ統計 l_畳んだ統計;
-                Dictionary<string, HashSet<int>> l_畳んだ番号;
-                using (new StageTimer("overlap-gap-fold"))
-                {
-                    l_配列群 = OverlapGapFolder.Get_畳んだ配列群(l_配列群, l_索引, p_リード長, out l_畳んだ統計, out l_畳んだ番号);
-                }
-
-                Logger.V_出力(メッセージID.重なりでNの列を畳んだ, l_畳んだ統計.A_対象数, l_畳んだ統計.A_畳んだ数, l_畳んだ統計.A_片が短い数, l_畳んだ統計.A_重なりが無い数, l_畳んだ統計.A_反復の端の数, l_畳んだ統計.A_リードに無い数, l_畳んだ統計.A_決まらない数);
-                if (l_畳んだ統計.A_畳んだ数 > 0)
-                {
-                    l_長さ不明の番号 = Get_埋めた後の長さ不明の番号(l_長さ不明の番号, l_畳んだ番号);
-                    l_Is変えた = true;
-                }
-            }
-
-            if (l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
-            {
                 深い錨で繋いだ統計 l_繋いだ統計;
                 Dictionary<string, HashSet<int>> l_繋いだ番号;
                 using (new StageTimer("other-k-deep-gap-bridge"))
@@ -1140,6 +1123,23 @@ namespace Tsumiki.Cores.Pipeline
                 if (l_道の統計.A_埋めた数 > 0)
                 {
                     l_長さ不明の番号 = Get_埋めた後の長さ不明の番号(l_長さ不明の番号, l_道で埋めた番号);
+                    l_Is変えた = true;
+                }
+            }
+
+            if (l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
+            {
+                Nの列を畳んだ統計 l_畳んだ統計;
+                Dictionary<string, HashSet<int>> l_畳んだ番号;
+                using (new StageTimer("overlap-gap-fold"))
+                {
+                    l_配列群 = OverlapGapFolder.Get_畳んだ配列群(l_配列群, l_索引, p_リード長, out l_畳んだ統計, out l_畳んだ番号);
+                }
+
+                Logger.V_出力(メッセージID.重なりでNの列を畳んだ, l_畳んだ統計.A_対象数, l_畳んだ統計.A_畳んだ数, l_畳んだ統計.A_片が短い数, l_畳んだ統計.A_重なりが無い数, l_畳んだ統計.A_反復の端の数, l_畳んだ統計.A_リードに無い数, l_畳んだ統計.A_決まらない数);
+                if (l_畳んだ統計.A_畳んだ数 > 0)
+                {
+                    l_長さ不明の番号 = Get_埋めた後の長さ不明の番号(l_長さ不明の番号, l_畳んだ番号);
                     l_Is変えた = true;
                 }
             }
