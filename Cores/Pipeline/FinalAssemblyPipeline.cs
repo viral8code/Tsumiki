@@ -1055,7 +1055,8 @@ namespace Tsumiki.Cores.Pipeline
         /// 最終配列を、ほかの k の contig の配列で、リードに確かめて直す<br/>
         /// 残った N の列を contig で埋め (OtherKGapFiller)、両脇の片が完全に重なる N の列を畳み (OverlapGapFolder)、<br/>
         /// そのあと錨の間の長さが食い違う区間を contig と scaffold の形に差し替える (OtherKRepeatReplacer)<br/>
-        /// ほかの k の contig が無いとき、リード長が分からないとき、リードの索引が使えないときは何もしない。変えたときだけ同じパスに書き戻す
+        /// ほかの k の contig が無いときは、リードだけで確かめる段 (ReadGraphGapFiller・OverlapGapFolder・TandemCopyAdder) だけを通す<br/>
+        /// リード長が分からないとき、リードの索引が使えないときは何もしない。変えたときだけ同じパスに書き戻す
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
         /// <param name="p_ほかのkのcontigパス群">マルチ k で採用しなかった k の contig の FASTA パス</param>
@@ -1067,7 +1068,7 @@ namespace Tsumiki.Cores.Pipeline
         private static Dictionary<string, HashSet<int>> Get_ほかのkで直した後の番号(string p_最終パス, IReadOnlyList<string> p_ほかのkのcontigパス群, IReadOnlyList<string> p_ほかのkのscaffoldパス群, Dictionary<string, HashSet<int>> p_長さ不明の番号, Parameters p_原入力, int p_リード長)
         {
             var l_パス群 = p_ほかのkのcontigパス群.Where(File.Exists).ToList();
-            if (l_パス群.Count == 0 || p_リード長 <= 0 || !File.Exists(p_最終パス) || RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)) is not { } l_索引)
+            if (p_リード長 <= 0 || !File.Exists(p_最終パス) || RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力)) is not { } l_索引)
             {
                 return p_長さ不明の番号;
             }
@@ -1076,7 +1077,7 @@ namespace Tsumiki.Cores.Pipeline
             var l_ほかのk = l_パス群.SelectMany(FastaReader.Get_全エントリ).Select(static x => x.A_配列.ToUpperInvariant()).ToList();
             var l_長さ不明の番号 = p_長さ不明の番号;
             var l_Is変えた = false;
-            if (l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
+            if (l_ほかのk.Count > 0 && l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
             {
                 ほかのkで埋めた統計 l_統計;
                 Dictionary<string, HashSet<int>> l_埋めた番号;
@@ -1093,7 +1094,7 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
-            if (l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
+            if (l_ほかのk.Count > 0 && l_配列群.Any(static x => x.A_配列.Contains(Consts.塩基コード.N)))
             {
                 深い錨で繋いだ統計 l_繋いだ統計;
                 Dictionary<string, HashSet<int>> l_繋いだ番号;
@@ -1144,9 +1145,10 @@ namespace Tsumiki.Cores.Pipeline
                 }
             }
 
-            ほかのkで差し替えた統計 l_差し替えた統計;
-            using (new StageTimer("other-k-repeat-replace"))
+            var l_差し替えた統計 = new ほかのkで差し替えた統計();
+            if (l_ほかのk.Count > 0)
             {
+                using var l_計時 = new StageTimer("other-k-repeat-replace");
                 var l_ほかのkのscaffold = p_ほかのkのscaffoldパス群.Where(File.Exists).SelectMany(FastaReader.Get_全エントリ).Select(static x => x.A_配列.ToUpperInvariant());
                 l_配列群 = OtherKRepeatReplacer.Get_差し替えた配列群(l_配列群, [.. l_ほかのk, .. l_ほかのkのscaffold], l_索引, p_リード長, out l_差し替えた統計);
             }
