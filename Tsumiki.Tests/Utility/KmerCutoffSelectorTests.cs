@@ -177,7 +177,7 @@ namespace Tsumiki.Tests.Utility
         [InlineData(19UL, 14UL, 19UL)]
         public void V_谷が明確に食い違うときだけ谷を採る(ulong p_モデルのカットオフ, ulong p_谷, ulong p_期待)
         {
-            Assert.Equal(p_期待, KmerCutoffSelector.Get_谷で補正したカットオフ(p_モデルのカットオフ, p_谷));
+            Assert.Equal(p_期待, KmerCutoffSelector.Get_谷で補正したカットオフ(p_モデルのカットオフ, p_谷, new Dictionary<ulong, long>()));
         }
 
         /// <summary>
@@ -186,12 +186,57 @@ namespace Tsumiki.Tests.Utility
         [Fact]
         public void V_谷が無ければモデルのカットオフを残す()
         {
-            Assert.Equal(10UL, KmerCutoffSelector.Get_谷で補正したカットオフ(10UL, null));
+            Assert.Equal(10UL, KmerCutoffSelector.Get_谷で補正したカットオフ(10UL, null, new Dictionary<ulong, long>()));
+        }
+
+        /// <summary>
+        /// 谷の手前に別の山があれば、その山の手前の底までしか引き上げない
+        /// </summary>
+        /// <param name="p_モデルのカットオフ"></param>
+        /// <param name="p_期待"></param>
+        [Theory]
+        [InlineData(2UL, 5UL)]
+        [InlineData(4UL, 5UL)]
+        [InlineData(5UL, 5UL)]
+        public void V_谷の手前に山があれば底で止める(ulong p_モデルのカットオフ, ulong p_期待)
+        {
+            var l_ヒストグラム = Get_ヒストグラム([1000000, 30000, 2500, 900, 550, 750, 1100, 2100, 3000, 3900, 5700, 6600, 8000, 5000, 2000, 400, 100, 200, 900, 5000]);
+            Assert.Equal(p_期待, KmerCutoffSelector.Get_谷で補正したカットオフ(p_モデルのカットオフ, 17UL, l_ヒストグラム));
+        }
+
+        /// <summary>
+        /// 読み誤りの裾が減り続けるだけなら谷を採る
+        /// </summary>
+        [Fact]
+        public void V_減り続ける裾なら谷を採る()
+        {
+            var l_ヒストグラム = Get_ヒストグラム([1000000, 30000, 9000, 5000, 3000, 2000, 1500, 1100, 900, 700, 600, 500, 1500, 5000]);
+            Assert.Equal(12UL, KmerCutoffSelector.Get_谷で補正したカットオフ(3UL, 12UL, l_ヒストグラム));
+        }
+
+        /// <summary>
+        /// 数の揺れに収まる増え方は山とみなさない
+        /// </summary>
+        [Fact]
+        public void V_揺れに収まる凸凹なら谷を採る()
+        {
+            var l_ヒストグラム = Get_ヒストグラム([100000, 900, 60, 20, 9, 16, 8, 14, 7, 5, 60, 900]);
+            Assert.Equal(10UL, KmerCutoffSelector.Get_谷で補正したカットオフ(4UL, 10UL, l_ヒストグラム));
         }
 
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 出現回数 1 からの種類数の並びを、ヒストグラムの形にする
+        /// </summary>
+        /// <param name="p_種類数の並び"></param>
+        /// <returns></returns>
+        private static Dictionary<ulong, long> Get_ヒストグラム(long[] p_種類数の並び)
+        {
+            return p_種類数の並び.Index().ToDictionary(static x => (ulong)x.Index + 1UL, static x => x.Item);
+        }
 
         /// <summary>
         /// 上のスペクトルの形どおりに k-mer を登録したインデックスを作る
