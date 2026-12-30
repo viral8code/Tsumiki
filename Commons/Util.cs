@@ -510,29 +510,6 @@ namespace Tsumiki.Commons
                 _ => throw new ArgumentException($"{x + 1} is not the expected value for a base")})];
         }
 
-        /// <summary>
-        /// 累乗を返す
-        /// </summary>
-        /// <param name="p_底">底</param>
-        /// <param name="p_指数">指数</param>
-        /// <returns>累乗した値</returns>
-        public static ulong V_累乗(ulong p_底, long p_指数)
-        {
-            var l_結果 = 1UL;
-            while (p_指数 > 0L)
-            {
-                if ((p_指数 & 1L) > 0L)
-                {
-                    l_結果 *= p_底;
-                }
-
-                p_底 *= p_底;
-                p_指数 >>= 1;
-            }
-
-            return l_結果;
-        }
-
         #endregion
 
         #region 内部メソッド

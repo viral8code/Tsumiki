@@ -146,20 +146,6 @@ namespace Tsumiki.Utilities
 
         #endregion
 
-        #region テストメソッド
-
-        /// <summary>
-        /// 正規形 (順鎖と逆相補のうち辞書順で小さいほう) を 64 bit へ畳む
-        /// </summary>
-        /// <param name="p_kmer">塩基 ID 列 (A = 1 .. T = 4)</param>
-        /// <returns>畳んだ値</returns>
-        public static ulong Get_正規化ハッシュ_64(ReadOnlySpan<byte> p_kmer)
-        {
-            return p_kmer.Length <= 32 ? (ulong)Get_正規化パック(p_kmer) : (ulong)Get_正規化ハッシュ(p_kmer);
-        }
-
-        #endregion
-
         #region 内部メソッド
 
         /// <summary>
