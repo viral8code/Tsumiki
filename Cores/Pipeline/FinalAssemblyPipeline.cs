@@ -250,6 +250,11 @@ namespace Tsumiki.Cores.Pipeline
         private const int C_統計の最小長 = 500;
 
         /// <summary>
+        /// 最終の配列の合計がこの長さに満たなければ、細菌のゲノムより短いとみる
+        /// </summary>
+        private const long C_細菌のゲノムの下限 = 100_000;
+
+        /// <summary>
         /// 結果の読み方を書いた文書の置き場
         /// </summary>
         private const string C_結果の読み方の置き場 = "https://github.com/viral8code/Tsumiki/blob/master/docs/outputs.md";
@@ -2023,6 +2028,16 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
+        /// 最終の配列の合計が、細菌のゲノムとして短すぎるか
+        /// </summary>
+        /// <param name="p_総延長">統計に数える配列の長さの合計</param>
+        /// <returns>短すぎれば true</returns>
+        internal static bool Is細菌のゲノムより短い(long p_総延長)
+        {
+            return p_総延長 < C_細菌のゲノムの下限;
+        }
+
+        /// <summary>
         /// 終わりに、使う人が最初に見る数だけをまとめて出す
         /// </summary>
         /// <param name="p_最終パス">最終アセンブリの FASTA パス</param>
@@ -2040,6 +2055,11 @@ namespace Tsumiki.Cores.Pipeline
             Logger.V_出力_空行();
             Logger.V_出力(メッセージID.結果_見出し, p_最終パス);
             Logger.V_出力(メッセージID.結果_配列, l_統計.A_配列数, C_統計の最小長, l_統計.A_総延長, l_統計.A_N50, l_統計.A_最大長);
+            if (Is細菌のゲノムより短い(l_統計.A_総延長))
+            {
+                Logger.V_出力(メッセージID.結果_短すぎる, C_細菌のゲノムの下限);
+            }
+
             if (p_繋ぎ間違いの見込み is { } l_見込み)
             {
                 Logger.V_出力(メッセージID.結果_繋ぎ間違い, l_見込み, Consts.継ぎ目ファイル名);

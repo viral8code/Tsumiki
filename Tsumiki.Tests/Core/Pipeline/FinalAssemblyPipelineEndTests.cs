@@ -49,6 +49,20 @@ namespace Tsumiki.Tests.Core
             Assert.Equal(l_期待, l_結果);
         }
 
+        /// <summary>
+        /// 合計が 100,000 bp に満たないときだけ、細菌のゲノムより短いとみる
+        /// </summary>
+        /// <param name="p_総延長">配列の長さの合計</param>
+        /// <param name="p_期待">期待する判定</param>
+        [Theory]
+        [InlineData(9_214, true)]
+        [InlineData(99_999, true)]
+        [InlineData(100_000, false)]
+        public void Is細菌のゲノムより短い_10万塩基が境目(long p_総延長, bool p_期待)
+        {
+            Assert.Equal(p_期待, FinalAssemblyPipeline.Is細菌のゲノムより短い(p_総延長));
+        }
+
         #endregion
 
         #region 内部メソッド
