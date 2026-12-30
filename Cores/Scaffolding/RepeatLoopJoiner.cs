@@ -25,7 +25,7 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_コピー数 = 2;
 
         /// <summary>
-        /// 間の配列の、周りの深さに対する比の上限 (1 コピーと 2 コピーの中間)
+        /// 間の配列と周りの深さの比の上限 (1 コピーと 2 コピーの中間)。間が深い側にも浅い側にも使う
         /// </summary>
         private const double C_深さの比の上限 = 1.5;
 
@@ -84,9 +84,11 @@ namespace Tsumiki.Cores.Scaffolding
             var l_輪群 = Get_輪群(l_頂点, l_片長, l_相手);
             var l_深い配列群 = TandemEndJoiner.Get_深い配列群(p_配列群, [.. l_輪群.SelectMany(static x => new[] { x.A_手前 / 2, x.A_間 / 2, x.A_先 / 2, }).Distinct()], p_索引);
             var l_深い数 = l_輪群.RemoveAll(x => l_深い配列群.Contains(x.A_手前 / 2) || l_深い配列群.Contains(x.A_先 / 2) || (l_深い配列群.Contains(x.A_間 / 2) && Is間が隣より深い(l_頂点, x, p_索引)));
+            var l_全体の深さ = l_輪群.Count == 0 ? 0 : TandemEndJoiner.Get_全体の深さ(p_配列群, p_索引);
+            var l_浅い数 = l_輪群.RemoveAll(x => Is間が周りより浅い(l_頂点, x, p_索引, l_全体の深さ));
             if (l_輪群.Count == 0)
             {
-                p_統計 = new 両端が同じ反復の配列を繋いだ統計(0, l_深い数, 0, 0);
+                p_統計 = new 両端が同じ反復の配列を繋いだ統計(0, l_深い数, l_浅い数, 0, 0);
                 return [.. p_配列群];
             }
 
@@ -107,7 +109,7 @@ namespace Tsumiki.Cores.Scaffolding
 
             var l_書き出した配列群 = ReadEndJoiner.Get_鎖にして書き出す(p_配列群, l_頂点, l_出る, l_入る, out var l_繋いだ組数);
             _ = l_書き出した配列群.RemoveAll(x => l_外す反復群.Contains(x.A_ID));
-            p_統計 = new 両端が同じ反復の配列を繋いだ統計(l_輪群.Count, l_深い数, l_繋いだ組数, l_輪群.Count - l_外す反復群.Count);
+            p_統計 = new 両端が同じ反復の配列を繋いだ統計(l_輪群.Count, l_深い数, l_浅い数, l_繋いだ組数, l_輪群.Count - l_外す反復群.Count);
             return l_書き出した配列群;
         }
 
@@ -199,12 +201,44 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>深ければ true</returns>
         private static bool Is間が隣より深い(string[] p_頂点, 反復の輪 p_輪, ReadMinimizerIndex p_索引)
         {
+            var (l_手前, l_先) = Get_繋ぐ側の深さ(p_頂点, p_輪, p_索引);
+            return ErrorFragmentRemover.Get_中央の本数([p_頂点[p_輪.A_間]], p_索引) > C_深さの比の上限 * Math.Max(l_手前, l_先);
+        }
+
+        /// <summary>
+        /// 間の配列が、全体よりも、手前と先の繋ぐ側のどちらよりも浅いか (同じ反復を 1 つ持つ、コピー数の少ないプラスミドを見分ける)<br/>
+        /// 周りの深さを見る長さより短い間は、深さが局所の揺れで決まるので浅いとみなさない
+        /// </summary>
+        /// <param name="p_頂点">向き付きの配列</param>
+        /// <param name="p_輪">調べる形</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <param name="p_全体の深さ">全体の深さの中央</param>
+        /// <returns>浅ければ true</returns>
+        private static bool Is間が周りより浅い(string[] p_頂点, 反復の輪 p_輪, ReadMinimizerIndex p_索引, int p_全体の深さ)
+        {
+            if (p_頂点[p_輪.A_間].Length < C_周りの長さ)
+            {
+                return false;
+            }
+
+            var (l_手前, l_先) = Get_繋ぐ側の深さ(p_頂点, p_輪, p_索引);
+            return C_深さの比の上限 * ErrorFragmentRemover.Get_中央の本数([p_頂点[p_輪.A_間]], p_索引) < Math.Min(p_全体の深さ, Math.Min(l_手前, l_先));
+        }
+
+        /// <summary>
+        /// 手前の終わりと先の始まりの、深さの中央を求める
+        /// </summary>
+        /// <param name="p_頂点">向き付きの配列</param>
+        /// <param name="p_輪">調べる形</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <returns>手前の深さと先の深さ (リードの本数)</returns>
+        private static (int A_手前, int A_先) Get_繋ぐ側の深さ(string[] p_頂点, 反復の輪 p_輪, ReadMinimizerIndex p_索引)
+        {
             var l_手前 = p_頂点[p_輪.A_手前];
             var l_先 = p_頂点[p_輪.A_先];
-            var l_周り = Math.Max(
+            return (
                 ErrorFragmentRemover.Get_中央の本数([l_手前[^Math.Min(l_手前.Length, C_周りの長さ)..]], p_索引),
                 ErrorFragmentRemover.Get_中央の本数([l_先[..Math.Min(l_先.Length, C_周りの長さ)]], p_索引));
-            return ErrorFragmentRemover.Get_中央の本数([p_頂点[p_輪.A_間]], p_索引) > C_深さの比の上限 * l_周り;
         }
 
         /// <summary>

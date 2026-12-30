@@ -205,8 +205,19 @@ namespace Tsumiki.Cores.Scaffolding
                 return [];
             }
 
-            var l_基準 = ErrorFragmentRemover.Get_中央の本数([.. p_配列群.Where(static x => x.A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(x.A_ID)).Select(static x => x.A_配列)], p_索引);
+            var l_基準 = Get_全体の深さ(p_配列群, p_索引);
             return [.. p_調べる配列群.Where(x => ErrorFragmentRemover.Get_中央の本数([p_配列群[x].A_配列], p_索引) > C_深さの比の上限 * l_基準)];
+        }
+
+        /// <summary>
+        /// 対象の最短長以上で環状でない配列の、深さの中央を求める
+        /// </summary>
+        /// <param name="p_配列群">配列の ID と配列</param>
+        /// <param name="p_索引">リードの索引</param>
+        /// <returns>深さの中央 (リードの本数)</returns>
+        internal static int Get_全体の深さ(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, ReadMinimizerIndex p_索引)
+        {
+            return ErrorFragmentRemover.Get_中央の本数([.. p_配列群.Where(static x => x.A_配列.Length >= C_対象の最短長 && !Util.Is環状の名前(x.A_ID)).Select(static x => x.A_配列)], p_索引);
         }
 
         /// <summary>

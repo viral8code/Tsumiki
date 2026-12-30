@@ -79,7 +79,7 @@ namespace Tsumiki.Tests.Core
 
             var l_配列 = Assert.Single(l_結果).A_配列;
             Assert.Equal(_ゲノム, p_逆向き == 0 ? Util.V_逆相補(l_配列) : l_配列);
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 2, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
         }
 
         /// <summary>
@@ -198,7 +198,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = RepeatLoopJoiner.Get_繋いだ配列群(l_配列群, Get_索引(_左 + _反復 + _間 + l_違う反復 + _右), C_リード長, out var l_統計);
 
             Assert.Equal([("left", _左 + l_伏せた反復 + _間 + l_伏せた反復 + _右), l_配列群[1]], l_結果);
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 2, 1), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 1), l_統計);
         }
 
         /// <summary>
@@ -212,7 +212,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = RepeatLoopJoiner.Get_繋いだ配列群(Get_切り分けた配列群(), Get_索引(_ゲノム, l_違う断片), C_リード長, out var l_統計);
 
             Assert.Equal(("left", _ゲノム), Assert.Single(l_結果));
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 2, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
         }
 
         /// <summary>
@@ -226,7 +226,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = RepeatLoopJoiner.Get_繋いだ配列群([.. Get_長い脇の配列群(), ("other", l_ほか)], Get_索引(_長い左 + _反復 + _間 + _反復 + _長い右, _長い左[^C_周りの長さ..] + _反復 + _間 + _反復 + _長い右[..C_周りの長さ], l_ほか), C_リード長, out var l_統計);
 
             Assert.Equal(2, l_結果.Count);
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 2, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
         }
 
         /// <summary>
@@ -237,7 +237,53 @@ namespace Tsumiki.Tests.Core
         {
             _ = RepeatLoopJoiner.Get_繋いだ配列群(Get_長い脇の配列群(), Get_索引(_長い左 + _反復 + _間 + _反復 + _長い右, _長い左[..^C_周りの長さ], _間, _長い右[C_周りの長さ..]), C_リード長, out var l_統計);
 
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 2, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
+        }
+
+        /// <summary>
+        /// 間が全体と繋ぐ側の 3 分の 1 の深さなら、コピー数の少ないプラスミドとみて繋がない。周りの深さを見る長さより短ければ繋ぐ (反復の端 90 bp ずつを含む長さ)
+        /// </summary>
+        /// <param name="p_間の長さ">間の配列の長さ</param>
+        /// <param name="p_浅い数">浅いので繋がないはずの反復の数</param>
+        /// <param name="p_繋ぐ組数">繋ぐはずの端の組の数</param>
+        [Theory]
+        [InlineData(3000, 1, 0)]
+        [InlineData(2999, 0, 2)]
+        public void 繋いだ配列群_長い間が浅ければ繋がない(int p_間の長さ, int p_浅い数, int p_繋ぐ組数)
+        {
+            var l_間 = V_生成(p_間の長さ - (2 * C_重なり), 12);
+
+            _ = RepeatLoopJoiner.Get_繋いだ配列群(Get_長い脇の配列群(l_間), Get_索引(_長い左 + _反復 + l_間 + _反復 + _長い右, _長い左, _長い左, _長い右, _長い右), C_リード長, out var l_統計);
+
+            Assert.Equal((p_浅い数, p_繋ぐ組数), (l_統計.A_浅い数, l_統計.A_繋いだ組数));
+        }
+
+        /// <summary>
+        /// 間が全体より浅くても、手前と先の繋ぐ側が同じだけ浅ければ繋ぐ
+        /// </summary>
+        [Fact]
+        public void 繋いだ配列群_周りも同じだけ浅ければ繋ぐ()
+        {
+            var l_間 = V_生成(3 * C_脇の長さ, 12);
+            var (l_左の奥, l_右の奥) = (_長い左[..^C_周りの長さ], _長い右[C_周りの長さ..]);
+
+            _ = RepeatLoopJoiner.Get_繋いだ配列群(Get_長い脇の配列群(l_間), Get_索引(_長い左 + _反復 + l_間 + _反復 + _長い右, l_左の奥, l_左の奥, l_右の奥, l_右の奥), C_リード長, out var l_統計);
+
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
+        }
+
+        /// <summary>
+        /// 間が手前と先の繋ぐ側より浅くても、全体の深さと同じなら繋ぐ (繋ぐ側だけが深い)
+        /// </summary>
+        [Fact]
+        public void 繋いだ配列群_繋ぐ側だけが深ければ繋ぐ()
+        {
+            var l_間 = V_生成(3 * C_脇の長さ, 12);
+            var (l_左の端, l_右の端) = (_長い左[^C_周りの長さ..], _長い右[..C_周りの長さ]);
+
+            _ = RepeatLoopJoiner.Get_繋いだ配列群(Get_長い脇の配列群(l_間), Get_索引(_長い左 + _反復 + l_間 + _反復 + _長い右, l_左の端, l_左の端, l_右の端, l_右の端), C_リード長, out var l_統計);
+
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(1, 0, 0, 2, 0), l_統計);
         }
 
         /// <summary>
@@ -255,7 +301,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = RepeatLoopJoiner.Get_繋いだ配列群(l_配列群, Get_索引(l_ゲノム), C_リード長, out var l_統計);
 
             Assert.Equal(("left", l_ゲノム), Assert.Single(l_結果));
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(2, 0, 4, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(2, 0, 0, 4, 0), l_統計);
         }
 
         #endregion
@@ -273,7 +319,7 @@ namespace Tsumiki.Tests.Core
             var l_結果 = RepeatLoopJoiner.Get_繋いだ配列群(p_配列群, Get_索引(p_ゲノム群), C_リード長, out var l_統計);
 
             Assert.Equal(p_配列群, l_結果);
-            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(0, p_深い数, 0, 0), l_統計);
+            Assert.Equal(new 両端が同じ反復の配列を繋いだ統計(0, p_深い数, 0, 0, 0), l_統計);
         }
 
         /// <summary>
@@ -289,10 +335,11 @@ namespace Tsumiki.Tests.Core
         /// <summary>
         /// 左と右が長いゲノムを、反復とその前後の 4 本に切り分ける
         /// </summary>
+        /// <param name="p_間">間の配列、null なら 1,500 bp のもの</param>
         /// <returns>左・反復・間・右の順の ID と配列</returns>
-        private static List<(string A_ID, string A_配列)> Get_長い脇の配列群()
+        private static List<(string A_ID, string A_配列)> Get_長い脇の配列群(string? p_間 = null)
         {
-            return [("left", _長い左 + _反復[..C_重なり]), ("repeat", _反復), ("inner", _反復[^C_重なり..] + _間 + _反復[..C_重なり]), ("right", _反復[^C_重なり..] + _長い右)];
+            return [("left", _長い左 + _反復[..C_重なり]), ("repeat", _反復), ("inner", _反復[^C_重なり..] + (p_間 ?? _間) + _反復[..C_重なり]), ("right", _反復[^C_重なり..] + _長い右)];
         }
 
         /// <summary>

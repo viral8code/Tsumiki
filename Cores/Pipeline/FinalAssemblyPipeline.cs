@@ -1519,7 +1519,7 @@ namespace Tsumiki.Cores.Pipeline
         {
             using var l_計測 = new StageTimer("repeat-loop-join");
             var l_繋いだ配列群 = RepeatLoopJoiner.Get_繋いだ配列群(p_配列群, p_索引, p_リード長, out var l_統計);
-            Logger.V_出力(メッセージID.両端が同じ反復の配列を繋いだ, l_統計.A_候補数, l_統計.A_繋いだ組数, l_統計.A_深い数, p_配列群.Count, l_繋いだ配列群.Count, l_統計.A_違う数);
+            Logger.V_出力(メッセージID.両端が同じ反復の配列を繋いだ, l_統計.A_候補数, l_統計.A_繋いだ組数, l_統計.A_深い数, p_配列群.Count, l_繋いだ配列群.Count, l_統計.A_違う数, l_統計.A_浅い数);
             foreach (var (l_ID, _) in p_配列群.Except(l_繋いだ配列群))
             {
                 _ = p_長さ不明の番号.Remove(Util.Get_配列名(l_ID));
