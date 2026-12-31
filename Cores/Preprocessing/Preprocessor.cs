@@ -25,6 +25,11 @@ namespace Tsumiki.Cores.Preprocessing
         private const string C_項目_F1 = "F1";
 
         /// <summary>
+        /// 学べなかったアダプタの代わりに出す文字
+        /// </summary>
+        private const string C_項目_なし = "-";
+
+        /// <summary>
         /// ペアの重なりとみなすために要求する最小長
         /// </summary>
         private const int C_最小オーバーラップ長 = 30;
@@ -88,6 +93,8 @@ namespace Tsumiki.Cores.Preprocessing
             var l_トリム塩基数 = 0L;
             var l_polyGリード数 = 0;
             var l_polyG塩基数 = 0L;
+            var l_アダプタで切ったリード数 = 0;
+            (string? A_1, string? A_2)? l_アダプタの頭 = null;
             using var l_中断 = new CancellationTokenSource();
             using var l_読込済み = new BlockingCollection<前処理バッチ>(C_先読みするバッチ数);
             using var l_処理済み = new BlockingCollection<前処理バッチ>(C_先読みするバッチ数);
@@ -106,8 +113,17 @@ namespace Tsumiki.Cores.Preprocessing
                         l_polyG長[i] = (l_1, l_2);
                         var l_長さ1 = l_バッチ.A_順リード配列群[i].Length - l_1;
                         var l_長さ2 = l_バッチ.A_逆リード配列群[i].Length - l_2;
-                        l_バッチ.A_結果群[i] = Get_品質トリム済み(Get_前処理結果(l_バッチ.A_順リード配列群[i][..l_長さ1], l_バッチ.A_順リード品質群[i][..l_長さ1], l_バッチ.A_逆リード配列群[i][..l_長さ2], l_バッチ.A_逆リード品質群[i][..l_長さ2], p_Phredオフセット), p_Phredオフセット, l_トリム閾値);
+                        l_バッチ.A_結果群[i] = Get_前処理結果(l_バッチ.A_順リード配列群[i][..l_長さ1], l_バッチ.A_順リード品質群[i][..l_長さ1], l_バッチ.A_逆リード配列群[i][..l_長さ2], l_バッチ.A_逆リード品質群[i][..l_長さ2], p_Phredオフセット);
                     });
+                    l_アダプタの頭 ??= Get_学んだアダプタの頭(l_バッチ);
+                    var l_切った数 = new int[l_バッチ.A_件数];
+                    _ = Parallel.For(0, l_バッチ.A_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
+                    {
+                        var l_切った結果 = Get_アダプタを切った結果(l_バッチ.A_結果群[i], l_アダプタの頭.Value.A_1, l_アダプタの頭.Value.A_2);
+                        l_切った数[i] = (l_切った結果.A_順リード配列.Length < l_バッチ.A_結果群[i].A_順リード配列.Length ? 1 : 0) + (l_切った結果.A_逆リード配列.Length < l_バッチ.A_結果群[i].A_逆リード配列.Length ? 1 : 0);
+                        l_バッチ.A_結果群[i] = Get_品質トリム済み(l_切った結果, p_Phredオフセット, l_トリム閾値);
+                    });
+                    l_アダプタで切ったリード数 += l_切った数.Sum();
                     for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
                         l_polyGリード数 += (l_polyG長[l_件数の番号].A_1 > 0 ? 1 : 0) + (l_polyG長[l_件数の番号].A_2 > 0 ? 1 : 0);
@@ -142,7 +158,7 @@ namespace Tsumiki.Cores.Preprocessing
 
             l_読み込み.GetAwaiter().GetResult();
             l_書き出し.GetAwaiter().GetResult();
-            return new 前処理統計(l_総ペア数, l_アダプタ検出ペア数, l_訂正塩基数, l_総塩基数, l_トリム塩基数, l_トリム閾値, l_polyGリード数, l_polyG塩基数);
+            return new 前処理統計(l_総ペア数, l_アダプタ検出ペア数, l_訂正塩基数, l_総塩基数, l_トリム塩基数, l_トリム閾値, l_polyGリード数, l_polyG塩基数, l_アダプタの頭?.A_1, l_アダプタの頭?.A_2, l_アダプタで切ったリード数);
         }
 
         /// <summary>
@@ -153,6 +169,11 @@ namespace Tsumiki.Cores.Preprocessing
         {
             Logger.V_出力(メッセージID.前処理統計, p_統計.A_アダプタ検出ペア数, p_統計.A_総ペア数, p_統計.A_訂正塩基数);
             Logger.V_出力(メッセージID.polyG削除統計, p_統計.A_polyGを削ったリード数, p_統計.A_polyGで削った塩基数);
+            if (p_統計.A_アダプタの頭1 is not null || p_統計.A_アダプタの頭2 is not null)
+            {
+                Logger.V_出力(メッセージID.学んだアダプタの統計, p_統計.A_アダプタの頭1 ?? C_項目_なし, p_統計.A_アダプタの頭2 ?? C_項目_なし, p_統計.A_アダプタで切ったリード数);
+            }
+
             if (p_統計.A_品質トリム閾値 > 0)
             {
                 var l_割合 = p_統計.A_総塩基数 > 0L ? 100D * p_統計.A_品質トリム塩基数 / p_統計.A_総塩基数 : 0D;
@@ -191,6 +212,26 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             return l_最長 < C_polyGとみなす長さ ? 0 : Math.Min(l_最長, p_配列.Length - 1);
+        }
+
+        /// <summary>
+        /// ペアの両方のリードを、学んだアダプタの頭から後ろで切る
+        /// </summary>
+        /// <param name="p_結果">重なり処理まで済んだペア</param>
+        /// <param name="p_アダプタの頭1">リード 1 の尾に付くアダプタの頭、学べなければ null</param>
+        /// <param name="p_アダプタの頭2">リード 2 の尾に付くアダプタの頭、学べなければ null</param>
+        /// <returns>切った後のペア</returns>
+        public static ペア前処理結果 Get_アダプタを切った結果(ペア前処理結果 p_結果, string? p_アダプタの頭1, string? p_アダプタの頭2)
+        {
+            var l_長さ1 = AdapterLearner.Get_アダプタを切った長さ(p_結果.A_順リード配列, p_アダプタの頭1);
+            var l_長さ2 = AdapterLearner.Get_アダプタを切った長さ(p_結果.A_逆リード配列, p_アダプタの頭2);
+            return l_長さ1 == p_結果.A_順リード配列.Length && l_長さ2 == p_結果.A_逆リード配列.Length ? p_結果 : p_結果 with
+            {
+                A_順リード配列 = p_結果.A_順リード配列[..l_長さ1],
+                A_順リード品質 = p_結果.A_順リード品質[..l_長さ1],
+                A_逆リード配列 = p_結果.A_逆リード配列[..l_長さ2],
+                A_逆リード品質 = p_結果.A_逆リード品質[..l_長さ2],
+            };
         }
 
         /// <summary>
@@ -365,6 +406,17 @@ namespace Tsumiki.Cores.Preprocessing
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 読み抜けが見つかったペアの、切り落とした尾からアダプタの頭を学ぶ
+        /// </summary>
+        /// <param name="p_バッチ">重なり処理まで済んだバッチ</param>
+        /// <returns>リード 1 と 2 のアダプタの頭、学べなければ null</returns>
+        private static (string? A_1, string? A_2) Get_学んだアダプタの頭(前処理バッチ p_バッチ)
+        {
+            var l_番号群 = Enumerable.Range(0, p_バッチ.A_件数).Where(i => p_バッチ.A_結果群[i].A_Hasアダプタ検出).ToList();
+            return (AdapterLearner.Get_アダプタの頭(l_番号群.Select(i => p_バッチ.A_順リード配列群[i][p_バッチ.A_結果群[i].A_順リード配列.Length..])), AdapterLearner.Get_アダプタの頭(l_番号群.Select(i => p_バッチ.A_逆リード配列群[i][p_バッチ.A_結果群[i].A_逆リード配列.Length..])));
+        }
 
         /// <summary>
         /// ペアをバッチに詰めて順に渡す (どちらかのファイルが尽きたところで止める)
