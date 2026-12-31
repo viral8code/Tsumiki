@@ -210,19 +210,27 @@ namespace Tsumiki.Tests.Core.Preprocessing
         /// </summary>
         /// <param name="p_k長">数える k-mer の長さ</param>
         /// <param name="p_組の数">束を分ける組の数</param>
+        /// <param name="p_一度に数える上限">1 つの束を一度に数える k-mer の延べ数の上限</param>
         [Theory]
-        [InlineData(9, 1)]
-        [InlineData(21, 1)]
-        [InlineData(21, 3)]
-        [InlineData(32, 1)]
-        [InlineData(33, 1)]
-        [InlineData(64, 2)]
-        [InlineData(65, 1)]
-        [InlineData(128, 1)]
-        [InlineData(129, 1)]
-        [InlineData(191, 3)]
-        [InlineData(263, 1)]
-        public void V_組に分けて読み直しても1つずつ数えた結果と同じ(int p_k長, int p_組の数)
+        [InlineData(9, 1, long.MaxValue)]
+        [InlineData(21, 1, long.MaxValue)]
+        [InlineData(21, 3, long.MaxValue)]
+        [InlineData(32, 1, long.MaxValue)]
+        [InlineData(33, 1, long.MaxValue)]
+        [InlineData(64, 2, long.MaxValue)]
+        [InlineData(65, 1, long.MaxValue)]
+        [InlineData(128, 1, long.MaxValue)]
+        [InlineData(129, 1, long.MaxValue)]
+        [InlineData(191, 3, long.MaxValue)]
+        [InlineData(263, 1, long.MaxValue)]
+        [InlineData(9, 1, 1L)]
+        [InlineData(21, 3, 5L)]
+        [InlineData(33, 1, 5L)]
+        [InlineData(65, 1, 5L)]
+        [InlineData(128, 1, 5L)]
+        [InlineData(129, 1, 5L)]
+        [InlineData(191, 3, 5L)]
+        public void V_組に分けて読み直しても1つずつ数えた結果と同じ(int p_k長, int p_組の数, long p_一度に数える上限)
         {
             ConfigurationManager.A_実行時引数 = new Parameters { A_k長 = p_k長, A_スレッド数 = 3 };
             var (l_ファイル群, _, _) = this.Get_入力(p_k長);
@@ -236,8 +244,8 @@ namespace Tsumiki.Tests.Core.Preprocessing
                 }
 
                 var l_レコード群 = l_ファイル群.Select(static x => ((Func<IEnumerable<(string A_配列, string A_クオリティ)>>)(() => Get_レコード列(x.A_パス)), x.A_Phredオフセット + ConfigurationManager.A_実行時引数.A_クオリティカットオフ)).ToList();
-                var l_数えた結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, false, this._作業ディレクトリ);
-                var l_度数だけ = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, true, this._作業ディレクトリ);
+                var l_数えた結果 = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, false, this._作業ディレクトリ, p_一度に数える上限: p_一度に数える上限);
+                var l_度数だけ = SuperKmerCounter.Get_数えた結果(l_レコード群, p_k長, p_組の数, 3, l_Is1回も残す, true, this._作業ディレクトリ, p_一度に数える上限: p_一度に数える上限);
                 Assert.Equal(p_組の数, l_数えた結果.A_通しの数);
                 Assert.Null(l_度数だけ.A_シャード別);
                 Assert.Equal(l_1つずつ.Get_出現回数ヒストグラム().ToList(), l_数えた結果.A_度数分布.ToList());

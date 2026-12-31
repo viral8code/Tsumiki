@@ -34,6 +34,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const double C_塩基あたりのバイト数 = 1.4D;
 
+        /// <summary>
+        /// 1 つの束を一度に数える k-mer の延べ数の上限、超えた束は鍵のハッシュで何回かに分けて数える
+        /// </summary>
+        private const long C_一度に数えるkmerの上限 = 1L << 22;
+
         #endregion
 
         #region 公開メソッド
@@ -60,16 +65,17 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_Is度数だけ">度数分布だけを求め、k-mer は渡さないか</param>
         /// <param name="p_一時ディレクトリ">メモリに置けない大きさの結果を書く場所</param>
         /// <param name="p_置いたリード">p_レコード群 のほかに、場所の本数で数えるリード、無ければ null</param>
+        /// <param name="p_一度に数える上限">1 つの束を一度に数える k-mer の延べ数の上限 (1 以上)</param>
         /// <returns>数えた結果</returns>
-        public static 数えた結果 Get_数えた結果(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード = null)
+        public static 数えた結果 Get_数えた結果(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード = null, long p_一度に数える上限 = C_一度に数えるkmerの上限)
         {
             return p_k長 <= C_小さい鍵のk上限
-                ? Get_数えた結果<ulong, 束のkmer転がし_小>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード)
+                ? Get_数えた結果<ulong, 束のkmer転がし_小>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード, p_一度に数える上限)
                 : p_k長 <= C_中くらいの鍵のk上限
-                ? Get_数えた結果<UInt128, 束のkmer転がし_中>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード)
+                ? Get_数えた結果<UInt128, 束のkmer転がし_中>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード, p_一度に数える上限)
                 : p_k長 <= TrustedKmerIndex.C_パック値のk上限
-                ? Get_数えた結果<長いkmerの値, 束のkmer転がし_長>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード)
-                : Get_数えた結果_大(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード);
+                ? Get_数えた結果<長いkmerの値, 束のkmer転がし_長>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード, p_一度に数える上限)
+                : Get_数えた結果_大(p_レコード群, p_k長, p_組の数, p_スレッド数, p_Is1回も残す, p_Is度数だけ, p_一時ディレクトリ, p_置いたリード, p_一度に数える上限);
         }
 
         #endregion
@@ -89,16 +95,17 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_Is度数だけ"></param>
         /// <param name="p_一時ディレクトリ"></param>
         /// <param name="p_置いたリード"></param>
+        /// <param name="p_一度に数える上限"></param>
         /// <returns></returns>
-        private static 数えた結果 Get_数えた結果<T, TR>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード)
+        private static 数えた結果 Get_数えた結果<T, TR>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード, long p_一度に数える上限)
             where T : unmanaged, IEquatable<T>, IComparable<T>
             where TR : struct, I束のkmer転がし<T>
         {
-            var l_控え群 = Get_控え群<T, 束の表<T>>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_置いたリード, static () => new 束の表<T>(), (l_塊群, l_表, l_控え) =>
+            var l_控え群 = Get_控え群<T, 束の表<T>>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_置いたリード, p_一度に数える上限, static () => new 束の表<T>(), (l_塊群, l_分け数, l_分け番号, l_表, l_控え) =>
             {
                 foreach (var (l_塊, l_Is重み付き) in l_塊群)
                 {
-                    V_数える_塊<T, TR>(l_塊, l_Is重み付き, p_k長, l_表);
+                    V_数える_塊<T, TR>(l_塊, l_Is重み付き, p_k長, l_分け数, l_分け番号, l_表);
                 }
 
                 for (var l_場所 = 0; l_場所 < l_表.A_大きさ; l_場所++)
@@ -146,16 +153,17 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_Is度数だけ"></param>
         /// <param name="p_一時ディレクトリ"></param>
         /// <param name="p_置いたリード"></param>
+        /// <param name="p_一度に数える上限"></param>
         /// <returns></returns>
-        private static 数えた結果 Get_数えた結果_大(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード)
+        private static 数えた結果 Get_数えた結果_大(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, bool p_Is1回も残す, bool p_Is度数だけ, string p_一時ディレクトリ, 置いたリード? p_置いたリード, long p_一度に数える上限)
         {
             var l_パック長 = (p_k長 + 3) / 4;
             var l_語数 = (p_k長 + 31) / 32;
-            var l_控え群 = Get_控え群<byte, 束の表_大>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_置いたリード, () => new 束の表_大(l_語数), (l_塊群, l_表, l_控え) =>
+            var l_控え群 = Get_控え群<byte, 束の表_大>(p_レコード群, p_k長, p_組の数, p_スレッド数, p_置いたリード, p_一度に数える上限, () => new 束の表_大(l_語数), (l_塊群, l_分け数, l_分け番号, l_表, l_控え) =>
             {
                 foreach (var (l_塊, l_Is重み付き) in l_塊群)
                 {
-                    V_数える_塊_大(l_塊, l_Is重み付き, p_k長, l_表);
+                    V_数える_塊_大(l_塊, l_Is重み付き, p_k長, l_分け数, l_分け番号, l_表);
                 }
 
                 Span<byte> l_パック済み = stackalloc byte[l_パック長];
@@ -205,10 +213,11 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_組の数"></param>
         /// <param name="p_スレッド数"></param>
         /// <param name="p_置いたリード"></param>
+        /// <param name="p_一度に数える上限"></param>
         /// <param name="p_表を作る"></param>
-        /// <param name="p_数える">束の塊を表で数え、控えに足して、表を空にする処理</param>
+        /// <param name="p_数える">束の塊、束を分けて数える回数、数える回の番号を受け、その回の k-mer を表で数え、控えに足して、表を空にする処理</param>
         /// <returns>ワーカーごとの控え</returns>
-        private static List<束の数えの控え<T>> Get_控え群<T, TW>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, 置いたリード? p_置いたリード, Func<TW> p_表を作る, Action<IEnumerable<(束の塊 A_塊, bool A_Is重み付き)>, TW, 束の数えの控え<T>> p_数える)
+        private static List<束の数えの控え<T>> Get_控え群<T, TW>(IReadOnlyList<(Func<IEnumerable<(string A_配列, string A_クオリティ)>> A_読む, int A_品質下限)> p_レコード群, int p_k長, int p_組の数, int p_スレッド数, 置いたリード? p_置いたリード, long p_一度に数える上限, Func<TW> p_表を作る, Action<List<(束の塊 A_塊, bool A_Is重み付き)>, int, int, TW, 束の数えの控え<T>> p_数える)
         {
             List<束の数えの控え<T>> l_控え群 = [];
             for (var l_組番号 = 0; l_組番号 < p_組の数; l_組番号++)
@@ -217,7 +226,13 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_重み付きの分け手群 = p_置いたリード is null ? [] : Get_重み付きの分け手群(p_置いたリード, p_k長, p_組の数, l_組番号, p_スレッド数);
                 _ = Parallel.For(0, SuperKmerSplitter.C_束の数, new ParallelOptions { MaxDegreeOfParallelism = p_スレッド数 }, () => (A_表: p_表を作る(), A_控え: new 束の数えの控え<T>(TrustedKmerIndex.C_シャード数)), (l_束, _, l_作業域) =>
                 {
-                    p_数える(l_分け手群.SelectMany(x => x.Get_渡す塊群(l_束)).Select(static x => (x, false)).Concat(l_重み付きの分け手群.SelectMany(x => x.Get_渡す塊群(l_束)).Select(static x => (x, true))), l_作業域.A_表, l_作業域.A_控え);
+                    List<(束の塊 A_塊, bool A_Is重み付き)> l_塊群 = [.. l_分け手群.SelectMany(x => x.Get_渡す塊群(l_束)).Select(static x => (x, false)), .. l_重み付きの分け手群.SelectMany(x => x.Get_渡す塊群(l_束)).Select(static x => (x, true))];
+                    var l_分け数 = (int)(1L + ((l_塊群.Sum(x => Get_kmerの延べ数(x.A_塊, x.A_Is重み付き, p_k長)) - 1L) / p_一度に数える上限));
+                    for (var l_分け番号 = 0; l_分け番号 < l_分け数; l_分け番号++)
+                    {
+                        p_数える(l_塊群, l_分け数, l_分け番号, l_作業域.A_表, l_作業域.A_控え);
+                    }
+
                     return l_作業域;
                 }, l_作業域 =>
                 {
@@ -287,6 +302,40 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
+        /// 塊に溜めた k-mer の延べ数
+        /// </summary>
+        /// <param name="p_塊"></param>
+        /// <param name="p_Is重み付き">並びのあとに k-mer ごとの重みが付いているか</param>
+        /// <param name="p_k長"></param>
+        /// <returns></returns>
+        private static long Get_kmerの延べ数(束の塊 p_塊, bool p_Is重み付き, int p_k長)
+        {
+            var l_残り = p_塊.A_バイト列.AsSpan(p_塊.A_開始, p_塊.A_長さ);
+            var l_延べ数 = 0L;
+            while (l_残り.Length > 0)
+            {
+                var l_塩基数 = BinaryPrimitives.ReadUInt16LittleEndian(l_残り);
+                var l_kmer数 = l_塩基数 - p_k長 + 1;
+                l_延べ数 += l_kmer数;
+                l_残り = l_残り[(SuperKmerSplitter.C_塩基数のバイト数 + ((l_塩基数 + 3) >> 2) + (p_Is重み付き ? l_kmer数 * SuperKmerSplitter.C_重みのバイト数 : 0))..];
+            }
+
+            return l_延べ数;
+        }
+
+        /// <summary>
+        /// 束を分けて数えるとき、その k-mer を数える回か (同じ k-mer はいつも同じ回に入る)
+        /// </summary>
+        /// <param name="p_ハッシュ">k-mer のハッシュ</param>
+        /// <param name="p_分け数">束を分けて数える回数</param>
+        /// <param name="p_分け番号">今の回の番号</param>
+        /// <returns></returns>
+        private static bool Is数える回(ulong p_ハッシュ, int p_分け数, int p_分け番号)
+        {
+            return p_分け数 == 1 || (int)Math.BigMul(p_ハッシュ, (ulong)p_分け数, out _) == p_分け番号;
+        }
+
+        /// <summary>
         /// 塊の並びから k-mer を転がし、表で数える (k &lt;= 128)
         /// </summary>
         /// <typeparam name="T">k-mer の鍵</typeparam>
@@ -294,8 +343,10 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_塊"></param>
         /// <param name="p_Is重み付き">並びのあとに k-mer ごとの重みが付いているか</param>
         /// <param name="p_k長"></param>
+        /// <param name="p_分け数">束を分けて数える回数</param>
+        /// <param name="p_分け番号">今の回の番号</param>
         /// <param name="p_表"></param>
-        private static void V_数える_塊<T, TR>(束の塊 p_塊, bool p_Is重み付き, int p_k長, 束の表<T> p_表)
+        private static void V_数える_塊<T, TR>(束の塊 p_塊, bool p_Is重み付き, int p_k長, int p_分け数, int p_分け番号, 束の表<T> p_表)
             where T : unmanaged, IEquatable<T>
             where TR : struct, I束のkmer転がし<T>
         {
@@ -313,7 +364,11 @@ namespace Tsumiki.Cores.Preprocessing
                     if (l_位置 >= p_k長 - 1)
                     {
                         var l_鍵 = l_転がし.Get_正規形();
-                        p_表.V_数える(l_鍵, TR.Get_ハッシュ(l_鍵), p_Is重み付き ? l_重み群[l_位置 - p_k長 + 1] : 1U);
+                        var l_ハッシュ = TR.Get_ハッシュ(l_鍵);
+                        if (Is数える回(l_ハッシュ, p_分け数, p_分け番号))
+                        {
+                            p_表.V_数える(l_鍵, l_ハッシュ, p_Is重み付き ? l_重み群[l_位置 - p_k長 + 1] : 1U);
+                        }
                     }
                 }
 
@@ -327,8 +382,10 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_塊"></param>
         /// <param name="p_Is重み付き">並びのあとに k-mer ごとの重みが付いているか</param>
         /// <param name="p_k長"></param>
+        /// <param name="p_分け数">束を分けて数える回数</param>
+        /// <param name="p_分け番号">今の回の番号</param>
         /// <param name="p_表"></param>
-        private static void V_数える_塊_大(束の塊 p_塊, bool p_Is重み付き, int p_k長, 束の表_大 p_表)
+        private static void V_数える_塊_大(束の塊 p_塊, bool p_Is重み付き, int p_k長, int p_分け数, int p_分け番号, 束の表_大 p_表)
         {
             var l_窓 = new WideRollingKmer(p_k長);
             var l_残り = p_塊.A_バイト列.AsSpan(p_塊.A_開始, p_塊.A_長さ);
@@ -342,7 +399,11 @@ namespace Tsumiki.Cores.Preprocessing
                 {
                     if (l_窓.Is成功_追加(Consts.塩基文字[(l_並び[l_位置 >> 2] >> ((l_位置 & 3) << 1)) & 3], out var l_鍵))
                     {
-                        p_表.V_数える(l_鍵.A_パック済みデータ, p_Is重み付き ? l_重み群[l_位置 - p_k長 + 1] : 1U);
+                        var l_ハッシュ = 束の表_大.Get_ハッシュ(l_鍵.A_パック済みデータ);
+                        if (Is数える回(l_ハッシュ, p_分け数, p_分け番号))
+                        {
+                            p_表.V_数える(l_鍵.A_パック済みデータ, l_ハッシュ, p_Is重み付き ? l_重み群[l_位置 - p_k長 + 1] : 1U);
+                        }
                     }
                 }
 

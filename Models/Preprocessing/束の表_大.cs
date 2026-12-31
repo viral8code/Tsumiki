@@ -54,11 +54,11 @@ namespace Tsumiki.Models.Preprocessing
         #region 公開メソッド
 
         /// <summary>
-        /// 鍵を数える
+        /// 鍵のハッシュ
         /// </summary>
         /// <param name="p_語群">鍵の語の並び</param>
-        /// <param name="p_回数">足す回数 (1 以上)</param>
-        public void V_数える(ReadOnlySpan<ulong> p_語群, uint p_回数 = 1U)
+        /// <returns></returns>
+        public static ulong Get_ハッシュ(ReadOnlySpan<ulong> p_語群)
         {
             var l_ハッシュ = 0UL;
             foreach (var l_語 in p_語群)
@@ -66,12 +66,23 @@ namespace Tsumiki.Models.Preprocessing
                 l_ハッシュ = ブルームフィルタ.Get_混合(l_ハッシュ ^ l_語);
             }
 
+            return l_ハッシュ;
+        }
+
+        /// <summary>
+        /// 鍵を数える
+        /// </summary>
+        /// <param name="p_語群">鍵の語の並び</param>
+        /// <param name="p_ハッシュ">鍵のハッシュ</param>
+        /// <param name="p_回数">足す回数 (1 以上)</param>
+        public void V_数える(ReadOnlySpan<ulong> p_語群, ulong p_ハッシュ, uint p_回数 = 1U)
+        {
             var l_マスク = this._番号群.Length - 1;
-            var l_場所 = (int)l_ハッシュ & l_マスク;
+            var l_場所 = (int)p_ハッシュ & l_マスク;
             while (this._番号群[l_場所] != 0)
             {
                 var l_番号 = this._番号群[l_場所] - 1;
-                if (this._ハッシュ群[l_番号] == l_ハッシュ && this.Get_語群(l_番号).SequenceEqual(p_語群))
+                if (this._ハッシュ群[l_番号] == p_ハッシュ && this.Get_語群(l_番号).SequenceEqual(p_語群))
                 {
                     this._回数群[l_番号] += p_回数;
                     return;
@@ -81,7 +92,7 @@ namespace Tsumiki.Models.Preprocessing
             }
 
             this._語群.AddRange(p_語群);
-            this._ハッシュ群.Add(l_ハッシュ);
+            this._ハッシュ群.Add(p_ハッシュ);
             this._回数群.Add(p_回数);
             this._番号群[l_場所] = this._回数群.Count;
             if (this._回数群.Count * 2L > this._番号群.Length)

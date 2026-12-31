@@ -113,6 +113,18 @@ namespace Tsumiki.Tests.Core
         }
 
         /// <summary>
+        /// 1 つの N の列に集まるリードが上限を超えたら、道があっても埋めない
+        /// </summary>
+        [Fact]
+        public void V_集まるリードが上限を超えたら埋めない()
+        {
+            var l_リード群 = this.Get_リード群(this._ゲノム, 1, C_高い品質);
+            var l_結果 = FlankReadPathFiller.Get_埋めた配列群([(C_ID, this.Get_隙間のある配列())], () => Enumerable.Repeat(l_リード群, FlankReadPathFiller.C_集めるリードの上限).SelectMany(static x => x).Take(FlankReadPathFiller.C_集めるリードの上限 * 2), out var l_統計, out _)[0].A_配列;
+            Assert.Equal(this.Get_隙間のある配列(), l_結果);
+            Assert.Equal((0, 0, 1), (l_統計.A_埋めた数, l_統計.A_確かな塩基だけの数, l_統計.A_道が多い数));
+        }
+
+        /// <summary>
         /// 出現数の下限を渡すと、品質によらず、下限の本数がそろった道だけで埋める
         /// </summary>
         /// <param name="p_本数">同じ所のリードの本数</param>

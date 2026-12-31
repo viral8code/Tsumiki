@@ -31,6 +31,11 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_触れるかを見る間隔 = 4;
 
         /// <summary>
+        /// 1 つの N の列に集めるリードの数の上限、超えたら埋めない (両脇がアダプタなどで、別の場所のリードまで集まっている)
+        /// </summary>
+        internal const int C_集めるリードの上限 = 32_768;
+
+        /// <summary>
         /// 確かな塩基に要る品質 (Phred)
         /// </summary>
         private const int C_確かな品質 = 20;
@@ -142,6 +147,12 @@ namespace Tsumiki.Cores.Scaffolding
             var l_結果群 = new (両脇の道の判定 A_判定, 両脇の道の埋め方? A_埋め方)[l_片群.Count];
             _ = Parallel.For(0, l_片群.Count, Get_並列設定(), l_番号 =>
             {
+                if (l_リード群[l_番号].Count > C_集めるリードの上限)
+                {
+                    l_結果群[l_番号] = (両脇の道の判定.道が多い, null);
+                    return;
+                }
+
                 var l_数えた表 = FlankKmerCounter.Get_数えた表(l_リード群[l_番号], C_k長);
                 var l_kmer群 = p_出現数の下限 > 0 ? FlankKmerCounter.Get_両方の向き_出現数で(l_数えた表, C_k長, p_出現数の下限) : FlankKmerCounter.Get_両方の向き(l_数えた表, C_k長, true);
                 var l_結果 = Get_埋め方(l_片群[l_番号], l_リード群[l_番号], l_kmer群);
@@ -469,7 +480,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_片群">N の列と両脇の片</param>
         /// <param name="p_ペア群">リードの組</param>
-        /// <returns>N の列ごとのリード (読み込み順)</returns>
+        /// <returns>N の列ごとのリード (読み込み順、C_集めるリードの上限 を超えたら、そこで集めるのをやめる)</returns>
         private static List<(string A_配列, byte[] A_品質)>[] Get_触れるリード群(List<両脇の片> p_片群, IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> p_ペア群)
         {
             Dictionary<ulong, List<int>> l_表 = [];
@@ -511,7 +522,7 @@ namespace Tsumiki.Cores.Scaffolding
                 });
                 for (var l_番号 = 0; l_番号 < l_まとまり.Length; l_番号++)
                 {
-                    foreach (var l_片の番号 in l_当たり群[l_番号] ?? [])
+                    foreach (var l_片の番号 in (l_当たり群[l_番号] ?? []).Where(x => l_結果[x].Count <= C_集めるリードの上限))
                     {
                         l_結果[l_片の番号].Add((l_まとまり[l_番号].A_順, l_まとまり[l_番号].A_順の品質));
                         l_結果[l_片の番号].Add((l_まとまり[l_番号].A_逆, l_まとまり[l_番号].A_逆の品質));
