@@ -240,7 +240,9 @@ namespace Tsumiki.Cores.Preprocessing
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(p_小分けの窓数, 1);
             using var l_計測 = new StageTimer($"carry-over k={p_k長}");
-            return p_k長 <= TrustedKmerIndex.C_パック値のk上限 ? Get_追加数_パック値(p_引き継ぎ配列, p_総数, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数) : Get_追加数_塩基列(p_引き継ぎ配列, p_総数, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数);
+            var l_追加数 = p_k長 <= TrustedKmerIndex.C_パック値のk上限 ? Get_追加数_パック値(p_引き継ぎ配列, p_総数, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数) : Get_追加数_塩基列(p_引き継ぎ配列, p_総数, p_kmerインデックス, p_k長, p_リード長, p_小分けの窓数);
+            メモリの返却.V_返す();
+            return l_追加数;
         }
 
         /// <summary>

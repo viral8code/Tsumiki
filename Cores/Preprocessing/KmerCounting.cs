@@ -343,6 +343,7 @@ namespace Tsumiki.Cores.Preprocessing
         private static 数えた結果 Get_数えた結果(string p_一時ディレクトリ, int p_k長, IReadOnlyList<(string A_パス, int A_Phredオフセット)> p_ファイル群, bool p_Is1回も残す, bool p_Is度数だけ)
         {
             using var l_計測 = new StageTimer($"kmer-count k={p_k長}");
+            メモリの返却.V_返す();
             var l_設定 = ConfigurationManager.A_実行時引数;
             var l_置いたリード = PlacedReadStore.Get_使える分(p_ファイル群);
             var l_組の数 = SuperKmerCounter.Get_組の数((long)(Get_延べ数の見込み(p_ファイル群) * (l_置いたリード?.A_残りの割合 ?? 1D)), l_設定.A_メモリ予算バイト数);
