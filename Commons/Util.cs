@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Reflection;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.Commons
 {
@@ -442,13 +443,7 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static byte[] V_変換_塩基列(string p_リード)
         {
-            var l_結果 = new byte[p_リード.Length];
-            for (var l_リードの位置 = 0; l_リードの位置 < p_リード.Length; l_リードの位置++)
-            {
-                l_結果[l_リードの位置] = Get_塩基ID(p_リード[l_リードの位置]);
-            }
-
-            return l_結果;
+            return 塩基の変換.Get_塩基ID列(p_リード);
         }
 
         /// <summary>
