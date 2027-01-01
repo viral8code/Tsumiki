@@ -358,13 +358,7 @@ namespace Tsumiki.IO
             V_書込_可変長整数(p_書き込み, (ulong)p_配列.Length << 1);
             var l_バイト数 = (p_配列.Length + C_バイトあたりの塩基数 - 1) / C_バイトあたりの塩基数;
             var l_詰め = l_バイト数 <= C_スタックに置くバイト数の上限 ? stackalloc byte[l_バイト数] : new byte[l_バイト数];
-            l_詰め.Clear();
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
-            {
-                var l_ずらし = 2 * (C_バイトあたりの塩基数 - 1 - (l_配列の位置 % C_バイトあたりの塩基数));
-                l_詰め[l_配列の位置 / C_バイトあたりの塩基数] |= (byte)(Get_2bit値(p_配列[l_配列の位置]) << l_ずらし);
-            }
-
+            塩基の変換.V_詰める_バイト列(p_配列, l_詰め);
             p_書き込み.Write(l_詰め);
         }
 
@@ -376,22 +370,6 @@ namespace Tsumiki.IO
         private static bool Is詰められる(string p_配列)
         {
             return !p_配列.AsSpan().ContainsAnyExcept(C_塩基の並び);
-        }
-
-        /// <summary>
-        /// 塩基 1 文字の 2 bit の値
-        /// </summary>
-        /// <param name="p_塩基">A・C・G・T のどれか</param>
-        /// <returns></returns>
-        private static int Get_2bit値(char p_塩基)
-        {
-            return p_塩基 switch
-            {
-                'A' => 0,
-                'C' => 1,
-                'G' => 2,
-                _ => 3,
-            };
         }
 
         /// <summary>

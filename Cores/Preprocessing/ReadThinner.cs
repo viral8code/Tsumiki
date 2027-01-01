@@ -140,7 +140,7 @@ namespace Tsumiki.Cores.Preprocessing
             long l_総数 = 0;
             foreach (var (l_順リード, l_逆リード) in p_引数.A_ライブラリ群)
             {
-                l_総数 += FastqReader.Get_生リード列(l_順リード, l_逆リード).Sum(x => (long)x.Length);
+                l_総数 += ReadLengthSniffer.Get_リード長分布(l_順リード).Concat(ReadLengthSniffer.Get_リード長分布(l_逆リード)).Sum(static x => x.Key * x.Value);
             }
 
             return l_総数;

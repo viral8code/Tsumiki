@@ -148,7 +148,7 @@ namespace Tsumiki.Cores.Preprocessing
                 return;
             }
 
-            var l_塩基列 = Util.V_変換_塩基列(p_リード);
+            var l_塩基列 = 塩基の変換.Get_塩基ID列(p_リード);
             var l_窓数 = l_塩基列.Length - p_k長 + 1;
             var l_有効 = new bool[l_窓数];
             var l_信頼 = new bool[l_窓数];

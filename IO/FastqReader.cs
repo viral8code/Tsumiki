@@ -1,5 +1,6 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.IO
 {
@@ -72,7 +73,7 @@ namespace Tsumiki.IO
             return new リードデータ()
             {
                 A_ID = l_ID,
-                A_塩基列 = Util.V_変換_塩基列(l_配列),
+                A_塩基列 = 塩基の変換.Get_塩基ID列(l_配列),
                 A_生リード = l_配列,
                 A_クオリティ = l_クオリティ,
             };

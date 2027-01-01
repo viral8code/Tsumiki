@@ -289,10 +289,9 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>復元した断片<br/> 重なりが見つからない (断片がリード長の 2 倍を超える) 場合と、繋いでも伸びない場合は null</returns>
         private static string? Get_重なりで結合(string p_基準配列, string p_比較配列, TrustedKmerIndex p_kmerインデックス, int p_k長, ref int p_曖昧で捨てた数, int? p_断片長下限 = null, int? p_断片長上限 = null)
         {
-            var l_RC比較配列 = Util.V_逆相補_曖昧塩基あり(p_比較配列);
             var l_最小オフセット = p_断片長下限 is { } l_下限 ? l_下限 - p_比較配列.Length : (int?)null;
             var l_最大オフセット = p_断片長上限 is { } l_上限 ? l_上限 - p_比較配列.Length : (int?)null;
-            var l_重なり = Preprocessor.Get_最適オーバーラップ(Util.V_変換_塩基列(p_基準配列), Util.V_変換_塩基列(l_RC比較配列), C_ペア結合の最小重なり長, C_ペア結合の許容不一致率, out var l_対抗馬があるか, l_最小オフセット, l_最大オフセット);
+            var l_重なり = ペアの重なり.Get_重なり(p_基準配列, p_比較配列, C_ペア結合の最小重なり長, C_ペア結合の許容不一致率, out var l_対抗馬があるか, l_最小オフセット, l_最大オフセット);
             if (l_重なり is not { } l_位置合わせ || l_位置合わせ.A_offset < 0)
             {
                 return null;
@@ -310,7 +309,7 @@ namespace Tsumiki.Cores.Preprocessing
                 return null;
             }
 
-            var l_合成 = p_基準配列 + l_RC比較配列[(p_基準配列.Length - l_位置合わせ.A_offset)..];
+            var l_合成 = p_基準配列 + Util.V_逆相補_曖昧塩基あり(p_比較配列)[(p_基準配列.Length - l_位置合わせ.A_offset)..];
             return l_合成.Length >= p_k長 && Has継ぎ目支持(l_合成, p_基準配列.Length, p_kmerインデックス, p_k長) ? l_合成 : null;
         }
 
@@ -326,7 +325,7 @@ namespace Tsumiki.Cores.Preprocessing
         {
             var l_開始 = Math.Max(0, p_継ぎ目 - p_k長 + 1);
             var l_終了 = Math.Min(p_継ぎ目, p_合成.Length - p_k長);
-            var l_塩基列 = Util.V_変換_塩基列(p_合成);
+            var l_塩基列 = 塩基の変換.Get_塩基ID列(p_合成);
             for (var l_位置 = l_開始; l_位置 <= l_終了; l_位置++)
             {
                 var l_kmer = l_塩基列.AsSpan(l_位置, p_k長);
@@ -362,19 +361,19 @@ namespace Tsumiki.Cores.Preprocessing
                 return null;
             }
 
-            var l_左のkmer = Util.V_変換_塩基列(p_基準配列[^p_k長..]);
+            var l_左のkmer = 塩基の変換.Get_塩基ID列(p_基準配列.AsSpan(p_基準配列.Length - p_k長));
             if (Array.IndexOf(l_左のkmer, Consts.無効な塩基) >= 0 || !p_kmerインデックス.Haskmer(l_左のkmer))
             {
                 return null;
             }
 
-            var l_目標kmer = Util.V_変換_塩基列(Util.V_逆相補_曖昧塩基あり(p_比較配列[^p_k長..]));
+            var l_目標kmer = 塩基の変換.Get_塩基ID列(Util.V_逆相補_曖昧塩基あり(p_比較配列[^p_k長..]));
             if (Array.IndexOf(l_目標kmer, Consts.無効な塩基) >= 0 || !p_kmerインデックス.Haskmer(l_目標kmer))
             {
                 return null;
             }
 
-            if (Util.V_変換_塩基列(p_基準配列).AsSpan().IndexOf(l_目標kmer) >= 0)
+            if (塩基の変換.Get_塩基ID列(p_基準配列).AsSpan().IndexOf(l_目標kmer) >= 0)
             {
                 return null;
             }

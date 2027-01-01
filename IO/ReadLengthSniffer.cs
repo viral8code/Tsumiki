@@ -1,4 +1,5 @@
-﻿using Tsumiki.Utilities;
+﻿using System.Collections.Concurrent;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.IO
 {
@@ -7,6 +8,15 @@ namespace Tsumiki.IO
     /// </summary>
     internal static class ReadLengthSniffer
     {
+        #region 内部変数
+
+        /// <summary>
+        /// 数えたファイルごとの、数えたときの長さと更新時刻と、リード長ごとの本数
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, ((long A_長さ, DateTime A_更新時刻) A_版, IReadOnlyDictionary<int, long> A_分布)> _数えた分布群 = new();
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -22,7 +32,7 @@ namespace Tsumiki.IO
             {
                 while (l_長さ標本.Count < p_標本上限 && l_読み込み.Has続き())
                 {
-                    l_長さ標本.Add(l_読み込み.Get_次のリード_軽量().A_生リード!.Length);
+                    l_長さ標本.Add(l_読み込み.Get_次のレコード().A_配列.Length);
                 }
             }
 
@@ -36,11 +46,11 @@ namespace Tsumiki.IO
         }
 
         /// <summary>
-        /// リード長ごとの本数を全リードから数える
+        /// リード長ごとの本数を全リードから数える (一度数えたファイルは、書き換わっていなければ数えた分布を返す)
         /// </summary>
         /// <param name="p_ファイルパス"></param>
         /// <returns></returns>
-        public static Dictionary<int, long> Get_リード長分布(string p_ファイルパス)
+        public static IReadOnlyDictionary<int, long> Get_リード長分布(string p_ファイルパス)
         {
             Dictionary<int, long> l_分布 = [];
             if (!中間データ置き場.Is存在(p_ファイルパス))
@@ -48,11 +58,23 @@ namespace Tsumiki.IO
                 return l_分布;
             }
 
+            var l_情報 = new FileInfo(p_ファイルパス);
+            var l_キー = Path.GetFullPath(p_ファイルパス);
+            if (l_情報.Exists && _数えた分布群.TryGetValue(l_キー, out var l_数えた分布) && l_数えた分布.A_版 == (l_情報.Length, l_情報.LastWriteTimeUtc))
+            {
+                return l_数えた分布.A_分布;
+            }
+
             using var l_読み込み = new FastqReader(p_ファイルパス);
             while (l_読み込み.Has続き())
             {
-                var l_長さ = l_読み込み.Get_次のリード_軽量().A_生リード!.Length;
+                var l_長さ = l_読み込み.Get_次のレコード().A_配列.Length;
                 l_分布[l_長さ] = l_分布.GetValueOrDefault(l_長さ) + 1L;
+            }
+
+            if (l_情報.Exists)
+            {
+                _数えた分布群[l_キー] = ((l_情報.Length, l_情報.LastWriteTimeUtc), l_分布);
             }
 
             return l_分布;
@@ -121,9 +143,11 @@ namespace Tsumiki.IO
             p_分布 = [];
             foreach (var (l_順リード, l_逆リード) in p_ライブラリ群)
             {
-                foreach (var l_パス in new[] { l_順リード, l_逆リード, })
+                Task<IReadOnlyDictionary<int, long>>[] l_数える群 = [Task.Run(() => Get_リード長分布(l_順リード)), Task.Run(() => Get_リード長分布(l_逆リード))];
+                Task.WhenAll(l_数える群).ContinueWith(static _ => { }, TaskScheduler.Default).Wait();
+                foreach (var l_分布 in l_数える群.Select(static x => x.GetAwaiter().GetResult()))
                 {
-                    foreach (var (l_長さ, l_本数) in Get_リード長分布(l_パス))
+                    foreach (var (l_長さ, l_本数) in l_分布)
                     {
                         p_分布[l_長さ] = p_分布.GetValueOrDefault(l_長さ) + l_本数;
                     }
