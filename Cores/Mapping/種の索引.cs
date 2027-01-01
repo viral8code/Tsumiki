@@ -31,6 +31,11 @@ namespace Tsumiki.Cores.Mapping
         /// </summary>
         private const int C_引き出しの桁の上限 = 24;
 
+        /// <summary>
+        /// ふるいの桁が、引き出しの桁より多い数 (種 1 つに 8〜16 桁になる)
+        /// </summary>
+        private const int C_ふるいに足す桁 = 4;
+
         #endregion
 
         #region 内部変数
@@ -54,6 +59,16 @@ namespace Tsumiki.Cores.Mapping
         /// 混ぜた種から引き出しの番号を取るために捨てる桁の数
         /// </summary>
         private readonly int _捨てる桁;
+
+        /// <summary>
+        /// 混ぜた種の上の桁ごとの、登録した種があれば 1 の桁 (登録の無い種を、引き出しを見ずに返す)
+        /// </summary>
+        private readonly ulong[] _ふるい;
+
+        /// <summary>
+        /// 混ぜた種からふるいの番号を取るために捨てる桁の数
+        /// </summary>
+        private readonly int _ふるいで捨てる桁;
 
         /// <summary>
         /// 種に使う桁のマスク
@@ -91,9 +106,13 @@ namespace Tsumiki.Cores.Mapping
             var l_引き出しの桁 = Math.Min(l_桁, Math.Clamp(BitOperations.Log2((uint)Math.Max(1, l_件数)), C_引き出しの桁の下限, C_引き出しの桁の上限));
             this._捨てる桁 = l_桁 - l_引き出しの桁;
             this._引き出し = new int[(1 << l_引き出しの桁) + 1];
+            this._ふるいで捨てる桁 = Math.Max(0, this._捨てる桁 - C_ふるいに足す桁);
+            this._ふるい = new ulong[(1 << (l_桁 - this._ふるいで捨てる桁 - 6)) + 1];
             foreach (var l_種 in this._種群)
             {
                 this._引き出し[(l_種 >> this._捨てる桁) + 1]++;
+                var l_ふるいの番号 = l_種 >> this._ふるいで捨てる桁;
+                this._ふるい[l_ふるいの番号 >> 6] |= 1UL << (int)(l_ふるいの番号 & 63UL);
             }
 
             for (var l_番号 = 1; l_番号 < this._引き出し.Length; l_番号++)
@@ -124,6 +143,12 @@ namespace Tsumiki.Cores.Mapping
         public ReadOnlySpan<ulong> Get_ヒット群(ulong p_種)
         {
             var l_種 = (p_種 * C_混ぜる乗数) & this._マスク;
+            var l_ふるいの番号 = l_種 >> this._ふるいで捨てる桁;
+            if (((this._ふるい[l_ふるいの番号 >> 6] >> (int)(l_ふるいの番号 & 63UL)) & 1UL) == 0UL)
+            {
+                return [];
+            }
+
             var l_引き出し = l_種 >> this._捨てる桁;
             var l_開始 = this._引き出し[l_引き出し];
             var l_終了 = this._引き出し[l_引き出し + 1];

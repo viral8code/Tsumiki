@@ -1,6 +1,5 @@
 ﻿using System.Buffers;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Tsumiki.Commons;
 using Tsumiki.Models.Mapping;
 using Tsumiki.Utilities;
@@ -17,12 +16,12 @@ namespace Tsumiki.Cores.Mapping
         /// <summary>
         /// 種の長さ
         /// </summary>
-        private const int C_種長 = 21;
+        internal const int C_種長 = 21;
 
         /// <summary>
         /// 参照で種を取る間隔
         /// </summary>
-        private const int C_種間隔 = 4;
+        internal const int C_種間隔 = 4;
 
         /// <summary>
         /// 1 種で保持する位置の上限
@@ -32,7 +31,7 @@ namespace Tsumiki.Cores.Mapping
         /// <summary>
         /// 整列で許容する対角線からのずれ
         /// </summary>
-        private const int C_帯域幅 = 24;
+        internal const int C_帯域幅 = 24;
 
         /// <summary>
         /// 一致の得点
@@ -69,6 +68,21 @@ namespace Tsumiki.Cores.Mapping
         /// </summary>
         private const int C_組むために譲れる得点 = 2 * (C_一致得点 - C_不一致罰点);
 
+        /// <summary>
+        /// ほかの候補の得点が信頼度にも組にも効かないと言えるのに要る、組の数と食い違いの数の差 (得点差 20 で信頼度が上限になる)
+        /// </summary>
+        private const int C_省くのに要る組の差 = 4;
+
+        /// <summary>
+        /// 最良の配置の信頼度が上限になる、次善との得点差
+        /// </summary>
+        private const int C_信頼度が上限になる得点差 = 20;
+
+        /// <summary>
+        /// 整列せずに見分けるのを試す損失の上限
+        /// </summary>
+        private const int C_見分ける損失の上限 = 30;
+
         #endregion
 
         #region 内部変数
@@ -84,10 +98,15 @@ namespace Tsumiki.Cores.Mapping
         private readonly 種の索引 _種索引;
 
         /// <summary>
-        /// スレッドごとに使い回す、候補を数える表
+        /// 参照の位置ごとの、種がほかの場所に当たらない印
+        /// </summary>
+        private readonly 一意な種の印 _印;
+
+        /// <summary>
+        /// スレッドごとに使い回す、候補を数える場所
         /// </summary>
         [ThreadStatic]
-        private static Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int>? _候補の表;
+        private static 候補の数え? _候補の数え;
 
         #endregion
 
@@ -101,6 +120,7 @@ namespace Tsumiki.Cores.Mapping
         {
             this._参照配列群 = p_参照配列群;
             this._種索引 = new 種の索引(p_参照配列群, C_種長, C_種間隔, C_種ヒット上限);
+            this._印 = new 一意な種の印(p_参照配列群, this._種索引, C_種長, C_種間隔, ConfigurationManager.A_実行時引数.A_スレッド数);
         }
 
         #endregion
@@ -114,7 +134,7 @@ namespace Tsumiki.Cores.Mapping
         /// <returns>配置結果</returns>
         public リード配置 Get_配置(string p_リード)
         {
-            return Get_最良の配置(this.Get_配置候補群(p_リード));
+            return Get_最良の配置(this.Get_効く配置候補群(p_リード));
         }
 
         /// <summary>
@@ -124,37 +144,17 @@ namespace Tsumiki.Cores.Mapping
         /// <returns>候補 (信頼度は 0)、種が当たらなければ空</returns>
         public List<リード配置> Get_配置候補群(string p_リード)
         {
-            List<リード配置> l_配置候補 = [];
-            if (p_リード.Length < C_種長)
-            {
-                return l_配置候補;
-            }
+            return this.Get_配置候補群(p_リード, false);
+        }
 
-            var l_候補数 = _候補の表 ??= new(配置候補比較器.C_既定);
-            l_候補数.Clear();
-            this.V_数える_候補(p_リード, l_候補数);
-            var l_候補順 = new (int A_数, int A_順, (int A_配列番号, bool A_Is逆鎖, int A_対角線) A_候補)[l_候補数.Count];
-            var l_書いた数 = 0;
-            foreach (var (l_候補, l_数) in l_候補数)
-            {
-                l_候補順[l_書いた数] = (l_数, l_書いた数, l_候補);
-                l_書いた数++;
-            }
-
-            if (l_候補順.Length > 1)
-            {
-                Array.Sort(l_候補順, static (x, y) => x.A_数 != y.A_数 ? y.A_数.CompareTo(x.A_数) : x.A_順.CompareTo(y.A_順));
-            }
-
-            string? l_逆相補リード = null;
-            for (var l_順位 = 0; l_順位 < Math.Min(C_種ヒット上限, l_候補順.Length); l_順位++)
-            {
-                var l_候補 = l_候補順[l_順位].A_候補;
-                var l_照合リード = l_候補.A_Is逆鎖 ? l_逆相補リード ??= Util.V_逆相補_曖昧塩基あり(p_リード) : p_リード;
-                l_配置候補.Add(this.Get_整列(p_リード, l_照合リード, l_候補));
-            }
-
-            return l_配置候補;
+        /// <summary>
+        /// 配置の候補のうち、最良の配置とその信頼度、組んだ配置とその信頼度を変えうるもの
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <returns>候補 (信頼度は 0)、種が当たらなければ空</returns>
+        public List<リード配置> Get_効く配置候補群(string p_リード)
+        {
+            return this.Get_配置候補群(p_リード, true);
         }
 
         /// <summary>
@@ -254,8 +254,13 @@ namespace Tsumiki.Cores.Mapping
         /// <returns>候補とそれを支持する種の数</returns>
         public Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int> Get_候補数(string p_リード)
         {
+            var l_数え = this.Get_数えた候補(p_リード);
             Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int> l_候補数 = new(配置候補比較器.C_既定);
-            this.V_数える_候補(p_リード, l_候補数);
+            foreach (var (l_数, _, l_候補) in l_数え.Get_登録順の候補群())
+            {
+                l_候補数.Add(l_候補, l_数);
+            }
+
             return l_候補数;
         }
 
@@ -283,37 +288,222 @@ namespace Tsumiki.Cores.Mapping
         #region 内部メソッド
 
         /// <summary>
-        /// 種の対角線ごとに候補を数え、表に足す
+        /// 種の多い対角線から順に整列した、配置の候補
         /// </summary>
         /// <param name="p_リード"></param>
-        /// <param name="p_候補数">候補とそれを支持する種の数、初めは空</param>
-        private void V_数える_候補(string p_リード, Dictionary<(int A_配列番号, bool A_Is逆鎖, int A_対角線), int> p_候補数)
+        /// <param name="p_Is効くものだけ">最良の配置、組んだ配置、それぞれの信頼度を変えない候補を省くか</param>
+        /// <returns>候補 (信頼度は 0)、種が当たらなければ空</returns>
+        private List<リード配置> Get_配置候補群(string p_リード, bool p_Is効くものだけ)
+        {
+            List<リード配置> l_配置候補 = [];
+            if (p_リード.Length < C_種長)
+            {
+                return l_配置候補;
+            }
+
+            var l_数え = this.Get_数えた候補(p_リード);
+            if (l_数え.A_Is錨だけ)
+            {
+                l_配置候補.Add(this.Get_錨の配置(p_リード, l_数え, int.MinValue)!.Value);
+                return l_配置候補;
+            }
+
+            var l_候補順 = l_数え.Get_登録順の候補群();
+            if (l_候補順.Length > 1)
+            {
+                Array.Sort(l_候補順, static (x, y) => x.A_数 != y.A_数 ? y.A_数.CompareTo(x.A_数) : x.A_順.CompareTo(y.A_順));
+            }
+
+            var l_採る数 = Math.Min(C_種ヒット上限, l_候補順.Length);
+            var l_Has錨 = Array.FindIndex(l_候補順, 0, l_採る数, static x => x.A_順 == 0) >= 0;
+            var l_Is省く = l_Has錨 && l_数え.Is錨が十分に良い(C_省くのに要る組の差);
+            var l_最良の下限 = l_Has錨 && l_数え.A_見立て.A_Is参照の中 ? Get_対角線の得点(p_リード.Length, l_数え.A_見立て.A_食い違いの数) : 0;
+            for (var l_順位 = 0; l_順位 < l_採る数; l_順位++)
+            {
+                var (_, l_順, l_候補) = l_候補順[l_順位];
+                if (p_Is効くものだけ && l_順 != 0 && l_Is省く && !l_数え.Is錨に触れうる(l_候補))
+                {
+                    continue;
+                }
+
+                var l_省く得点 = p_Is効くものだけ ? l_最良の下限 - C_信頼度が上限になる得点差 : int.MinValue;
+                if ((l_順 == 0 ? this.Get_錨の配置(p_リード, l_数え, l_省く得点) : this.Get_見分けた配置(p_リード, l_候補, l_数え, l_省く得点)) is { } l_配置)
+                {
+                    l_配置候補.Add(l_配置);
+                    l_最良の下限 = Math.Max(l_最良の下限, l_配置.A_スコア);
+                }
+            }
+
+            return l_配置候補;
+        }
+
+        /// <summary>
+        /// 最初に当たった候補の配置を、対角線のままが最良と分かれば整列せずに返す
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_数え">p_リード を数えたもの</param>
+        /// <param name="p_省く得点">得点がこれ以下なら返さない</param>
+        /// <returns>配置、得点が足りなければ null</returns>
+        private リード配置? Get_錨の配置(string p_リード, 候補の数え p_数え, int p_省く得点)
+        {
+            return p_数え.A_Is錨の対角線が最良
+                ? Get_対角線の配置(p_数え.Get_照合リード(p_リード, p_数え.A_錨.A_Is逆鎖), p_数え.A_錨, p_数え.A_見立て.A_食い違いの数)
+                : this.Get_見分けた配置(p_リード, p_数え.A_錨, p_数え, p_省く得点);
+        }
+
+        /// <summary>
+        /// 候補の配置を、対角線のままが最良と分かれば整列せずに返す
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_候補"></param>
+        /// <param name="p_数え">p_リード を数えたもの</param>
+        /// <param name="p_省く得点">得点がこれ以下なら返さない</param>
+        /// <returns>配置、得点が足りなければ null</returns>
+        private リード配置? Get_見分けた配置(string p_リード, (int A_配列番号, bool A_Is逆鎖, int A_対角線) p_候補, 候補の数え p_数え, int p_省く得点)
+        {
+            var l_省く損失 = (int)Math.Min(int.MaxValue, (2L * p_リード.Length) - p_省く得点);
+            if (l_省く損失 != int.MaxValue && p_数え.Get_損失の下限(p_候補, p_リード.Length) >= l_省く損失)
+            {
+                return null;
+            }
+
+            var l_照合リード = p_数え.Get_照合リード(p_リード, p_候補.A_Is逆鎖);
+            var l_参照 = this._参照配列群[p_候補.A_配列番号];
+            var l_Is参照の中 = p_候補.A_対角線 >= 0 && p_候補.A_対角線 + l_照合リード.Length <= l_参照.Length;
+            var l_食い違いの数 = l_Is参照の中 ? 損失の前線.Get_食い違いの数(l_照合リード, l_参照.AsSpan(p_候補.A_対角線, l_照合リード.Length), C_見分ける損失の上限 / 損失の前線.C_不一致の損失) : -1;
+            if (l_省く損失 > C_見分ける損失の上限 && (l_食い違いの数 < 0 || l_食い違いの数 * 損失の前線.C_不一致の損失 > C_見分ける損失の上限))
+            {
+                return this.Get_整列(p_リード, l_照合リード, p_候補);
+            }
+
+            return p_数え.A_前線.Get_見分け(l_照合リード, l_参照, p_候補.A_対角線, l_省く損失 - 1, l_食い違いの数) switch
+            {
+                整列の見分け.対角線のまま => Get_対角線の配置(l_照合リード, p_候補, l_食い違いの数),
+                整列の見分け.届かない => null,
+                _ => this.Get_整列(p_リード, l_照合リード, p_候補),
+            };
+        }
+
+        /// <summary>
+        /// 候補の対角線の上の、挿入も欠失も無い配置
+        /// </summary>
+        /// <param name="p_照合リード">候補の向きに合わせたリード</param>
+        /// <param name="p_候補"></param>
+        /// <param name="p_食い違いの数"></param>
+        /// <returns></returns>
+        private static リード配置 Get_対角線の配置(string p_照合リード, (int A_配列番号, bool A_Is逆鎖, int A_対角線) p_候補, int p_食い違いの数)
+        {
+            return new リード配置(p_候補.A_配列番号, p_候補.A_Is逆鎖, Get_対角線の得点(p_照合リード.Length, p_食い違いの数), 0, new 対角線の整列位置群(p_照合リード, p_候補.A_対角線, p_候補.A_Is逆鎖));
+        }
+
+        /// <summary>
+        /// 挿入も欠失も無い整列の得点
+        /// </summary>
+        /// <param name="p_リード長"></param>
+        /// <param name="p_食い違いの数"></param>
+        /// <returns></returns>
+        private static int Get_対角線の得点(int p_リード長, int p_食い違いの数)
+        {
+            return (p_リード長 * C_一致得点) - (p_食い違いの数 * 損失の前線.C_不一致の損失);
+        }
+
+        /// <summary>
+        /// 種の対角線ごとに候補を数える
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <returns>スレッドごとに使い回すので、次のリードを数えるまで有効</returns>
+        private 候補の数え Get_数えた候補(string p_リード)
+        {
+            var l_数え = _候補の数え ??= new();
+            l_数え.V_空にする();
+            var l_最後の種 = p_リード.Length - C_種長;
+            var l_当たり = this.Get_最初に当たった位置(p_リード, 0, l_最後の種, l_数え, true);
+            if (l_当たり < 0)
+            {
+                return l_数え;
+            }
+
+            var l_錨 = l_数え.A_錨;
+            l_数え.A_見立て.V_調べる(l_錨.A_Is逆鎖 ? l_数え.Get_逆相補(p_リード) : p_リード, this._参照配列群[l_錨.A_配列番号], l_錨.A_配列番号, l_錨.A_対角線, this._印);
+            l_数え.V_足す_一意な種(l_錨.A_Is逆鎖 ? l_最後の種 - l_当たり : l_当たり);
+            for (var l_種 = l_当たり + 1; l_種 <= l_最後の種;)
+            {
+                var l_終わり = l_種;
+                if (l_錨.A_Is逆鎖)
+                {
+                    l_種 = l_最後の種 - l_数え.A_見立て.Get_前の位置(l_最後の種 - l_種, false);
+                    l_終わり = l_最後の種 - l_数え.A_見立て.Get_前の位置(l_最後の種 - l_種, true);
+                }
+                else
+                {
+                    l_種 = l_数え.A_見立て.Get_後ろの位置(l_種, false);
+                    l_終わり = l_数え.A_見立て.Get_後ろの位置(l_種, true);
+                }
+
+                if (l_種 > l_最後の種)
+                {
+                    break;
+                }
+
+                l_終わり = Math.Min(l_終わり, l_最後の種 + 1);
+                _ = this.Get_最初に当たった位置(p_リード, l_種, l_終わり - 1, l_数え, false);
+                l_種 = l_終わり;
+            }
+
+            return l_数え;
+        }
+
+        /// <summary>
+        /// リードの範囲の種を索引から引き、当たりを数えに足す
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_最初">最初の種の位置</param>
+        /// <param name="p_最後">最後の種の位置</param>
+        /// <param name="p_数え">足す先</param>
+        /// <param name="p_Is当たれば止める">1 つの種が当たったら、そこで止めるか</param>
+        /// <returns>最初に当たった種の位置、無ければ -1</returns>
+        private int Get_最初に当たった位置(string p_リード, int p_最初, int p_最後, 候補の数え p_数え, bool p_Is当たれば止める)
         {
             var l_窓 = 0UL;
             var l_有効数 = 0;
-            for (var l_末尾 = 0; l_末尾 < p_リード.Length; l_末尾++)
+            var l_最初の当たり = -1;
+            for (var l_末尾 = p_最初; l_末尾 < p_最後 + C_種長; l_末尾++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_リード[l_末尾]);
-                if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
+                var l_値 = 塩基の詰め替え.Get_値(p_リード[l_末尾]);
+                if (l_値 == 塩基の詰め替え.C_無効な値)
                 {
+                    p_数え.V_覚える_数えない種();
                     l_有効数 = 0;
                     continue;
                 }
 
-                l_窓 = ((l_窓 << 2) | (l_塩基ID - 1UL)) & 種の索引.Get_マスク(C_種長);
-                if (++l_有効数 < C_種長)
+                l_有効数++;
+                l_窓 = ((l_窓 << 2) | l_値) & 種の索引.Get_マスク(C_種長);
+                if (l_有効数 < C_種長 || this._種索引.Get_ヒット群(l_窓) is not { IsEmpty: false } l_ヒット群)
                 {
                     continue;
                 }
 
-                var l_リードの位置 = l_末尾 - C_種長 + 1;
-                foreach (var l_値 in this._種索引.Get_ヒット群(l_窓))
+                if (l_ヒット群.Length == C_種ヒット上限)
                 {
-                    var l_ヒット = 種の索引.Get_ヒット(l_値);
-                    var l_リード位置 = l_ヒット.A_Is逆鎖 ? p_リード.Length - l_リードの位置 - C_種長 : l_リードの位置;
-                    CollectionsMarshal.GetValueRefOrAddDefault(p_候補数, (l_ヒット.A_配列番号, l_ヒット.A_Is逆鎖, l_ヒット.A_参照位置 - l_リード位置), out _)++;
+                    p_数え.V_覚える_数えない種();
+                }
+
+                var l_リードの位置 = l_末尾 - C_種長 + 1;
+                foreach (var l_詰めた当たり in l_ヒット群)
+                {
+                    var l_ヒット = 種の索引.Get_ヒット(l_詰めた当たり);
+                    p_数え.V_足す((l_ヒット.A_配列番号, l_ヒット.A_Is逆鎖, l_ヒット.A_参照位置 - (l_ヒット.A_Is逆鎖 ? p_リード.Length - l_リードの位置 - C_種長 : l_リードの位置)));
+                }
+
+                l_最初の当たり = l_最初の当たり < 0 ? l_リードの位置 : l_最初の当たり;
+                if (p_Is当たれば止める)
+                {
+                    return l_最初の当たり;
                 }
             }
+
+            return l_最初の当たり;
         }
 
         /// <summary>

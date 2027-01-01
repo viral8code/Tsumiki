@@ -100,8 +100,8 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns>2 本の当たり、当たらなかった側は null</returns>
         private static (リードの当たり? A_当たり1, リードの当たり? A_当たり2) Get_ペアの当たり(ReadMapper p_マッパー, string p_順リード, string p_逆リード)
         {
-            var l_候補1 = string.IsNullOrEmpty(p_順リード) ? [] : p_マッパー.Get_配置候補群(p_順リード);
-            var l_候補2 = string.IsNullOrEmpty(p_逆リード) ? [] : p_マッパー.Get_配置候補群(p_逆リード);
+            var l_候補1 = string.IsNullOrEmpty(p_順リード) ? [] : p_マッパー.Get_効く配置候補群(p_順リード);
+            var l_候補2 = string.IsNullOrEmpty(p_逆リード) ? [] : p_マッパー.Get_効く配置候補群(p_逆リード);
             if (ReadMapper.Get_組んだ配置(l_候補1, l_候補2, C_断片長の上限) is { } l_組)
             {
                 return (Get_当たり(l_組.A_配置1, p_順リード.Length), Get_当たり(l_組.A_配置2, p_逆リード.Length));
