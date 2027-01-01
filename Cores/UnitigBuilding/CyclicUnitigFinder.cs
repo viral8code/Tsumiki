@@ -29,16 +29,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <returns>覆い残しが無ければ空</returns>
         public static List<byte[]> Get_閉路開始kmer(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_walk結果, int p_k長)
         {
-            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            _ = SequenceKmerScanner.V_数える(p_kmerインデックス, p_walk結果, l_スレッド数);
-            try
-            {
-                return Get_覆われない閉路(p_kmerインデックス, p_k長);
-            }
-            finally
-            {
-                SequenceKmerScanner.V_戻す_数(p_kmerインデックス, p_walk結果, l_スレッド数);
-            }
+            return Get_覆われない閉路(p_kmerインデックス, Get_覆った印(p_kmerインデックス, p_walk結果), p_k長);
         }
 
         #endregion
@@ -46,15 +37,40 @@ namespace Tsumiki.Cores.UnitigBuilding
         #region 内部メソッド
 
         /// <summary>
-        /// 数えた配列に出ない k-mer から辿れる閉路それぞれについて、開始点を 1 つずつ返す
+        /// 走査で得た配列に出る信頼できる k-mer に、件の番号ごとの印を付ける
         /// </summary>
-        /// <param name="p_kmerインデックス">走査で得た配列の k-mer を数えた集合</param>
+        /// <param name="p_kmerインデックス"></param>
+        /// <param name="p_walk結果">走査で得た配列</param>
+        /// <returns>1 件 1 bit の印</returns>
+        private static ulong[] Get_覆った印(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_walk結果)
+        {
+            var l_印 = new ulong[p_kmerインデックス.Get_印の語数()];
+            _ = Parallel.ForEach(SequenceKmerScanner.Get_区間群(p_walk結果, p_kmerインデックス.A_k長), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, l_区間 =>
+            {
+                var l_番号群 = new int[l_区間.A_終了 - l_区間.A_開始];
+                p_kmerインデックス.V_引く_配列(p_walk結果[l_区間.A_配列番号], l_区間.A_開始, l_番号群);
+                foreach (var l_番号 in l_番号群)
+                {
+                    if (l_番号 != 信頼kmer表.C_無し)
+                    {
+                        _ = Interlocked.Or(ref l_印[l_番号 >> 6], 1UL << (l_番号 & 63));
+                    }
+                }
+            });
+            return l_印;
+        }
+
+        /// <summary>
+        /// 印の無い k-mer から辿れる閉路それぞれについて、開始点を 1 つずつ返す
+        /// </summary>
+        /// <param name="p_kmerインデックス"></param>
+        /// <param name="p_覆った印">走査で得た配列に出る k-mer の印</param>
         /// <param name="p_k長"></param>
         /// <returns>覆い残しが無ければ空</returns>
-        private static List<byte[]> Get_覆われない閉路(TrustedKmerIndex p_kmerインデックス, int p_k長)
+        private static List<byte[]> Get_覆われない閉路(TrustedKmerIndex p_kmerインデックス, ulong[] p_覆った印, int p_k長)
         {
             var l_覆済み = new 正規形集合(p_kmerインデックス, p_k長);
-            var l_未覆 = p_kmerインデックス.Get_配列に出ないkmer一覧();
+            var l_未覆 = p_kmerインデックス.Get_印の無いkmer一覧(p_覆った印);
             List<byte[]> l_開始kmer = [];
             foreach (var l_kmer in l_未覆)
             {

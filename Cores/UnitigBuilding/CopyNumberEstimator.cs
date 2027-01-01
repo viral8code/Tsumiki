@@ -70,11 +70,25 @@ namespace Tsumiki.Cores.UnitigBuilding
         public static Dictionary<int, double> Get_カバレッジ(TrustedKmerIndex p_kmerインデックス, IReadOnlyDictionary<int, string> p_unitig配列)
         {
             var l_ID群 = p_unitig配列.Keys.ToArray();
-            var l_平均群 = SequenceKmerScanner.Get_平均カバレッジ群(p_kmerインデックス, [.. l_ID群.Select(x => p_unitig配列[x])], Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数));
+            string[] l_配列群 = [.. l_ID群.Select(x => p_unitig配列[x])];
+            var l_合計群 = new ulong[l_配列群.Length];
+            _ = Parallel.ForEach(SequenceKmerScanner.Get_区間群(l_配列群, p_kmerインデックス.A_k長), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, l_区間 =>
+            {
+                var l_番号群 = new int[l_区間.A_終了 - l_区間.A_開始];
+                p_kmerインデックス.V_引く_配列(l_配列群[l_区間.A_配列番号], l_区間.A_開始, l_番号群);
+                var l_合計 = 0UL;
+                foreach (var l_番号 in l_番号群)
+                {
+                    l_合計 += TrustedKmerIndex.Get_カバレッジ(p_kmerインデックス.Get_生の値(l_番号));
+                }
+
+                _ = Interlocked.Add(ref l_合計群[l_区間.A_配列番号], l_合計);
+            });
             Dictionary<int, double> l_カバレッジ = new(l_ID群.Length);
             for (var l_番号 = 0; l_番号 < l_ID群.Length; l_番号++)
             {
-                l_カバレッジ[l_ID群[l_番号]] = l_平均群[l_番号];
+                var l_kmer数 = l_配列群[l_番号].Length - p_kmerインデックス.A_k長 + 1;
+                l_カバレッジ[l_ID群[l_番号]] = l_kmer数 <= 0 ? 0D : (double)l_合計群[l_番号] / l_kmer数;
             }
 
             return l_カバレッジ;

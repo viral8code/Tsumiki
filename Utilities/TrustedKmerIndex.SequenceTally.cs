@@ -1,4 +1,5 @@
-﻿using Tsumiki.Models.Foundation;
+﻿using System.Numerics;
+using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Utilities
 {
@@ -7,6 +8,15 @@ namespace Tsumiki.Utilities
     /// </summary>
     internal partial class TrustedKmerIndex
     {
+        #region 定数
+
+        /// <summary>
+        /// 配列の k-mer を引くとき、まとめて引く件数
+        /// </summary>
+        private const int C_配列からまとめて引く件数 = 256;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -57,6 +67,90 @@ namespace Tsumiki.Utilities
         public bool Is配列に出た(ReadOnlySpan<byte> p_kmer)
         {
             return this.Get_生の値(p_kmer) >> C_配列の数の桁 > 0UL;
+        }
+
+        /// <summary>
+        /// 配列の続いた位置から始まる k-mer の件の番号を、いくつかの k-mer の分ずつまとめて引く
+        /// </summary>
+        /// <param name="p_配列">調べる配列</param>
+        /// <param name="p_開始">初めの k-mer の始まる位置</param>
+        /// <param name="p_番号群">位置ごとの件の番号の書く先 (曖昧塩基を含むか集合に無ければ 信頼kmer表.C_無し)</param>
+        public void V_引く_配列(string p_配列, int p_開始, Span<int> p_番号群)
+        {
+            var l_大きい窓 = this._辿り is null ? new WideRollingKmer(this._k長) : null;
+            var l_窓 = new RollingKmer(Math.Min(this._k長, C_パック値のk上限));
+            var l_鍵群 = new ulong[C_配列からまとめて引く件数 * this._語数];
+            Span<int> l_位置群 = stackalloc int[C_配列からまとめて引く件数];
+            Span<int> l_引いた番号群 = stackalloc int[C_配列からまとめて引く件数];
+            var l_溜めた数 = 0;
+            p_番号群.Fill(信頼kmer表.C_無し);
+            for (var l_位置 = 1 - this._k長; l_位置 < p_番号群.Length; l_位置++)
+            {
+                var l_塩基 = p_配列[p_開始 + l_位置 + this._k長 - 1];
+                var l_鍵 = l_鍵群.AsSpan(l_溜めた数 * this._語数, this._語数);
+                if (l_大きい窓 is not null && l_大きい窓.Is成功_追加(l_塩基, out var l_大きい鍵))
+                {
+                    l_大きい鍵.A_パック済みデータ.CopyTo(l_鍵);
+                }
+                else if (l_大きい窓 is null && l_窓.Is成功_追加(l_塩基, out var l_詰めた値))
+                {
+                    信頼kmer表.V_書く_鍵(l_詰めた値.A_上位, l_詰めた値.A_下位, l_鍵);
+                }
+                else
+                {
+                    continue;
+                }
+
+                l_位置群[l_溜めた数++] = l_位置;
+                if (l_溜めた数 == C_配列からまとめて引く件数)
+                {
+                    V_書き出す(this._信頼kmer!, l_鍵群, l_位置群[..l_溜めた数], l_引いた番号群, p_番号群);
+                    l_溜めた数 = 0;
+                }
+            }
+
+            V_書き出す(this._信頼kmer!, l_鍵群, l_位置群[..l_溜めた数], l_引いた番号群, p_番号群);
+
+            static void V_書き出す(信頼kmer表 p_表, ulong[] p_鍵群, ReadOnlySpan<int> p_位置群, Span<int> p_引いた番号群, Span<int> p_書く先)
+            {
+                p_表.V_引く_まとめて(p_鍵群, p_引いた番号群[..p_位置群.Length]);
+                for (var l_番目 = 0; l_番目 < p_位置群.Length; l_番目++)
+                {
+                    p_書く先[p_位置群[l_番目]] = p_引いた番号群[l_番目];
+                }
+            }
+        }
+
+        /// <summary>
+        /// 件の番号ごとの印を置くのに要る語数
+        /// </summary>
+        /// <returns></returns>
+        public int Get_印の語数()
+        {
+            return (this._信頼kmer!.A_番号の上限 + 63) >> 6;
+        }
+
+        /// <summary>
+        /// 印の無い信頼できる k-mer を、Get_信頼kmer一覧 の順と向きで返す
+        /// </summary>
+        /// <param name="p_印">件の番号ごとの印 (1 件 1 bit)</param>
+        /// <returns></returns>
+        public List<byte[]> Get_印の無いkmer一覧(ulong[] p_印)
+        {
+            List<byte[]> l_結果 = [];
+            for (var l_語 = 0; l_語 < p_印.Length; l_語++)
+            {
+                for (var l_残り = ~p_印[l_語]; l_残り != 0UL; l_残り &= l_残り - 1UL)
+                {
+                    var l_番号 = (l_語 << 6) + BitOperations.TrailingZeroCount(l_残り);
+                    if (l_番号 < this._信頼kmer!.A_番号の上限 && this._信頼kmer.Is使用中(l_番号))
+                    {
+                        l_結果.Add(this.Get_塩基列(l_番号));
+                    }
+                }
+            }
+
+            return l_結果;
         }
 
         /// <summary>
