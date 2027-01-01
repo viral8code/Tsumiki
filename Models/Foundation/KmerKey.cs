@@ -239,16 +239,9 @@ namespace Tsumiki.Models.Foundation
                 return false;
             }
 
-            var l_語数 = (this._長さ + 31) >> 5;
-            for (var l_語 = 0; l_語 < l_語数; l_語++)
-            {
-                if (this.Get_語(l_語) != p_比較対象.Get_語(l_語))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return this._長いパック済みデータ is { } l_左 && p_比較対象._長いパック済みデータ is { } l_右
+                ? l_左.AsSpan(0, (this._長さ + 31) >> 5).SequenceEqual(l_右.AsSpan(0, (this._長さ + 31) >> 5))
+                : this._先頭語 == p_比較対象._先頭語 && this._後半語 == p_比較対象._後半語;
         }
 
         #endregion
@@ -272,6 +265,17 @@ namespace Tsumiki.Models.Foundation
         public override int GetHashCode()
         {
             var l_ハッシュ = C_ハッシュの初期値 ^ (ulong)this._長さ;
+            if (this._長いパック済みデータ is { } l_語群)
+            {
+                foreach (var l_語 in l_語群.AsSpan(0, (this._長さ + 31) >> 5))
+                {
+                    l_ハッシュ ^= l_語;
+                    l_ハッシュ *= C_ハッシュの乗数;
+                }
+
+                return Get_畳んだハッシュ(l_ハッシュ);
+            }
+
             var l_語数 = (this._長さ + 31) >> 5;
             for (var l_語 = 0; l_語 < l_語数; l_語++)
             {
