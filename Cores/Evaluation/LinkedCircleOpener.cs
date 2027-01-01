@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Tsumiki.Commons;
+using Tsumiki.Cores.Mapping;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Evaluation
@@ -64,27 +65,27 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns>組ごとの配列群 (並びは同じ。開いた配列は ID から環状の目印を外す)</returns>
         public static List<List<(string A_ID, string A_配列)>> Get_開いた組群(IReadOnlyList<List<(string A_ID, string A_配列)>> p_組群, IEnumerable<(string A_順リード, string A_逆リード)> p_ペア列, int p_リード長)
         {
-            var l_目印群 = p_組群.Select(x => Get_目印(x, C_線状の最短の倍率 * p_リード長)).ToArray();
-            var l_全環 = l_目印群.SelectMany(x => x.A_環.Keys).ToHashSet();
-            if (l_全環.Count == 0)
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_目印群 = new (Dictionary<UInt128, (int A_環, int A_位置)> A_環, Dictionary<UInt128, int> A_端)[p_組群.Count];
+            _ = Parallel.For(0, p_組群.Count, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, x => l_目印群[x] = Get_目印(p_組群[x], C_線状の最短の倍率 * p_リード長));
+            if (l_目印群.All(static x => x.A_環.Count == 0))
             {
                 return [.. p_組群];
             }
 
-            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_環の種 = new 種の集合([.. l_目印群.SelectMany(static x => x.A_環.Keys).SelectMany(static x => new[] { (ulong)x, (ulong)KmerPacking.Get_逆相補(x, C_照合するk長) })], C_照合するk長);
             var l_ペア数 = new long[l_スレッド数];
             var l_環のペア数 = p_組群.Select(x => new int[x.Count]).ToArray();
             ConcurrentBag<(int A_組, int A_環, int A_端, int A_位置)> l_続き群 = [];
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, p_ペア列, (l_ペア, l_番号) =>
             {
                 l_ペア数[l_番号]++;
-                var l_鍵列 = Get_鍵群(l_ペア.A_順リード).Concat(Get_鍵群(l_ペア.A_逆リード)).Select(x => x.A_鍵);
-                if (!l_鍵列.Any(l_全環.Contains))
+                if (!l_環の種.Has種(l_ペア.A_順リード) && !l_環の種.Has種(l_ペア.A_逆リード))
                 {
                     return;
                 }
 
-                var l_鍵群 = l_鍵列.ToList();
+                var l_鍵群 = Get_鍵群(l_ペア.A_順リード).Concat(Get_鍵群(l_ペア.A_逆リード)).Select(x => x.A_鍵).ToList();
                 for (var l_ギャップ = 0; l_ギャップ < l_目印群.Length; l_ギャップ++)
                 {
                     var l_当たり = l_鍵群.Select(x => l_目印群[l_ギャップ].A_環.GetValueOrDefault(x, (-1, 0))).FirstOrDefault(x => x.Item1 >= 0, (-1, 0));
