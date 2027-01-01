@@ -1,4 +1,5 @@
 ﻿using Tsumiki.Models.Foundation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Preprocessing
 {
@@ -35,6 +36,16 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const int C_逆元の反復 = 6;
 
+        /// <summary>
+        /// 塩基 ID ごとの値 (A・C・G・T が 1〜4、塩基でなければ 5)
+        /// </summary>
+        private static readonly ulong[] C_塩基の値 = [C_塩基以外の値, 0x3C6EF372FE94F82BUL, 0xA54FF53A5F1D36F1UL, 0x510E527FADE682D1UL, 0x9B05688C2B3E6C1FUL, C_塩基以外の値];
+
+        /// <summary>
+        /// 塩基 ID ごとの、相補の塩基の値
+        /// </summary>
+        private static readonly ulong[] C_相補の値 = [C_塩基以外の値, 0x9B05688C2B3E6C1FUL, 0x510E527FADE682D1UL, 0xA54FF53A5F1D36F1UL, 0x3C6EF372FE94F82BUL, C_塩基以外の値];
+
         #endregion
 
         #region 内部変数
@@ -62,7 +73,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <summary>
         /// 取り出した部分に入っている窓の値
         /// </summary>
-        private readonly HashSet<ulong> _既出 = [];
+        private readonly 散らした値の集合 _既出 = new();
 
         #endregion
 
@@ -109,12 +120,14 @@ namespace Tsumiki.Cores.Preprocessing
             }
 
             var l_値群 = new ulong[p_配列.Length - this._最長k長 + 1];
+            var l_塩基ID列 = 塩基の変換.Get_塩基ID列(p_配列);
             var l_順 = 0UL;
             var l_逆 = 0UL;
             var l_冪 = 1UL;
             for (var l_位置 = 0; l_位置 < p_配列.Length; l_位置++)
             {
-                var (l_値, l_相補の値) = Get_塩基の値(p_配列[l_位置]);
+                var l_値 = C_塩基の値[l_塩基ID列[l_位置]];
+                var l_相補の値 = C_相補の値[l_塩基ID列[l_位置]];
                 if (l_位置 < this._最長k長)
                 {
                     l_順 = (l_順 * C_乗数) + l_値;
@@ -123,7 +136,8 @@ namespace Tsumiki.Cores.Preprocessing
                 }
                 else
                 {
-                    var (l_去る値, l_去る相補の値) = Get_塩基の値(p_配列[l_位置 - this._最長k長]);
+                    var l_去る値 = C_塩基の値[l_塩基ID列[l_位置 - this._最長k長]];
+                    var l_去る相補の値 = C_相補の値[l_塩基ID列[l_位置 - this._最長k長]];
                     l_順 = ((l_順 - (l_去る値 * this._先頭の冪)) * C_乗数) + l_値;
                     l_逆 = ((l_逆 - l_去る相補の値) * this._逆元) + (l_相補の値 * this._先頭の冪);
                 }
@@ -144,7 +158,7 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns>窓が無ければ false</returns>
         public bool Isすべて既出(ulong[] p_窓の値)
         {
-            return p_窓の値.Length > 0 && Array.TrueForAll(p_窓の値, this._既出.Contains);
+            return p_窓の値.Length > 0 && Array.TrueForAll(p_窓の値, this._既出.Has値);
         }
 
         /// <summary>
@@ -167,7 +181,7 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_最後 = -1;
                 for (var l_窓 = l_開始; l_窓 + this._最長k長 <= l_終了; l_窓++)
                 {
-                    if (!this._既出.Add(p_窓の値[l_窓]))
+                    if (!this._既出.Is成功_追加(p_窓の値[l_窓]))
                     {
                         continue;
                     }
@@ -248,23 +262,6 @@ namespace Tsumiki.Cores.Preprocessing
                 A_配列 = p_合成リード.A_配列[p_開始..p_終了],
                 A_カバレッジ = p_合成リード.A_カバレッジ[p_開始..(p_終了 - p_合成リード.A_k長 + 1)],
                 A_未観測の連続範囲 = null
-            };
-        }
-
-        /// <summary>
-        /// 塩基と、その相補の塩基に割り当てた値
-        /// </summary>
-        /// <param name="p_塩基">塩基の文字</param>
-        /// <returns></returns>
-        private static (ulong A_値, ulong A_相補の値) Get_塩基の値(char p_塩基)
-        {
-            return p_塩基 switch
-            {
-                'A' => (0x3C6EF372FE94F82BUL, 0x9B05688C2B3E6C1FUL),
-                'C' => (0xA54FF53A5F1D36F1UL, 0x510E527FADE682D1UL),
-                'G' => (0x510E527FADE682D1UL, 0xA54FF53A5F1D36F1UL),
-                'T' => (0x9B05688C2B3E6C1FUL, 0x3C6EF372FE94F82BUL),
-                _ => (C_塩基以外の値, C_塩基以外の値)
             };
         }
 

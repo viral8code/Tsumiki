@@ -190,8 +190,7 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 var l_鍵群 = Get_繋いだ配列(l_控え群.Select(x => x.A_鍵群[s]));
                 var l_回数群 = Get_繋いだ配列(l_控え群.Select(x => x.A_回数群[s]));
-                var l_順 = Enumerable.Range(0, l_回数群.Length).ToArray();
-                Array.Sort(l_順, (x, y) => l_鍵群.AsSpan(x * l_パック長, l_パック長).SequenceCompareTo(l_鍵群.AsSpan(y * l_パック長, l_パック長)));
+                var l_順 = Get_鍵の順(l_鍵群, l_パック長);
                 return ([.. l_順.Select(x => l_回数群[x])], () => CountingDB.Get_書いた件(p_一時ディレクトリ, l_パック長, l_順.Length, (l_番号, l_書く先) =>
                 {
                     l_鍵群.AsSpan(l_順[l_番号] * l_パック長, l_パック長).CopyTo(l_書く先);
@@ -442,6 +441,42 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 p_書く先[l_位置] = (byte)(p_語群[l_位置 >> 3] >> (56 - ((l_位置 & 7) << 3)));
             }
+        }
+
+        /// <summary>
+        /// 並べて置いた鍵を小さい順にしたときの番号を返す (先頭の 8 バイトで並べてから、同じ所だけを残りのバイトで並べる)
+        /// </summary>
+        /// <param name="p_鍵群">どれも違う鍵の並び (1 件は 8 バイト以上)</param>
+        /// <param name="p_鍵のバイト数">1 件のバイト数</param>
+        /// <returns>小さい順の番号</returns>
+        internal static int[] Get_鍵の順(byte[] p_鍵群, int p_鍵のバイト数)
+        {
+            var l_先頭群 = new ulong[p_鍵群.Length / p_鍵のバイト数];
+            var l_順 = new int[l_先頭群.Length];
+            for (var l_番号 = 0; l_番号 < l_先頭群.Length; l_番号++)
+            {
+                l_先頭群[l_番号] = BinaryPrimitives.ReadUInt64BigEndian(p_鍵群.AsSpan(l_番号 * p_鍵のバイト数));
+                l_順[l_番号] = l_番号;
+            }
+
+            Array.Sort(l_先頭群, l_順);
+            for (var l_開始 = 0; l_開始 < l_先頭群.Length;)
+            {
+                var l_終わり = l_開始 + 1;
+                while (l_終わり < l_先頭群.Length && l_先頭群[l_終わり] == l_先頭群[l_開始])
+                {
+                    l_終わり++;
+                }
+
+                if (l_終わり - l_開始 > 1)
+                {
+                    l_順.AsSpan(l_開始, l_終わり - l_開始).Sort((x, y) => p_鍵群.AsSpan(x * p_鍵のバイト数, p_鍵のバイト数).SequenceCompareTo(p_鍵群.AsSpan(y * p_鍵のバイト数, p_鍵のバイト数)));
+                }
+
+                l_開始 = l_終わり;
+            }
+
+            return l_順;
         }
 
         /// <summary>
