@@ -41,6 +41,16 @@ namespace Tsumiki.Commons
         /// </summary>
         private const string C_メモリ単位_M = "M";
 
+        /// <summary>
+        /// A から T までの文字の塩基 ID を、下位から 3 bit ずつ並べた値 (塩基でない文字が 0 になるよう、無効な塩基との排他的論理和で持つ)
+        /// </summary>
+        private const ulong C_塩基IDの並び = ((ulong)(Consts.塩基ID.A ^ Consts.無効な塩基) << (3 * (Consts.塩基コード.A - Consts.塩基コード.A))) | ((ulong)(Consts.塩基ID.C ^ Consts.無効な塩基) << (3 * (Consts.塩基コード.C - Consts.塩基コード.A))) | ((ulong)(Consts.塩基ID.G ^ Consts.無効な塩基) << (3 * (Consts.塩基コード.G - Consts.塩基コード.A))) | ((ulong)(Consts.塩基ID.T ^ Consts.無効な塩基) << (3 * (Consts.塩基コード.T - Consts.塩基コード.A)));
+
+        /// <summary>
+        /// 塩基 ID の順に、塩基文字を下位から 8 bit ずつ並べた値
+        /// </summary>
+        private const ulong C_塩基文字の並び = ((ulong)Consts.塩基コード.A << (8 * Consts.塩基ID.A)) | ((ulong)Consts.塩基コード.C << (8 * Consts.塩基ID.C)) | ((ulong)Consts.塩基コード.G << (8 * Consts.塩基ID.G)) | ((ulong)Consts.塩基コード.T << (8 * Consts.塩基ID.T));
+
         #endregion
 
         #region 公開メソッド
@@ -81,14 +91,7 @@ namespace Tsumiki.Commons
         /// <returns>相補の塩基 ID、塩基でなければそのまま</returns>
         public static byte Get_相補塩基ID(byte p_塩基ID)
         {
-            return p_塩基ID switch
-            {
-                Consts.塩基ID.A => Consts.塩基ID.T,
-                Consts.塩基ID.C => Consts.塩基ID.G,
-                Consts.塩基ID.G => Consts.塩基ID.C,
-                Consts.塩基ID.T => Consts.塩基ID.A,
-                _ => p_塩基ID,
-            };
+            return p_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T ? (byte)(Consts.塩基ID.A + Consts.塩基ID.T - p_塩基ID) : p_塩基ID;
         }
 
         /// <summary>
@@ -266,14 +269,9 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static byte Get_塩基ID(char p_塩基文字)
         {
-            return p_塩基文字 switch
-            {
-                Consts.塩基コード.A => Consts.塩基ID.A,
-                Consts.塩基コード.C => Consts.塩基ID.C,
-                Consts.塩基コード.G => Consts.塩基ID.G,
-                Consts.塩基コード.T => Consts.塩基ID.T,
-                _ => Consts.無効な塩基,
-            };
+            // 4 通りがほぼ均等に来て分岐の予測が外れ続けるので、文字ごとに 3 bit で並べた ID を引く
+            var l_番号 = p_塩基文字 - Consts.塩基コード.A;
+            return (uint)l_番号 <= Consts.塩基コード.T - Consts.塩基コード.A ? (byte)(((C_塩基IDの並び >> (3 * l_番号)) & 7UL) ^ Consts.無効な塩基) : Consts.無効な塩基;
         }
 
         /// <summary>
@@ -293,14 +291,7 @@ namespace Tsumiki.Commons
         /// <returns></returns>
         public static char Get_塩基文字(byte p_塩基ID)
         {
-            return p_塩基ID switch
-            {
-                Consts.塩基ID.A => Consts.塩基コード.A,
-                Consts.塩基ID.C => Consts.塩基コード.C,
-                Consts.塩基ID.G => Consts.塩基コード.G,
-                Consts.塩基ID.T => Consts.塩基コード.T,
-                _ => Consts.塩基コード.N,
-            };
+            return p_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T ? (char)((C_塩基文字の並び >> (8 * p_塩基ID)) & 0xFFUL) : Consts.塩基コード.N;
         }
 
         /// <summary>
