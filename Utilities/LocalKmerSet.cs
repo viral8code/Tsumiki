@@ -5,63 +5,15 @@ namespace Tsumiki.Utilities
     /// <summary>
     /// 局所アセンブリ用の、ディスクを使わないインメモリの k-mer 集合
     /// </summary>
-    internal sealed class LocalKmerSet : IKmerLookup
+    /// <param name="p_k長">k 長</param>
+    internal sealed class LocalKmerSet(int p_k長) : IKmerLookup
     {
         #region 内部変数
 
         /// <summary>
-        /// k 長
+        /// 正規形の k-mer を鍵に持つ表 (値は使わない)
         /// </summary>
-        private readonly int _k長;
-
-        /// <summary>
-        /// 信頼できる k-mer 集合 (k &lt;= 32)
-        /// </summary>
-        private readonly HashSet<ulong>? _小;
-
-        /// <summary>
-        /// 信頼できる k-mer 集合 (33 &lt;= k &lt;= 64)
-        /// </summary>
-        private readonly HashSet<UInt128>? _中;
-
-        /// <summary>
-        /// 信頼できる k-mer 集合 (65 &lt;= k &lt;= 128)
-        /// </summary>
-        private readonly HashSet<(UInt128 A_上位, UInt128 A_下位)>? _長;
-
-        /// <summary>
-        /// 信頼できる k-mer 集合 (k &gt; 128)
-        /// </summary>
-        private readonly HashSet<KmerKey>? _大;
-
-        #endregion
-
-        #region コンストラクタ
-
-        /// <summary>
-        /// k 長に応じた表現で空の集合を用意する
-        /// </summary>
-        /// <param name="p_k長"></param>
-        public LocalKmerSet(int p_k長)
-        {
-            this._k長 = p_k長;
-            if (p_k長 <= 32)
-            {
-                this._小 = [];
-            }
-            else if (p_k長 <= 64)
-            {
-                this._中 = [];
-            }
-            else if (p_k長 <= TrustedKmerIndex.C_パック値のk上限)
-            {
-                this._長 = [];
-            }
-            else
-            {
-                this._大 = [];
-            }
-        }
+        private readonly 信頼kmer表 _表 = new((p_k長 + 31) >> 5, 0L);
 
         #endregion
 
@@ -73,7 +25,14 @@ namespace Tsumiki.Utilities
         /// <param name="p_kmer"></param>
         public void V_登録(ReadOnlySpan<byte> p_kmer)
         {
-            _ = this._小 is { } l_小 ? l_小.Add(TrustedKmerIndex.Get_正規形_小(p_kmer)) : this._中 is { } l_中 ? l_中.Add(TrustedKmerIndex.Get_正規形_中(p_kmer)) : this._長 is { } l_長 ? l_長.Add(TrustedKmerIndex.Get_正規形_長(p_kmer)) : this._大!.Add(KmerKey.Get_正規形(p_kmer));
+            if (p_k長 > TrustedKmerIndex.C_パック値のk上限)
+            {
+                _ = this._表.Is成功_追加(KmerKey.Get_正規形(p_kmer).A_パック済みデータ, 0UL);
+                return;
+            }
+
+            var (l_上位, l_下位) = TrustedKmerIndex.Get_正規形_値(p_kmer);
+            this.V_登録_正規形(l_上位, l_下位);
         }
 
         /// <summary>
@@ -82,31 +41,31 @@ namespace Tsumiki.Utilities
         /// <param name="p_配列">元の配列</param>
         public void V_登録_配列(string p_配列)
         {
-            if (p_配列.Length < this._k長)
+            if (p_配列.Length < p_k長)
             {
                 return;
             }
 
-            if (this._大 is { } l_大)
+            if (p_k長 > TrustedKmerIndex.C_パック値のk上限)
             {
-                var l_大きい窓 = new WideRollingKmer(this._k長);
+                var l_大きい窓 = new WideRollingKmer(p_k長);
                 foreach (var l_塩基 in p_配列)
                 {
-                    if (l_大きい窓.Is成功_追加(l_塩基, out var l_鍵) && !l_大.Contains(l_鍵))
+                    if (l_大きい窓.Is成功_追加(l_塩基, out var l_鍵))
                     {
-                        _ = l_大.Add(l_鍵.Get_複製());
+                        _ = this._表.Is成功_追加(l_鍵.A_パック済みデータ, 0UL);
                     }
                 }
 
                 return;
             }
 
-            var l_窓 = new RollingKmer(this._k長);
+            var l_窓 = new RollingKmer(p_k長);
             foreach (var l_塩基 in p_配列)
             {
                 if (l_窓.Is成功_追加(l_塩基, out var l_鍵))
                 {
-                    _ = this._小 is { } l_小 ? l_小.Add((ulong)l_鍵.A_下位) : this._中 is { } l_中 ? l_中.Add(l_鍵.A_下位) : this._長!.Add(l_鍵);
+                    this.V_登録_正規形(l_鍵.A_上位, l_鍵.A_下位);
                 }
             }
         }
@@ -118,7 +77,13 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer(Span<byte> p_kmer)
         {
-            return this._小 is { } l_小 ? l_小.Contains(TrustedKmerIndex.Get_正規形_小(p_kmer)) : this._中 is { } l_中 ? l_中.Contains(TrustedKmerIndex.Get_正規形_中(p_kmer)) : this._長 is { } l_長 ? l_長.Contains(TrustedKmerIndex.Get_正規形_長(p_kmer)) : this._大!.Contains(KmerKey.Get_正規形(p_kmer));
+            if (p_k長 > TrustedKmerIndex.C_パック値のk上限)
+            {
+                return this._表.Get_番号(KmerKey.Get_正規形(p_kmer).A_パック済みデータ) != 信頼kmer表.C_無し;
+            }
+
+            var (l_上位, l_下位) = TrustedKmerIndex.Get_正規形_値(p_kmer);
+            return this.Haskmer_正規形(l_上位, l_下位);
         }
 
         /// <summary>
@@ -129,7 +94,23 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            return this._小 is { } l_小 ? l_小.Contains((ulong)p_下位) : this._中 is { } l_中 ? l_中.Contains(p_下位) : this._長!.Contains((p_上位, p_下位));
+            return this._表.Get_番号(p_上位, p_下位) != 信頼kmer表.C_無し;
+        }
+
+        #endregion
+
+        #region 内部メソッド
+
+        /// <summary>
+        /// 正規形の右詰めパック値 (k &lt;= 128) を登録する
+        /// </summary>
+        /// <param name="p_上位">128 bit を超える側、k &lt;= 64 なら 0</param>
+        /// <param name="p_下位"></param>
+        private void V_登録_正規形(UInt128 p_上位, UInt128 p_下位)
+        {
+            Span<ulong> l_鍵 = stackalloc ulong[this._表.A_語数];
+            信頼kmer表.V_書く_鍵(p_上位, p_下位, l_鍵);
+            _ = this._表.Is成功_追加(l_鍵, 0UL);
         }
 
         #endregion

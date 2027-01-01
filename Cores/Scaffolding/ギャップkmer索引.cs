@@ -1,5 +1,4 @@
-﻿using System.Runtime.InteropServices;
-using Tsumiki.Models.Foundation;
+﻿using Tsumiki.Models.Foundation;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Scaffolding
@@ -16,6 +15,16 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const int C_1語のk長の上限 = 32;
 
+        /// <summary>
+        /// 鍵の語数の上限
+        /// </summary>
+        private const int C_鍵の語数の上限 = 2;
+
+        /// <summary>
+        /// リードの k-mer を引くとき、まとめて引く件数
+        /// </summary>
+        private const int C_まとめて引く件数 = 128;
+
         #endregion
 
         #region 内部変数
@@ -26,14 +35,10 @@ namespace Tsumiki.Cores.Scaffolding
         private readonly int _k長;
 
         /// <summary>
-        /// k が 32 以下のときの索引 (キーは KmerKey の 1 語目)
+        /// 鍵から、ギャップの番号 (0 以上) か一覧の番号のビット反転 (負) を引く表<br/>
+        /// 鍵は、k が 32 以下なら KmerKey の 1 語目、それより長ければ 128 bit に詰めるか混ぜた値の 2 語
         /// </summary>
-        private readonly Dictionary<ulong, int>? _短い索引;
-
-        /// <summary>
-        /// k が 32 を超えるときの索引 (キーは 128 bit に詰めるか混ぜた値)
-        /// </summary>
-        private readonly Dictionary<UInt128, int>? _長い索引;
+        private readonly 信頼kmer表 _表;
 
         /// <summary>
         /// ギャップが 2 つ以上あるキーの番号の一覧 (値はこの番号のビット反転)
@@ -47,7 +52,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 登録したキーの数
         /// </summary>
-        public int A_キー数 => this._短い索引?.Count ?? this._長い索引!.Count;
+        public int A_キー数 => this._表.Count;
 
         #endregion
 
@@ -60,14 +65,7 @@ namespace Tsumiki.Cores.Scaffolding
         public ギャップkmer索引(int p_k長)
         {
             this._k長 = p_k長;
-            if (p_k長 <= C_1語のk長の上限)
-            {
-                this._短い索引 = [];
-            }
-            else
-            {
-                this._長い索引 = [];
-            }
+            this._表 = new 信頼kmer表(p_k長 <= C_1語のk長の上限 ? 1 : C_鍵の語数の上限, 0L);
         }
 
         #endregion
@@ -99,27 +97,27 @@ namespace Tsumiki.Cores.Scaffolding
         public HashSet<int>? Get_一致するギャップ(string p_リード)
         {
             HashSet<int>? l_見つかった = null;
+            var l_語数 = this._表.A_語数;
+            Span<ulong> l_鍵群 = stackalloc ulong[C_まとめて引く件数 * C_鍵の語数の上限];
+            Span<int> l_番号群 = stackalloc int[C_まとめて引く件数];
+            var l_溜めた数 = 0;
             var l_窓 = new WideRollingKmer(this._k長);
             foreach (var l_塩基 in p_リード)
             {
-                if (!l_窓.Is成功_追加(l_塩基, out var l_鍵) || !this.Is登録済み(l_鍵, out var l_値))
+                if (!l_窓.Is成功_追加(l_塩基, out var l_鍵))
                 {
                     continue;
                 }
 
-                l_見つかった ??= [];
-                if (l_値 >= 0)
+                V_書く_鍵(l_鍵, l_鍵群.Slice(l_溜めた数++ * l_語数, l_語数));
+                if (l_溜めた数 == C_まとめて引く件数)
                 {
-                    _ = l_見つかった.Add(l_値);
-                    continue;
-                }
-
-                foreach (var l_g in this._複数の一覧[~l_値])
-                {
-                    _ = l_見つかった.Add(l_g);
+                    this.V_集める(l_鍵群, l_番号群, ref l_見つかった);
+                    l_溜めた数 = 0;
                 }
             }
 
+            this.V_集める(l_鍵群, l_番号群[..l_溜めた数], ref l_見つかった);
             return l_見つかった;
         }
 
@@ -128,32 +126,62 @@ namespace Tsumiki.Cores.Scaffolding
         #region 内部メソッド
 
         /// <summary>
+        /// 並べた鍵をまとめて引き、当たったギャップの番号を見つけた順に足す
+        /// </summary>
+        /// <param name="p_鍵群">鍵の語を続けて並べたもの</param>
+        /// <param name="p_番号群">引いた件の番号を置く作業域 (鍵の数の長さ)</param>
+        /// <param name="p_見つかった">当たったギャップの番号、初めて当たったときに作る</param>
+        private void V_集める(ReadOnlySpan<ulong> p_鍵群, Span<int> p_番号群, ref HashSet<int>? p_見つかった)
+        {
+            this._表.V_引く_まとめて(p_鍵群, p_番号群);
+            var l_前の値 = ulong.MaxValue;
+            foreach (var l_番号 in p_番号群)
+            {
+                if (l_番号 == 信頼kmer表.C_無し)
+                {
+                    continue;
+                }
+
+                var l_値 = this._表.Get_値の参照(l_番号);
+                if (l_値 == l_前の値)
+                {
+                    continue;
+                }
+
+                l_前の値 = l_値;
+                p_見つかった ??= [];
+                if ((int)l_値 >= 0)
+                {
+                    _ = p_見つかった.Add((int)l_値);
+                    continue;
+                }
+
+                p_見つかった.UnionWith(this._複数の一覧[~(int)l_値]);
+            }
+        }
+
+        /// <summary>
         /// 1 つのキーにギャップの番号を足す
         /// </summary>
         /// <param name="p_窓の鍵">窓の鍵 (k が 64 を超えるときは窓の作業領域を指す)</param>
         /// <param name="p_ギャップ番号">ギャップの番号</param>
         private void V_登録(KmerKey p_窓の鍵, int p_ギャップ番号)
         {
-            if (!this.Is登録済み(p_窓の鍵, out var l_値))
+            Span<ulong> l_鍵 = stackalloc ulong[this._表.A_語数];
+            V_書く_鍵(p_窓の鍵, l_鍵);
+            if (this._表.Is成功_追加(l_鍵, (ulong)p_ギャップ番号))
             {
-                if (this._短い索引 is { } l_短い)
-                {
-                    l_短い[p_窓の鍵.Get_語(0)] = p_ギャップ番号;
-                }
-                else
-                {
-                    this._長い索引![Get_詰めた鍵(p_窓の鍵)] = p_ギャップ番号;
-                }
-
                 return;
             }
 
+            ref var l_r_値 = ref this._表.Get_値の参照(this._表.Get_番号(l_鍵));
+            var l_値 = (int)l_r_値;
             if (l_値 >= 0)
             {
                 if (l_値 != p_ギャップ番号)
                 {
                     this._複数の一覧.Add([l_値, p_ギャップ番号]);
-                    this.V_置き換え(p_窓の鍵, ~(this._複数の一覧.Count - 1));
+                    l_r_値 = (uint)~(this._複数の一覧.Count - 1);
                 }
 
                 return;
@@ -167,43 +195,20 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// キーが登録されていれば値を返す
-        /// </summary>
-        /// <param name="p_鍵">キー</param>
-        /// <param name="p_値">値 (0 以上はギャップの番号、負は一覧の番号のビット反転)</param>
-        /// <returns>登録されていれば真</returns>
-        private bool Is登録済み(KmerKey p_鍵, out int p_値)
-        {
-            return this._短い索引 is { } l_短い ? l_短い.TryGetValue(p_鍵.Get_語(0), out p_値) : this._長い索引!.TryGetValue(Get_詰めた鍵(p_鍵), out p_値);
-        }
-
-        /// <summary>
-        /// 登録済みのキーの値を置き換える
-        /// </summary>
-        /// <param name="p_鍵">登録済みのキー</param>
-        /// <param name="p_値">新しい値</param>
-        private void V_置き換え(KmerKey p_鍵, int p_値)
-        {
-            if (this._短い索引 is { } l_短い)
-            {
-                CollectionsMarshal.GetValueRefOrNullRef(l_短い, p_鍵.Get_語(0)) = p_値;
-            }
-            else
-            {
-                CollectionsMarshal.GetValueRefOrNullRef(this._長い索引!, Get_詰めた鍵(p_鍵)) = p_値;
-            }
-        }
-
-        /// <summary>
-        /// 鍵を 128 bit にする (k &lt;= 64 はそのままの値、k &gt; 64 は 2 通りに混ぜた 64 bit の値の組)
+        /// 表の鍵の語を書く (k &lt;= 64 はそのままの値、k &gt; 64 は 2 通りに混ぜた 64 bit の値の組)
         /// </summary>
         /// <param name="p_鍵"></param>
-        /// <returns></returns>
-        private static UInt128 Get_詰めた鍵(KmerKey p_鍵)
+        /// <param name="p_書く先">表の語数の長さ</param>
+        private static void V_書く_鍵(KmerKey p_鍵, Span<ulong> p_書く先)
         {
-            if (p_鍵.A_長さ <= 2 * C_1語のk長の上限)
+            if (p_鍵.A_長さ <= C_鍵の語数の上限 * C_1語のk長の上限)
             {
-                return new UInt128(p_鍵.Get_語(0), p_鍵.Get_語(1));
+                for (var l_語 = 0; l_語 < p_書く先.Length; l_語++)
+                {
+                    p_書く先[l_語] = p_鍵.Get_語(l_語);
+                }
+
+                return;
             }
 
             var l_上位 = KmerKey.C_ハッシュの初期値;
@@ -214,7 +219,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_下位 = ブルームフィルタ.Get_混合(l_下位 + (p_鍵.Get_語(l_語) * KmerKey.C_ハッシュの初期値));
             }
 
-            return new UInt128(l_上位, l_下位);
+            (p_書く先[0], p_書く先[1]) = (l_上位, l_下位);
         }
 
         #endregion
