@@ -270,6 +270,7 @@ namespace Tsumiki.Cores.Pipeline
                 AssemblyStatsReporter.V_出力_統計(C_項目_scaffolds__gaps_filled, l_scaffoldパス);
             }
 
+            メモリの返却.V_返す();
             var l_局所統計 = LocalAssembler.V_充填_ギャップ(l_scaffoldパス, p_引数.A_ライブラリ群, p_k長);
             LocalAssembler.V_出力_統計(l_局所統計);
             if (l_局所統計.A_埋めたギャップ数 > 0)

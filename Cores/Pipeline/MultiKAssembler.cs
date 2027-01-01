@@ -161,6 +161,7 @@ namespace Tsumiki.Cores.Pipeline
 
             l_合成リードの控え.V_削除();
 
+            メモリの返却.V_返す();
             using (new StageTimer("circle-reconcile"))
             {
                 l_実行結果一覧 = CircleReconciler.Get_環をそろえた結果(l_実行結果一覧, p_一時ディレクトリ, () => RepeatRMerVerifier.Get_リード索引(AssemblyPipeline.Get_全リードパス(p_原入力 ?? p_引数)), p_リード長 ?? 0, FastqReader.Get_全ペア塩基列((p_原入力 ?? p_引数).A_ライブラリ群));
