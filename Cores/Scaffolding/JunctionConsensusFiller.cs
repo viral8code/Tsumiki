@@ -116,11 +116,6 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_食い違いの優勢比 = 3;
 
         /// <summary>
-        /// 種の照合を並列にする 1 まとまりのリード数
-        /// </summary>
-        private const int C_照合のバッチサイズ = 16_384;
-
-        /// <summary>
         /// 跨ぐリードの票で決まった間の長さに合う N の列にするときの、N の数の下限
         /// </summary>
         private const int C_長さで置くNの最少数 = 10;
@@ -138,6 +133,18 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>埋めた後の配列の ID と配列 (順と ID は入力のまま)</returns>
         public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, Func<IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)>> p_リード群, out 継ぎ目合意統計 p_統計)
         {
+            return Get_埋めた配列群(p_配列群, [p_リード群], out p_統計);
+        }
+
+        /// <summary>
+        /// 配列群の継ぎ目を、跨ぐリードの合意で埋める (リードのファイルは並べて読む。結果は、渡した順に続けて読んだときと同じ)
+        /// </summary>
+        /// <param name="p_配列群">配列の ID と配列</param>
+        /// <param name="p_ファイルごとのリード群">ファイルごとに、リードの配列・品質・Phred オフセットを流す関数 (継ぎ目があるときだけ 1 回ずつ呼ぶ)</param>
+        /// <param name="p_統計">結果の統計</param>
+        /// <returns>埋めた後の配列の ID と配列 (順と ID は入力のまま)</returns>
+        public static List<(string A_ID, string A_配列)> Get_埋めた配列群(IReadOnlyList<(string A_ID, string A_配列)> p_配列群, IReadOnlyList<Func<IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)>>> p_ファイルごとのリード群, out 継ぎ目合意統計 p_統計)
+        {
             var l_継ぎ目群 = Get_継ぎ目群(p_配列群);
             if (l_継ぎ目群.Count == 0)
             {
@@ -145,7 +152,7 @@ namespace Tsumiki.Cores.Scaffolding
                 return [.. p_配列群];
             }
 
-            var l_候補群 = Get_候補リード群(l_継ぎ目群, p_リード群());
+            var l_候補群 = Get_候補リード群(l_継ぎ目群, p_ファイルごとのリード群);
             var l_埋め方群 = new 継ぎ目の埋め方?[l_継ぎ目群.Count];
             var l_判定群 = new 継ぎ目合意判定[l_継ぎ目群.Count];
             var l_内訳群 = new 継ぎ目合意の内訳[l_継ぎ目群.Count];
@@ -220,31 +227,51 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// リードを 1 回読み、種に当たるリードを継ぎ目ごとに集める
+        /// リードを 1 回読み、種に当たるリードを継ぎ目ごとに集める<br/>
+        /// ファイルを並べて読み、ファイルごとに上限まで集めてから、渡した順につないで上限で切る
         /// </summary>
         /// <param name="p_継ぎ目群">継ぎ目の一覧</param>
-        /// <param name="p_リード群">リードの配列・品質・Phred オフセット</param>
+        /// <param name="p_ファイルごとのリード群">ファイルごとに、リードの配列・品質・Phred オフセットを流す関数</param>
         /// <returns>継ぎ目ごとの候補のリード (配列と Phred 値)</returns>
-        private static List<(string A_配列, byte[] A_品質)>[] Get_候補リード群(IReadOnlyList<合意の継ぎ目> p_継ぎ目群, IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)> p_リード群)
+        private static List<(string A_配列, byte[] A_品質)>[] Get_候補リード群(IReadOnlyList<合意の継ぎ目> p_継ぎ目群, IReadOnlyList<Func<IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)>>> p_ファイルごとのリード群)
         {
             var l_種表 = Get_集める種表(p_継ぎ目群);
-            var l_候補群 = Enumerable.Range(0, p_継ぎ目群.Count).Select(static _ => new List<(string A_配列, byte[] A_品質)>()).ToArray();
+            var l_ふるい = new SeedSieve(l_種表.Keys);
+            var l_ファイルごと = new List<(string A_配列, byte[] A_品質)>[p_ファイルごとのリード群.Count][];
             var l_並列設定 = new ParallelOptions
             {
                 MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)
             };
-            var l_バッチ = new List<(string A_配列, string A_品質, int A_Phredオフセット)>(C_照合のバッチサイズ);
-            foreach (var l_リード in p_リード群)
+            _ = Parallel.For(0, p_ファイルごとのリード群.Count, l_並列設定, x => l_ファイルごと[x] = Get_ファイルの候補リード群(p_継ぎ目群.Count, p_ファイルごとのリード群[x](), l_種表, l_ふるい));
+            return [.. Enumerable.Range(0, p_継ぎ目群.Count).Select(x => l_ファイルごと.SelectMany(y => y[x]).Take(C_集めるリードの上限).ToList())];
+        }
+
+        /// <summary>
+        /// 1 つのファイルのリードから、種に当たるリードを継ぎ目ごとに、読んだ順に上限まで集める
+        /// </summary>
+        /// <param name="p_継ぎ目の数">継ぎ目の数</param>
+        /// <param name="p_リード群">リードの配列・品質・Phred オフセット</param>
+        /// <param name="p_種表">種の正準キーから継ぎ目の番号の一覧を引く表</param>
+        /// <param name="p_ふるい">種表のふるい</param>
+        /// <returns>継ぎ目ごとの候補のリード (配列と Phred 値)</returns>
+        private static List<(string A_配列, byte[] A_品質)>[] Get_ファイルの候補リード群(int p_継ぎ目の数, IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)> p_リード群, Dictionary<ulong, List<int>> p_種表, SeedSieve p_ふるい)
+        {
+            var l_候補群 = Enumerable.Range(0, p_継ぎ目の数).Select(static _ => new List<(string A_配列, byte[] A_品質)>()).ToArray();
+            foreach (var (l_配列, l_品質の文字列, l_オフセット) in p_リード群)
             {
-                l_バッチ.Add(l_リード);
-                if (l_バッチ.Count == C_照合のバッチサイズ)
+                byte[]? l_品質 = null;
+                foreach (var l_番号 in Get_当たる継ぎ目群(l_配列, p_種表, p_ふるい) ?? [])
                 {
-                    V_振り分け_候補(l_バッチ, l_種表, l_候補群, l_並列設定);
-                    l_バッチ.Clear();
+                    if (l_候補群[l_番号].Count >= C_集めるリードの上限)
+                    {
+                        continue;
+                    }
+
+                    l_品質 ??= Get_Phred値(l_品質の文字列, l_オフセット, l_配列.Length);
+                    l_候補群[l_番号].Add((l_配列, l_品質));
                 }
             }
 
-            V_振り分け_候補(l_バッチ, l_種表, l_候補群, l_並列設定);
             return l_候補群;
         }
 
@@ -253,27 +280,22 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_継ぎ目群">継ぎ目の一覧</param>
         /// <returns>種の正準キーから継ぎ目の番号の一覧を引く表</returns>
-        private static Dictionary<UInt128, List<int>> Get_集める種表(IReadOnlyList<合意の継ぎ目> p_継ぎ目群)
+        private static Dictionary<ulong, List<int>> Get_集める種表(IReadOnlyList<合意の継ぎ目> p_継ぎ目群)
         {
-            Dictionary<UInt128, List<int>> l_表 = [];
+            Dictionary<ulong, List<int>> l_表 = [];
             for (var l_継ぎ目群の番号 = 0; l_継ぎ目群の番号 < p_継ぎ目群.Count; l_継ぎ目群の番号++)
             {
                 var l_左 = p_継ぎ目群[l_継ぎ目群の番号].A_左の片;
                 var l_右 = p_継ぎ目群[l_継ぎ目群の番号].A_右の片;
                 foreach (var l_窓 in new[] { l_左[Math.Max(0, l_左.Length - C_種を取る長さ)..], l_右[..Math.Min(l_右.Length, C_種を取る長さ)], })
                 {
-                    var l_転がし = new RollingKmer(C_種長);
-                    foreach (var l_塩基 in l_窓)
+                    var l_種の列 = new CanonicalSeedScanner(l_窓, C_種長);
+                    while (l_種の列.Is成功_次(out var l_種))
                     {
-                        if (!l_転がし.Is成功_追加(l_塩基, out var l_キー))
-                        {
-                            continue;
-                        }
-
-                        if (!l_表.TryGetValue(l_キー.A_下位, out var l_番号群))
+                        if (!l_表.TryGetValue(l_種, out var l_番号群))
                         {
                             l_番号群 = [];
-                            l_表[l_キー.A_下位] = l_番号群;
+                            l_表[l_種] = l_番号群;
                         }
 
                         if (l_番号群.Count == 0 || l_番号群[^1] != l_継ぎ目群の番号)
@@ -288,50 +310,19 @@ namespace Tsumiki.Cores.Scaffolding
         }
 
         /// <summary>
-        /// 1 まとまりのリードの種の照合を並列に行い、当たった継ぎ目の候補へ読み込み順に足す
-        /// </summary>
-        /// <param name="p_バッチ">リードの配列・品質・Phred オフセット</param>
-        /// <param name="p_種表">種の正準キーから継ぎ目の番号の一覧を引く表</param>
-        /// <param name="p_候補群">継ぎ目ごとの候補のリード (足す先)</param>
-        /// <param name="p_並列設定">並列の設定</param>
-        private static void V_振り分け_候補(List<(string A_配列, string A_品質, int A_Phredオフセット)> p_バッチ, Dictionary<UInt128, List<int>> p_種表, List<(string A_配列, byte[] A_品質)>[] p_候補群, ParallelOptions p_並列設定)
-        {
-            var l_当たり群 = new List<int>?[p_バッチ.Count];
-            _ = Parallel.For(0, p_バッチ.Count, p_並列設定, i => l_当たり群[i] = Get_当たる継ぎ目群(p_バッチ[i].A_配列, p_種表));
-            for (var l_バッチの番号 = 0; l_バッチの番号 < p_バッチ.Count; l_バッチの番号++)
-            {
-                if (l_当たり群[l_バッチの番号] is not { } l_番号群)
-                {
-                    continue;
-                }
-
-                byte[]? l_品質 = null;
-                foreach (var l_配列の位置 in l_番号群)
-                {
-                    if (p_候補群[l_配列の位置].Count >= C_集めるリードの上限)
-                    {
-                        continue;
-                    }
-
-                    l_品質 ??= Get_Phred値(p_バッチ[l_バッチの番号].A_品質, p_バッチ[l_バッチの番号].A_Phredオフセット, p_バッチ[l_バッチの番号].A_配列.Length);
-                    p_候補群[l_配列の位置].Add((p_バッチ[l_バッチの番号].A_配列, l_品質));
-                }
-            }
-        }
-
-        /// <summary>
         /// リードの種が当たる継ぎ目の番号を返す
         /// </summary>
         /// <param name="p_リード">リードの配列</param>
         /// <param name="p_種表">種の正準キーから継ぎ目の番号の一覧を引く表</param>
+        /// <param name="p_ふるい">種表のふるい</param>
         /// <returns>当たった継ぎ目の番号、無ければ null</returns>
-        private static List<int>? Get_当たる継ぎ目群(string p_リード, Dictionary<UInt128, List<int>> p_種表)
+        private static List<int>? Get_当たる継ぎ目群(string p_リード, Dictionary<ulong, List<int>> p_種表, SeedSieve p_ふるい)
         {
             List<int>? l_結果 = null;
-            var l_転がし = new RollingKmer(C_種長);
-            foreach (var l_塩基 in p_リード)
+            var l_種の列 = new CanonicalSeedScanner(p_リード, C_種長);
+            while (l_種の列.Is成功_次(out var l_種))
             {
-                if (!l_転がし.Is成功_追加(l_塩基, out var l_キー) || !p_種表.TryGetValue(l_キー.A_下位, out var l_番号群))
+                if (!p_ふるい.Isありうる(l_種) || !p_種表.TryGetValue(l_種, out var l_番号群))
                 {
                     continue;
                 }

@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Runtime.CompilerServices;
+using System.Text;
 using Tsumiki.Commons;
 using Tsumiki.Utilities;
 
@@ -64,6 +65,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// 一意かを数える並びを 2 bit で詰めた値に残すマスク
         /// </summary>
         private const ulong C_一意の長さのマスク = (1UL << (2 * C_一意の長さ)) - 1UL;
+
+        /// <summary>
+        /// A から T までの文字の塩基値 (A=0, C=1, G=2, T=3)、塩基でなければ -1
+        /// </summary>
+        private static ReadOnlySpan<sbyte> C_塩基値の表 => [0, -1, 1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3];
 
         #endregion
 
@@ -165,16 +171,11 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_塩基">塩基</param>
         /// <returns>塩基値、または -1</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int Get_塩基値(char p_塩基)
         {
-            return p_塩基 switch
-            {
-                'A' => 0,
-                'C' => 1,
-                'G' => 2,
-                'T' => 3,
-                _ => -1,
-            };
+            var l_番号 = (uint)(p_塩基 - 'A');
+            return l_番号 < (uint)C_塩基値の表.Length ? C_塩基値の表[(int)l_番号] : -1;
         }
 
         /// <summary>

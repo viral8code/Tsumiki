@@ -30,11 +30,6 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         private const ulong C_塩基のマスク = 3UL;
 
-        /// <summary>
-        /// 2 ビットの値の順に並べた塩基
-        /// </summary>
-        private const string C_塩基 = "ACGT";
-
         #endregion
 
         #region 公開メソッド
@@ -56,7 +51,7 @@ namespace Tsumiki.Cores.Scaffolding
                 var (l_連続, l_確かな連続) = (0, 0);
                 for (var l_位置 = 0; l_位置 < l_配列.Length; l_位置++)
                 {
-                    var l_塩基番号 = C_塩基.IndexOf(l_配列[l_位置], StringComparison.Ordinal);
+                    var l_塩基番号 = ReadEndJoiner.Get_塩基値(l_配列[l_位置]);
                     if (l_塩基番号 < 0)
                     {
                         (l_連続, l_確かな連続) = (0, 0);

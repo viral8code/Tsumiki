@@ -93,7 +93,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// リードの照合を並列にする 1 まとまりのペア数
         /// </summary>
-        private const int C_照合のバッチサイズ = 16_384;
+        private const int C_照合のバッチサイズ = 8_192;
 
         /// <summary>
         /// 塩基 1 つを表すビット数
@@ -509,6 +509,7 @@ namespace Tsumiki.Cores.Scaffolding
                 }
             }
 
+            var l_ふるい = new SeedSieve(l_表.Keys);
             var l_結果 = Enumerable.Range(0, p_片群.Count).Select(static _ => new List<(string A_配列, byte[] A_品質)>()).ToArray();
             foreach (var l_まとまり in p_ペア群.Chunk(C_照合のバッチサイズ))
             {
@@ -516,8 +517,8 @@ namespace Tsumiki.Cores.Scaffolding
                 _ = Parallel.For(0, l_まとまり.Length, Get_並列設定(), l_番号 =>
                 {
                     SortedSet<int>? l_当たり = null;
-                    V_足す_触れる番号(l_まとまり[l_番号].A_順, l_表, ref l_当たり);
-                    V_足す_触れる番号(l_まとまり[l_番号].A_逆, l_表, ref l_当たり);
+                    V_足す_触れる番号(l_まとまり[l_番号].A_順, l_表, l_ふるい, ref l_当たり);
+                    V_足す_触れる番号(l_まとまり[l_番号].A_逆, l_表, l_ふるい, ref l_当たり);
                     l_当たり群[l_番号] = l_当たり;
                 });
                 for (var l_番号 = 0; l_番号 < l_まとまり.Length; l_番号++)
@@ -538,13 +539,14 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_リード">リードの配列</param>
         /// <param name="p_表">片の正準の k-mer から N の列の番号を引く表</param>
+        /// <param name="p_ふるい">表のふるい</param>
         /// <param name="p_当たり">触れる N の列の番号 (足す先、無ければ作る)</param>
-        private static void V_足す_触れる番号(string p_リード, Dictionary<ulong, List<int>> p_表, ref SortedSet<int>? p_当たり)
+        private static void V_足す_触れる番号(string p_リード, Dictionary<ulong, List<int>> p_表, SeedSieve p_ふるい, ref SortedSet<int>? p_当たり)
         {
             var (l_順, l_逆, l_連続) = (0UL, 0UL, 0);
             for (var l_位置 = 0; l_位置 < p_リード.Length; l_位置++)
             {
-                var l_塩基番号 = C_塩基.IndexOf(p_リード[l_位置]);
+                var l_塩基番号 = ReadEndJoiner.Get_塩基値(p_リード[l_位置]);
                 if (l_塩基番号 < 0)
                 {
                     l_連続 = 0;
@@ -554,7 +556,7 @@ namespace Tsumiki.Cores.Scaffolding
                 l_順 = ((l_順 << C_塩基のビット数) & C_kmerのマスク) | (uint)l_塩基番号;
                 l_逆 = (l_逆 >> C_塩基のビット数) | ((C_塩基のマスク - (uint)l_塩基番号) << C_先頭のずれ);
                 l_連続++;
-                if (l_連続 >= C_k長 && (l_位置 + 1 - C_k長) % C_触れるかを見る間隔 == 0 && p_表.TryGetValue(Math.Min(l_順, l_逆), out var l_番号群))
+                if (l_連続 >= C_k長 && (l_位置 + 1 - C_k長) % C_触れるかを見る間隔 == 0 && p_ふるい.Isありうる(Math.Min(l_順, l_逆)) && p_表.TryGetValue(Math.Min(l_順, l_逆), out var l_番号群))
                 {
                     p_当たり ??= [];
                     p_当たり.UnionWith(l_番号群);

@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using System.Buffers;
+using System.Numerics;
+using System.Text;
 using Tsumiki.Commons;
 using Tsumiki.Cores.Evaluation;
 using Tsumiki.Cores.Output;
@@ -47,6 +49,11 @@ namespace Tsumiki.Cores.Pipeline
         /// 余ったリードを含む全リードは間引いたリードより深く、読み誤りや異常なリードも多く跨ぐため、要るリード数を 1 つ上げる
         /// </summary>
         private const int C_余りで要るリード数 = 3;
+
+        /// <summary>
+        /// 順リードと逆リードのファイルを並べて読む、1 まとまりのリードの数
+        /// </summary>
+        private const int C_並べて読むまとまりの大きさ = 8_192;
 
         /// <summary>
         /// 端として見る窓の長さ（先頭と末尾それぞれ）
@@ -923,12 +930,10 @@ namespace Tsumiki.Cores.Pipeline
                 return null;
             }
 
-            var l_端リード群 = new List<string>();
-            foreach (var (l_順リード, l_逆リード) in p_原入力.A_間引き前ライブラリ群)
-            {
-                l_端リード群.AddRange(Get_端に触れるリード(l_種集合, FastqReader.Get_生リード列(l_順リード, l_逆リード)));
-            }
-
+            string[] l_パス群 = [.. p_原入力.A_間引き前ライブラリ群.SelectMany(static x => new[] { x.A_順リード, x.A_逆リード }).Where(static x => !string.IsNullOrWhiteSpace(x))];
+            var l_ファイルごと = new List<string>[l_パス群.Length];
+            _ = Parallel.For(0, l_パス群.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, x => l_ファイルごと[x] = Get_端に触れるリード(l_種集合, FastqReader.Get_生リード列(l_パス群[x])));
+            List<string> l_端リード群 = [.. l_ファイルごと.SelectMany(static x => x)];
             if (l_端リード群.Count == 0)
             {
                 return null;
@@ -1038,7 +1043,7 @@ namespace Tsumiki.Cores.Pipeline
             using var l_計測 = new StageTimer("junction-consensus");
             var l_配列群 = FastaReader.Get_全エントリ(p_最終パス);
             var l_ライブラリ群 = p_原入力.A_間引き前ライブラリ群.Count > 0 ? p_原入力.A_間引き前ライブラリ群 : p_原入力.A_ライブラリ群;
-            var l_埋めた配列群 = JunctionConsensusFiller.Get_埋めた配列群(l_配列群, () => Get_品質付きリード列(l_ライブラリ群, p_原入力), out var l_統計);
+            var l_埋めた配列群 = JunctionConsensusFiller.Get_埋めた配列群(l_配列群, Get_ファイルごとの品質付きリード列(l_ライブラリ群, p_原入力), out var l_統計);
             if (l_統計.A_対象数 == 0)
             {
                 return;
@@ -1255,30 +1260,48 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// ライブラリ群のリードを、組ごとに配列と Phred 値で順に流す
+        /// ライブラリ群のリードを、組ごとに配列と Phred 値で順に流す (順リードと逆リードのファイルは、まとまりごとに並べて読む)
         /// </summary>
         /// <param name="p_原入力">Phred オフセットを保持した設定</param>
         /// <param name="p_ライブラリ群">流すライブラリ群 (Phred オフセットの番号と同じ並び)</param>
         /// <returns>順リードと逆リード (無ければ空) の配列と Phred 値</returns>
         private static IEnumerable<(string A_順, byte[] A_順の品質, string A_逆, byte[] A_逆の品質)> Get_品質付きペア列(Parameters p_原入力, IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群)
         {
+            var l_並列設定 = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) };
             for (var l_ライブラリの番号 = 0; l_ライブラリの番号 < p_ライブラリ群.Count; l_ライブラリの番号++)
             {
                 var l_オフセット = p_原入力.Get_Phredオフセット(l_ライブラリの番号);
                 var (l_順リード, l_逆リード) = p_ライブラリ群[l_ライブラリの番号];
                 using var l_順の読み込み = new FastqReader(l_順リード);
                 using var l_逆の読み込み = string.IsNullOrWhiteSpace(l_逆リード) ? null : new FastqReader(l_逆リード);
-                while (l_順の読み込み.Has続き())
+                List<(string A_配列, byte[] A_品質)> l_順のまとまり = [];
+                List<(string A_配列, byte[] A_品質)> l_逆のまとまり = [];
+                do
                 {
-                    var (_, l_順, l_順の品質) = l_順の読み込み.Get_次のレコード();
-                    var (l_逆, l_逆の品質) = (string.Empty, string.Empty);
-                    if (l_逆の読み込み is not null && l_逆の読み込み.Has続き())
+                    Parallel.Invoke(l_並列設定, () => V_読む_まとまり(l_順の読み込み, l_オフセット, l_順のまとまり), () => V_読む_まとまり(l_逆の読み込み, l_オフセット, l_逆のまとまり));
+                    for (var l_番号 = 0; l_番号 < l_順のまとまり.Count; l_番号++)
                     {
-                        (_, l_逆, l_逆の品質) = l_逆の読み込み.Get_次のレコード();
+                        var (l_逆, l_逆の品質) = l_番号 < l_逆のまとまり.Count ? l_逆のまとまり[l_番号] : (string.Empty, []);
+                        yield return (l_順のまとまり[l_番号].A_配列, l_順のまとまり[l_番号].A_品質, l_逆, l_逆の品質);
                     }
-
-                    yield return (l_順.ToUpperInvariant(), Get_Phred値(l_順の品質, l_オフセット), l_逆.ToUpperInvariant(), Get_Phred値(l_逆の品質, l_オフセット));
                 }
+                while (l_順のまとまり.Count == C_並べて読むまとまりの大きさ);
+            }
+        }
+
+        /// <summary>
+        /// ファイルの続きから、1 まとまりのリードを配列と Phred 値で読む
+        /// </summary>
+        /// <param name="p_読み込み">読み手、無ければ null</param>
+        /// <param name="p_オフセット">Phred オフセット</param>
+        /// <param name="p_まとまり">読んだリードを入れる先 (空にしてから入れる)</param>
+        private static void V_読む_まとまり(FastqReader? p_読み込み, int p_オフセット, List<(string A_配列, byte[] A_品質)> p_まとまり)
+        {
+            p_まとまり.Clear();
+            while (p_まとまり.Count < C_並べて読むまとまりの大きさ && p_読み込み?.Has続き() == true)
+            {
+                var (_, l_配列, l_品質) = p_読み込み.Get_次のレコード();
+                p_まとまり.Add((l_配列, Get_Phred値(l_品質, p_オフセット)));
             }
         }
 
@@ -1291,7 +1314,18 @@ namespace Tsumiki.Cores.Pipeline
         private static byte[] Get_Phred値(string p_品質, int p_オフセット)
         {
             var l_値 = new byte[p_品質.Length];
-            for (var l_位置 = 0; l_位置 < l_値.Length; l_位置++)
+            var l_位置 = 0;
+            if (Ascii.FromUtf16(p_品質, l_値, out _) == OperationStatus.Done)
+            {
+                var l_引く値 = new Vector<byte>((byte)p_オフセット);
+                for (; l_位置 <= l_値.Length - Vector<byte>.Count; l_位置 += Vector<byte>.Count)
+                {
+                    var l_並び = new Vector<byte>(l_値, l_位置);
+                    (Vector.Max(l_並び, l_引く値) - l_引く値).CopyTo(l_値, l_位置);
+                }
+            }
+
+            for (; l_位置 < l_値.Length; l_位置++)
             {
                 l_値[l_位置] = (byte)Math.Max(0, p_品質[l_位置] - p_オフセット);
             }
@@ -1313,25 +1347,29 @@ namespace Tsumiki.Cores.Pipeline
         }
 
         /// <summary>
-        /// ライブラリ群のリードを、配列・品質・そのライブラリの Phred オフセットの組で順に流す
+        /// ライブラリ群のファイルごとに、リードを配列・品質・そのライブラリの Phred オフセットの組で順に流す関数を作る
         /// </summary>
         /// <param name="p_ライブラリ群">ライブラリごとのリードのパス (逆リードが無ければ空)</param>
         /// <param name="p_原入力">Phred オフセットを保持した設定</param>
-        /// <returns>リードの配列・品質・Phred オフセット</returns>
-        private static IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)> Get_品質付きリード列(IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, Parameters p_原入力)
+        /// <returns>ファイルごとの、リードの配列・品質・Phred オフセットを流す関数 (ライブラリの順、順リード・逆リードの順)</returns>
+        private static List<Func<IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)>>> Get_ファイルごとの品質付きリード列(IReadOnlyList<(string A_順リード, string A_逆リード)> p_ライブラリ群, Parameters p_原入力)
         {
-            for (var l_ライブラリ群の番号 = 0; l_ライブラリ群の番号 < p_ライブラリ群.Count; l_ライブラリ群の番号++)
+            return [.. p_ライブラリ群.SelectMany((x, i) => new[] { x.A_順リード, x.A_逆リード }.Where(static y => !string.IsNullOrWhiteSpace(y)).Select(y => (Func<IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)>>)(() => Get_品質付きリード列(y, p_原入力.Get_Phredオフセット(i)))))];
+        }
+
+        /// <summary>
+        /// 1 つのファイルのリードを、配列・品質・Phred オフセットの組で順に流す
+        /// </summary>
+        /// <param name="p_パス">リードのパス</param>
+        /// <param name="p_オフセット">Phred オフセット</param>
+        /// <returns>リードの配列・品質・Phred オフセット</returns>
+        private static IEnumerable<(string A_配列, string A_品質, int A_Phredオフセット)> Get_品質付きリード列(string p_パス, int p_オフセット)
+        {
+            using var l_読み込み = new FastqReader(p_パス);
+            while (l_読み込み.Has続き())
             {
-                var l_オフセット = p_原入力.Get_Phredオフセット(l_ライブラリ群の番号);
-                foreach (var l_パス in new[] { p_ライブラリ群[l_ライブラリ群の番号].A_順リード, p_ライブラリ群[l_ライブラリ群の番号].A_逆リード, }.Where(static x => !string.IsNullOrWhiteSpace(x)))
-                {
-                    using var l_読み込み = new FastqReader(l_パス);
-                    while (l_読み込み.Has続き())
-                    {
-                        var (_, l_配列, l_品質) = l_読み込み.Get_次のレコード();
-                        yield return (l_配列, l_品質, l_オフセット);
-                    }
-                }
+                var (_, l_配列, l_品質) = l_読み込み.Get_次のレコード();
+                yield return (l_配列, l_品質, p_オフセット);
             }
         }
 
@@ -1618,16 +1656,29 @@ namespace Tsumiki.Cores.Pipeline
         /// <returns>端に触れるリードの列</returns>
         internal static List<string> Get_端に触れるリード(HashSet<ulong> p_種集合, IEnumerable<string> p_リード群)
         {
-            List<string> l_結果 = [];
-            foreach (var l_リード in p_リード群)
+            var l_ふるい = new SeedSieve(p_種集合);
+            return [.. p_リード群.Where(x => Has端の種(x, p_種集合, l_ふるい))];
+        }
+
+        /// <summary>
+        /// リードが端の種を 1 つでも持つか
+        /// </summary>
+        /// <param name="p_リード">リードの配列</param>
+        /// <param name="p_種集合">端の正準キーの集合</param>
+        /// <param name="p_ふるい">種集合のふるい</param>
+        /// <returns>持てば true</returns>
+        private static bool Has端の種(string p_リード, HashSet<ulong> p_種集合, SeedSieve p_ふるい)
+        {
+            var l_種の列 = new CanonicalSeedScanner(p_リード, C_端の種長);
+            while (l_種の列.Is成功_次(out var l_種))
             {
-                if (LocalAssembler.Has種一致(l_リード, p_種集合, C_端の種長))
+                if (p_ふるい.Isありうる(l_種) && p_種集合.Contains(l_種))
                 {
-                    l_結果.Add(l_リード);
+                    return true;
                 }
             }
 
-            return l_結果;
+            return false;
         }
 
         /// <summary>
