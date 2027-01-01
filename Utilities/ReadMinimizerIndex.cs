@@ -61,6 +61,11 @@ namespace Tsumiki.Utilities
         private const int C_束の数の上限 = 1_024;
 
         /// <summary>
+        /// 問い合わせを詰める先をスタックに置く語数の上限
+        /// </summary>
+        private const int C_スタックに置く語数 = 16;
+
+        /// <summary>
         /// 一度に詰める区間の数
         /// </summary>
         private const int C_詰める束の大きさ = 8_192;
@@ -432,16 +437,9 @@ namespace Tsumiki.Utilities
 
             Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
             Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
-            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+            if (!Is成功_求める_種群(p_配列, l_ハッシュ, l_正準値))
             {
-                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
-                if (l_値 < 0L)
-                {
-                    return [];
-                }
-
-                l_正準値[l_窓の種] = (uint)l_値;
-                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
+                return [];
             }
 
             var (l_最小, l_種) = Get_最小の種(l_ハッシュ, l_正準値);
@@ -463,16 +461,9 @@ namespace Tsumiki.Utilities
 
             Span<ulong> l_ハッシュ = stackalloc ulong[this.A_窓の種数];
             Span<uint> l_正準値 = stackalloc uint[this.A_窓の種数];
-            for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
+            if (!Is成功_求める_種群(p_配列, l_ハッシュ, l_正準値))
             {
-                var l_値 = Get_種の値(p_配列.Slice(l_窓の種, C_種長));
-                if (l_値 < 0L)
-                {
-                    return [];
-                }
-
-                l_正準値[l_窓の種] = (uint)l_値;
-                l_ハッシュ[l_窓の種] = Get_ハッシュ((uint)l_値);
+                return [];
             }
 
             return this.Get_出現場所群_束を選んで(p_配列, l_ハッシュ, l_正準値, p_上限);
@@ -505,16 +496,9 @@ namespace Tsumiki.Utilities
             {
                 var l_ハッシュ = new ulong[l_種数];
                 var l_正準値 = new uint[l_種数];
-                for (var l_インデックス = 0; l_インデックス < l_種数; l_インデックス++)
+                if (!Is成功_求める_種群(p_配列, l_ハッシュ, l_正準値))
                 {
-                    var l_値 = Get_種の値(p_配列.Slice(l_インデックス, C_種長));
-                    if (l_値 < 0L)
-                    {
-                        return [];
-                    }
-
-                    l_正準値[l_インデックス] = (uint)l_値;
-                    l_ハッシュ[l_インデックス] = Get_ハッシュ((uint)l_値);
+                    return [];
                 }
 
                 l_全ハッシュ = l_ハッシュ;
@@ -590,7 +574,17 @@ namespace Tsumiki.Utilities
         private List<(long A_開始, bool A_Is逆鎖)> Get_出現場所群_束から(ReadOnlySpan<char> p_配列, ReadOnlySpan<ulong> p_ハッシュ, ulong p_最小, uint p_種, long p_下, int p_窓の開始, bool p_Is端だけ, int p_上限)
         {
             var (l_左端, l_右端) = p_Is端だけ ? (p_ハッシュ.IndexOf(p_最小), p_ハッシュ.LastIndexOf(p_最小)) : (0, 0);
-            List<(int A_ずれ, bool A_Is逆鎖)> l_照らす形群 = [];
+            var l_語数 = (p_配列.Length + C_語あたりの文字数 - 1) / C_語あたりの文字数;
+            Span<ulong> l_詰め先 = l_語数 <= C_スタックに置く語数 ? stackalloc ulong[2 * C_スタックに置く語数] : new ulong[2 * l_語数];
+            var l_順 = l_詰め先[..l_語数];
+            var l_逆 = l_詰め先.Slice(l_語数, l_語数);
+            if (!Is成功_詰める(p_配列, l_順, l_逆))
+            {
+                return [];
+            }
+
+            Span<(int A_ずれ, bool A_Is逆鎖)> l_照らす形の枠 = stackalloc (int, bool)[2 * this.A_窓の種数];
+            var l_形の数 = 0;
             for (var l_窓の種 = 0; l_窓の種 < this.A_窓の種数; l_窓の種++)
             {
                 if (p_ハッシュ[l_窓の種] != p_最小)
@@ -600,24 +594,25 @@ namespace Tsumiki.Utilities
 
                 if (!p_Is端だけ || l_窓の種 == l_左端)
                 {
-                    l_照らす形群.Add((p_窓の開始 + l_窓の種, false));
+                    l_照らす形の枠[l_形の数++] = (p_窓の開始 + l_窓の種, false);
                 }
 
                 if (!p_Is端だけ || l_窓の種 == l_右端)
                 {
-                    l_照らす形群.Add((p_配列.Length - p_窓の開始 - l_窓の種 - C_種長, true));
+                    l_照らす形の枠[l_形の数++] = (p_配列.Length - p_窓の開始 - l_窓の種 - C_種長, true);
                 }
             }
 
             List<(long A_開始, bool A_Is逆鎖)> l_見つけた場所 = [];
-            HashSet<(long, bool)> l_見つけた印 = [];
+            var l_照らす形群 = l_照らす形の枠[..l_形の数];
+            var l_見つけた印 = p_Is端だけ ? null : new HashSet<(long, bool)>();
             for (var l_項 = p_下; l_項 < this._種.LongLength && this._種[l_項] == p_種; l_項++)
             {
                 var l_場所 = this._位置32?[l_項] ?? this._位置64![l_項];
                 foreach (var (l_ずれ, l_Is逆鎖) in l_照らす形群)
                 {
                     var l_開始 = l_場所 - l_ずれ;
-                    if (!this.Is一致(l_開始, p_配列, l_Is逆鎖) || (!p_Is端だけ && !l_見つけた印.Add((l_開始, l_Is逆鎖))))
+                    if (!this.Is一致(l_開始, l_Is逆鎖 ? l_逆 : l_順, p_配列.Length) || l_見つけた印?.Add((l_開始, l_Is逆鎖)) == false)
                     {
                         continue;
                     }
@@ -1061,35 +1056,90 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 位置から配列 (またはその逆相補) がそのまま並んでいるか (区間をまたがない)
+        /// 配列を、順のままと逆相補の 2 通りで 2 bit に詰める (余りの下位ビットは 0)
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_順">順のまま詰める先 (0 で埋めてあること)</param>
+        /// <param name="p_逆">逆相補を詰める先 (0 で埋めてあること)</param>
+        /// <returns>A・C・G・T だけなら真</returns>
+        private static bool Is成功_詰める(ReadOnlySpan<char> p_配列, Span<ulong> p_順, Span<ulong> p_逆)
+        {
+            for (var l_位置 = 0; l_位置 < p_配列.Length; l_位置++)
+            {
+                var l_値 = Get_2bit値(p_配列[l_位置]);
+                if (l_値 < 0)
+                {
+                    return false;
+                }
+
+                var l_逆の位置 = p_配列.Length - 1 - l_位置;
+                p_順[l_位置 / C_語あたりの文字数] |= (ulong)l_値 << (62 - (2 * (l_位置 % C_語あたりの文字数)));
+                p_逆[l_逆の位置 / C_語あたりの文字数] |= (ulong)(3 - l_値) << (62 - (2 * (l_逆の位置 % C_語あたりの文字数)));
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 位置から、詰めた配列がそのまま並んでいるか (区間をまたがない)
         /// </summary>
         /// <param name="p_開始">照合を始める位置</param>
-        /// <param name="p_配列">配列</param>
-        /// <param name="p_Is逆相補">逆相補と照合するか</param>
-        /// <returns></returns>
-        private bool Is一致(long p_開始, ReadOnlySpan<char> p_配列, bool p_Is逆相補)
+        /// <param name="p_詰めた配列">2 bit で詰めた配列 (余りの下位ビットは 0)</param>
+        /// <param name="p_長さ">配列の長さ</param>
+        /// <returns>並んでいれば真</returns>
+        private bool Is一致(long p_開始, ReadOnlySpan<ulong> p_詰めた配列, int p_長さ)
         {
-            if (p_開始 < 0L || p_開始 + p_配列.Length > this.A_塩基数)
+            if (p_開始 < 0L || p_開始 + p_長さ > this.A_塩基数)
             {
                 return false;
             }
 
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
+            var l_語番号 = p_開始 / C_語あたりの文字数;
+            var l_ずれ = (int)(2L * (p_開始 % C_語あたりの文字数));
+            var l_残り = p_長さ;
+            foreach (var l_期待 in p_詰めた配列)
             {
-                var l_位置 = p_開始 + l_配列の位置;
-                var l_期待 = p_Is逆相補 ? 3 - Get_2bit値(p_配列[p_配列.Length - 1 - l_配列の位置]) : Get_2bit値(p_配列[l_配列の位置]);
-                if (Get_文字(this._語, l_位置) != l_期待)
+                // 64 からの引き算を 2 回に分けて、ずれが 0 のときに次の語が混ざらないようにする
+                var l_並び = (this._語[l_語番号] << l_ずれ) | (this._語[l_語番号 + 1L] >> 1 >> (63 - l_ずれ));
+                var l_違い = l_並び ^ l_期待;
+                if ((l_残り >= C_語あたりの文字数 ? l_違い : l_違い >> (64 - (2 * l_残り))) != 0UL)
                 {
                     return false;
                 }
 
-                if (l_配列の位置 < p_配列.Length - 1 && (this._末尾印[l_位置 / 64L] & (1UL << (int)(l_位置 % 64L))) != 0UL)
-                {
-                    return false;
-                }
+                l_語番号++;
+                l_残り -= C_語あたりの文字数;
             }
 
-            return true;
+            return !this.Has区間の末尾(p_開始, p_開始 + p_長さ - 1L);
+        }
+
+        /// <summary>
+        /// 範囲に、区間 (リードの A・C・G・T の続き) の最後の文字があるか
+        /// </summary>
+        /// <param name="p_始まり">範囲の始まり</param>
+        /// <param name="p_終わり">範囲の終わり (含まない、始まりより大きいこと)</param>
+        /// <returns>あれば真</returns>
+        private bool Has区間の末尾(long p_始まり, long p_終わり)
+        {
+            var l_最後 = (p_終わり - 1L) / 64L;
+            var l_マスク = ulong.MaxValue << (int)(p_始まり % 64L);
+            for (var l_語番号 = p_始まり / 64L; l_語番号 <= l_最後; l_語番号++)
+            {
+                if (l_語番号 == l_最後)
+                {
+                    l_マスク &= ulong.MaxValue >> (63 - (int)((p_終わり - 1L) % 64L));
+                }
+
+                if ((this._末尾印[l_語番号] & l_マスク) != 0UL)
+                {
+                    return true;
+                }
+
+                l_マスク = ulong.MaxValue;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -1119,27 +1169,35 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 種の正準値 (逆相補と小さいほう)
+        /// 配列の先頭から並ぶ種の、正準値 (逆相補と小さいほう) とハッシュを求める
         /// </summary>
-        /// <param name="p_種">種長の配列</param>
-        /// <returns>正準値、A・C・G・T 以外を含めば -1</returns>
-        private static long Get_種の値(ReadOnlySpan<char> p_種)
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_ハッシュ">種ごとのハッシュの書き込み先 (この長さの数だけ求める)</param>
+        /// <param name="p_正準値">種ごとの正準値の書き込み先 (同上)</param>
+        /// <returns>求める種に A・C・G・T 以外が無ければ真</returns>
+        private static bool Is成功_求める_種群(ReadOnlySpan<char> p_配列, Span<ulong> p_ハッシュ, Span<uint> p_正準値)
         {
             var l_順 = 0UL;
             var l_逆 = 0UL;
-            for (var l_種の位置 = 0; l_種の位置 < p_種.Length; l_種の位置++)
+            for (var l_位置 = 0; l_位置 < p_ハッシュ.Length + C_種長 - 1; l_位置++)
             {
-                var l_文字 = Get_2bit値(p_種[l_種の位置]);
+                var l_文字 = Get_2bit値(p_配列[l_位置]);
                 if (l_文字 < 0)
                 {
-                    return -1;
+                    return false;
                 }
 
-                l_順 = (l_順 << 2) | (uint)l_文字;
-                l_逆 |= (ulong)(3 - l_文字) << (2 * l_種の位置);
+                l_順 = ((l_順 << 2) | (uint)l_文字) & C_種のマスク;
+                l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (C_種長 - 1)));
+                if (l_位置 >= C_種長 - 1)
+                {
+                    var l_値 = (uint)Math.Min(l_順, l_逆);
+                    p_正準値[l_位置 - C_種長 + 1] = l_値;
+                    p_ハッシュ[l_位置 - C_種長 + 1] = Get_ハッシュ(l_値);
+                }
             }
 
-            return (long)Math.Min(l_順, l_逆);
+            return true;
         }
 
         /// <summary>
