@@ -58,6 +58,11 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_種長の上限 = 31;
 
         /// <summary>
+        /// 詰めたリードをスタックに置く語数の上限 (1 語に 32 塩基)
+        /// </summary>
+        private const int C_スタックに置く語数の上限 = 64;
+
+        /// <summary>
         /// どのギャップにも当たらなかったことを表す空の集合 (リードごとに作らないために共有する)
         /// </summary>
         private static readonly IReadOnlySet<int> C_一致なし = new HashSet<int>();
@@ -341,25 +346,19 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns>一致する k-mer があれば必ず true (無くても true になることがある)</returns>
         public static bool Has種の候補(string p_リード, ブルームフィルタ p_種のふるい, int p_種長, int p_k長)
         {
+            if (!塩基の詰め込み.Is詰められる(p_リード))
+            {
+                return Has種の候補_曖昧塩基あり(p_リード, p_種のふるい, p_種長, p_k長);
+            }
+
             var l_間隔 = p_k長 - p_種長 + 1;
-            var l_窓 = new SmallRollingKmer(p_種長);
-            var l_読み終え = 0;
+            var l_語数 = 塩基の詰め込み.Get_語数(p_リード.Length);
+            var l_詰め = l_語数 <= C_スタックに置く語数の上限 ? stackalloc ulong[l_語数] : new ulong[l_語数];
+            塩基の詰め込み.V_詰める(p_リード, l_詰め);
             for (var l_種の位置 = l_間隔 - 1; l_種の位置 + p_種長 <= p_リード.Length; l_種の位置 += l_間隔)
             {
-                if (l_種の位置 > l_読み終え)
-                {
-                    l_窓 = new SmallRollingKmer(p_種長);
-                    l_読み終え = l_種の位置;
-                }
-
-                var l_Is揃い = false;
-                var l_キー = 0UL;
-                for (; l_読み終え < l_種の位置 + p_種長; l_読み終え++)
-                {
-                    l_Is揃い = l_窓.Is成功_追加(p_リード[l_読み終え], out l_キー);
-                }
-
-                if (l_Is揃い && p_種のふるい.Has候補(ブルームフィルタ.Get_混合(l_キー)))
+                var l_順 = 塩基の詰め込み.Get_語(l_詰め, l_種の位置) >> (64 - (2 * p_種長));
+                if (p_種のふるい.Has候補(ブルームフィルタ.Get_混合(Math.Min(l_順, TrustedKmerIndex.Get_逆相補_小(l_順, p_種長)))))
                 {
                     return true;
                 }
@@ -387,6 +386,43 @@ namespace Tsumiki.Cores.Scaffolding
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 曖昧塩基を含むリードの種を 1 塩基ずつ転がして調べ、いずれかがふるいに残るかを返す
+        /// </summary>
+        /// <param name="p_リード">リードの配列</param>
+        /// <param name="p_種のふるい">探す k-mer の種をすべて入れたふるい</param>
+        /// <param name="p_種長">種の長さ</param>
+        /// <param name="p_k長">探す k-mer の長さ</param>
+        /// <returns></returns>
+        private static bool Has種の候補_曖昧塩基あり(string p_リード, ブルームフィルタ p_種のふるい, int p_種長, int p_k長)
+        {
+            var l_間隔 = p_k長 - p_種長 + 1;
+            var l_窓 = new SmallRollingKmer(p_種長);
+            var l_読み終え = 0;
+            for (var l_種の位置 = l_間隔 - 1; l_種の位置 + p_種長 <= p_リード.Length; l_種の位置 += l_間隔)
+            {
+                if (l_種の位置 > l_読み終え)
+                {
+                    l_窓 = new SmallRollingKmer(p_種長);
+                    l_読み終え = l_種の位置;
+                }
+
+                var l_Is揃い = false;
+                var l_キー = 0UL;
+                for (; l_読み終え < l_種の位置 + p_種長; l_読み終え++)
+                {
+                    l_Is揃い = l_窓.Is成功_追加(p_リード[l_読み終え], out l_キー);
+                }
+
+                if (l_Is揃い && p_種のふるい.Has候補(ブルームフィルタ.Get_混合(l_キー)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// 埋める対象になるギャップを集めて返す
