@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -51,6 +52,11 @@ namespace Tsumiki.Utilities
         /// 並列に作るときの、1 回に受け持つ件数
         /// </summary>
         private const int C_並列の区切り = 1 << 15;
+
+        /// <summary>
+        /// いっぱいになるたびに倍に広げる件数の上限
+        /// </summary>
+        private const int C_倍に広げる件数の上限 = 1 << 20;
 
         #endregion
 
@@ -317,7 +323,7 @@ namespace Tsumiki.Utilities
             this.Count++;
             if ((this._埋まった番地数 + 1L) * 4L > this._番地群.Length * 3L || this._使った件数 >= this.A_番号の限り)
             {
-                this.V_用意_番地(this.Count + (this.Count / 4L) + 1L);
+                this.V_用意_番地(this.Count + Math.Max(Get_広げる件数(this.Count), this.Count / 4L));
                 this.V_入れ直す();
                 return true;
             }
@@ -584,13 +590,14 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// すべての件を並列に番地の表へ入れる
+        /// すべての件を並列に番地の表へ入れる (確保したばかりの場所を先に読むと、書くときに全スレッドの番地の控えを捨てさせることになるので、初めに 0 で書く)
         /// </summary>
         /// <param name="p_並列">並列の設定</param>
         /// <returns>同じ鍵の件があれば false (番地の表は途中までになる)</returns>
         private bool Is成功_番地へ入れる(ParallelOptions p_並列)
         {
             var l_重なりの数 = 0;
+            _ = Parallel.ForEach(Partitioner.Create(0, this._番地群.Length), p_並列, x => this._番地群.AsSpan(x.Item1, x.Item2 - x.Item1).Clear());
             _ = Parallel.For(0, (this._使った件数 + C_並列の区切り - 1) / C_並列の区切り, p_並列, l_区切り =>
             {
                 var l_終わり = Math.Min(this._使った件数, (l_区切り + 1) * C_並列の区切り);
@@ -660,11 +667,21 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// いっぱいになったときに足す件数 (小さいうちは倍にし、大きくなったらメモリの余りを抑える)
+        /// </summary>
+        /// <param name="p_件数">今の件数</param>
+        /// <returns></returns>
+        private static long Get_広げる件数(int p_件数)
+        {
+            return p_件数 < C_倍に広げる件数の上限 ? p_件数 + 16L : p_件数 / 8L;
+        }
+
+        /// <summary>
         /// 件を置く配列を広げる
         /// </summary>
         private void V_広げる_件群()
         {
-            var l_件数 = Math.Min(Array.MaxLength / this._幅, this._使った件数 + (this._使った件数 / 8L) + 1_024L);
+            var l_件数 = Math.Min(Array.MaxLength / this._幅, this._使った件数 + Get_広げる件数(this._使った件数));
             var l_先 = new ulong[l_件数 * this._幅];
             Array.Copy(this._件群, l_先, (long)this._使った件数 * this._幅);
             this._件群 = l_先;
