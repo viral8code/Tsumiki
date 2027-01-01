@@ -41,7 +41,7 @@ namespace Tsumiki.Cores.Polishing
             var l_種集合 = Get_種集合(p_候補群, p_配列群, p_窓の片側);
             ReadPipeline.V_実行(p_スレッド数, p_スレッド数 * 256, FastqReader.Get_生リード列(p_リードのパス群), (l_リード, _) =>
             {
-                if (!Is種を含む(l_リード, l_種集合))
+                if (!l_種集合.Has種(l_リード))
                 {
                     return;
                 }
@@ -110,9 +110,9 @@ namespace Tsumiki.Cores.Polishing
         /// <param name="p_配列群">書き換える前の配列</param>
         /// <param name="p_窓の片側">候補の位置から片側に見る長さ</param>
         /// <returns>種の集合</returns>
-        private static HashSet<KmerKey> Get_種集合(IReadOnlyList<ポリッシュの書き換え候補> p_候補群, List<char[]> p_配列群, int p_窓の片側)
+        private static 種の集合 Get_種集合(IReadOnlyList<ポリッシュの書き換え候補> p_候補群, List<char[]> p_配列群, int p_窓の片側)
         {
-            HashSet<KmerKey> l_種集合 = [];
+            List<ulong> l_種群 = [];
             foreach (var l_候補 in p_候補群)
             {
                 var l_配列 = p_配列群[l_候補.A_配列番号];
@@ -121,38 +121,11 @@ namespace Tsumiki.Cores.Polishing
                 var l_窓 = new string(l_配列, l_開始, l_終了 - l_開始);
                 foreach (var l_向きの窓 in new[] { l_窓, Util.V_逆相補_曖昧塩基あり(l_窓) })
                 {
-                    var l_転がし = new 順鎖Kmer転がし(C_種長);
-                    foreach (var l_塩基 in l_向きの窓)
-                    {
-                        if (l_転がし.Is成功_追加(l_塩基, out var l_種))
-                        {
-                            _ = l_種集合.Add(l_種);
-                        }
-                    }
+                    種の集合.V_集める_種(l_向きの窓, C_種長, l_種群);
                 }
             }
 
-            return l_種集合;
-        }
-
-        /// <summary>
-        /// リードが種を 1 つでも含むか
-        /// </summary>
-        /// <param name="p_リード">リード</param>
-        /// <param name="p_種集合">候補の窓の種</param>
-        /// <returns></returns>
-        private static bool Is種を含む(string p_リード, HashSet<KmerKey> p_種集合)
-        {
-            var l_転がし = new 順鎖Kmer転がし(C_種長);
-            foreach (var l_塩基 in p_リード)
-            {
-                if (l_転がし.Is成功_追加(l_塩基, out var l_種) && p_種集合.Contains(l_種))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return new 種の集合(l_種群, C_種長);
         }
 
         /// <summary>

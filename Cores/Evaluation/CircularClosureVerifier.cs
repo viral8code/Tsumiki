@@ -1,4 +1,5 @@
 ﻿using Tsumiki.Commons;
+using Tsumiki.Cores.Mapping;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
 using Tsumiki.Models.Foundation;
@@ -24,6 +25,16 @@ namespace Tsumiki.Cores.Evaluation
         private const int C_接合窓長 = C_接合フランク長 << 1;
 
         /// <summary>
+        /// 閉じ目の窓を含みうるリードを先に選ぶ種の長さ
+        /// </summary>
+        private const int C_種長 = 21;
+
+        /// <summary>
+        /// リードの種を見る間隔 (窓を含むリードなら、窓の中の種を必ず 1 つは見る間隔)
+        /// </summary>
+        private const int C_種を見る間隔 = C_接合窓長 - C_種長 + 1;
+
+        /// <summary>
         /// 閉じ目を支持されたとみなすのに必要なリード本数
         /// </summary>
         private const int C_閉じ目に必要なリード数 = 5;
@@ -43,6 +54,7 @@ namespace Tsumiki.Cores.Evaluation
             var l_エントリ群 = FastaReader.Get_全エントリ(p_FASTAパス);
             List<(string A_ID, int A_長さ)> l_対象 = [];
             Dictionary<UInt128, int> l_接合窓 = [];
+            List<ulong> l_種群 = [];
             foreach (var (l_ID, l_配列) in l_エントリ群)
             {
                 if (!Util.Is環状の名前(l_ID) || l_配列.Length < C_接合窓長)
@@ -56,6 +68,8 @@ namespace Tsumiki.Cores.Evaluation
                     continue;
                 }
 
+                種の集合.V_集める_種(l_窓, C_種長, l_種群);
+                種の集合.V_集める_種(塩基の詰め替え.Get_逆相補(l_窓), C_種長, l_種群);
                 l_接合窓[KmerPacking.Get_小さいほう(l_順鎖, C_接合窓長)] = l_対象.Count;
                 l_対象.Add((l_ID, l_配列.Length));
             }
@@ -66,9 +80,16 @@ namespace Tsumiki.Cores.Evaluation
             }
 
             Logger.V_出力(メッセージID.閉じ目の検証開始, l_対象.Count, C_接合窓長);
+            var l_種集合 = new 種の集合(l_種群, C_種長);
             var l_支持数 = new int[l_対象.Count];
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
-            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, _) => V_集計_接合支持(l_リード, l_接合窓, l_支持数));
+            ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列([.. p_ライブラリ群.SelectMany(x => new[] { x.A_順リード, x.A_逆リード })]), (l_リード, _) =>
+            {
+                if (l_種集合.Has種(l_リード, C_種を見る間隔))
+                {
+                    V_集計_接合支持(l_リード, l_接合窓, l_支持数);
+                }
+            });
             List<環状閉鎖検証結果> l_結果 = [];
             for (var l_対象の番号 = 0; l_対象の番号 < l_対象.Count; l_対象の番号++)
             {
