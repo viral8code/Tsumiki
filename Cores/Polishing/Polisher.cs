@@ -1,4 +1,5 @@
-﻿using Tsumiki.Commons;
+﻿using System.Buffers;
+using Tsumiki.Commons;
 using Tsumiki.Cores.Mapping;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
@@ -60,6 +61,11 @@ namespace Tsumiki.Cores.Polishing
         /// </summary>
         private const int C_深度ヒストグラムの上限 = 65_535;
 
+        /// <summary>
+        /// 票を数える塩基の文字
+        /// </summary>
+        private static readonly SearchValues<char> C_塩基 = SearchValues.Create([Consts.塩基コード.A, Consts.塩基コード.C, Consts.塩基コード.G, Consts.塩基コード.T]);
+
         #endregion
 
         #region 公開メソッド
@@ -90,9 +96,9 @@ namespace Tsumiki.Cores.Polishing
                 return null;
             }
 
-            var l_得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
-            var l_掛からない得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
-            var l_逆鎖の得票 = l_配列群.Select(x => new int[x.Length * 4]).ToArray();
+            var l_数える得票 = new 塩基の得票(l_配列群);
+            var l_数える掛からない得票 = new 塩基の得票(l_配列群);
+            var l_数える逆鎖の得票 = new 塩基の得票(l_配列群);
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_マップ数 = new long[l_スレッド数];
             var l_棄却数 = new long[l_スレッド数];
@@ -102,7 +108,7 @@ namespace Tsumiki.Cores.Polishing
             ReadPipeline.V_実行(l_スレッド数, l_スレッド数 * 256, FastqReader.Get_生リード列(l_リードのパス群), (l_リード, l_ワーカー番号) =>
             {
                 l_最大リード長[l_ワーカー番号] = Math.Max(l_最大リード長[l_ワーカー番号], l_リード.Length);
-                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_配列群, l_得票, l_掛からない得票, l_逆鎖の得票))
+                if (Is成功_集計_塩基票(l_リード, l_マッパー, l_配列群, l_数える得票, l_数える掛からない得票, l_数える逆鎖の得票))
                 {
                     l_マップ数[l_ワーカー番号]++;
                 }
@@ -111,6 +117,9 @@ namespace Tsumiki.Cores.Polishing
                     l_棄却数[l_ワーカー番号]++;
                 }
             });
+            var l_得票 = l_数える得票.Get_まとめた票();
+            var l_掛からない得票 = l_数える掛からない得票.Get_まとめた票();
+            var l_逆鎖の得票 = l_数える逆鎖の得票.Get_まとめた票();
             var l_中央値 = Get_深度中央値(l_配列群, l_得票);
             Logger.V_出力(メッセージID.ポリッシュの深度中央値, l_中央値);
             List<ポリッシュの書き換え候補> l_候補群 = [.. Get_両方の票で残る候補群(Get_書き換え候補群(l_配列群, l_得票, l_中央値, out var l_深度不足数, out var l_評価位置数), Get_書き換え候補群(l_配列群, l_掛からない得票, l_中央値, out _, out _)).Where(x => Is両方の向きが支える(x, l_得票, l_逆鎖の得票))];
@@ -190,7 +199,7 @@ namespace Tsumiki.Cores.Polishing
         /// <param name="p_掛からない得票">整列が N に掛からない配置だけの得票</param>
         /// <param name="p_逆鎖の得票">全部の配置のうち、逆鎖に置いたリードだけの得票</param>
         /// <returns></returns>
-        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, IReadOnlyList<char[]> p_配列群, int[][] p_得票, int[][] p_掛からない得票, int[][] p_逆鎖の得票)
+        private static bool Is成功_集計_塩基票(string p_リード, ReadMapper p_マッパー, IReadOnlyList<char[]> p_配列群, 塩基の得票 p_得票, 塩基の得票 p_掛からない得票, 塩基の得票 p_逆鎖の得票)
         {
             var l_配置 = p_マッパー.Get_配置(p_リード);
             if (!Is投票に使う配置(l_配置))
@@ -198,34 +207,79 @@ namespace Tsumiki.Cores.Polishing
                 return false;
             }
 
-            var l_IsNに掛かる = IsNに掛かる整列(l_配置, p_配列群[l_配置.A_配列番号]);
-            foreach (var l_整列位置 in l_配置.A_整列位置群)
+            var l_配列 = p_配列群[l_配置.A_配列番号];
+            塩基の得票?[] l_足す先 = [p_得票, l_配置.A_Is逆鎖 ? p_逆鎖の得票 : null, IsNに掛かる整列(l_配置, l_配列) ? null : p_掛からない得票];
+            if (l_配置.A_整列位置群 is 対角線の整列位置群 l_対角線)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_リード[l_整列位置.A_リード位置]);
-                if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
+                V_足す_続いた整列(l_対角線.A_照合リード, 0, l_対角線.A_照合リード.Length, l_配置.A_配列番号, l_配列, l_対角線.A_開始, l_足す先);
+            }
+            else
+            {
+                V_足す_整列(p_リード, l_配置, l_配列, l_足す先);
+            }
+
+            return l_配置.A_整列位置群.Count >= C_最小整列長;
+        }
+
+        /// <summary>
+        /// 挿入か欠失のある整列を、続いた区間に分けて票を足す
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_配置"></param>
+        /// <param name="p_配列">配置先の配列</param>
+        /// <param name="p_足す先">null は飛ばす</param>
+        private static void V_足す_整列(string p_リード, リード配置 p_配置, char[] p_配列, 塩基の得票?[] p_足す先)
+        {
+            var l_照合リード = p_配置.A_Is逆鎖 ? 塩基の詰め替え.Get_逆相補(p_リード) : p_リード;
+            var l_位置群 = p_配置.A_整列位置群;
+            var l_区間の最初 = 0;
+            for (var l_番号 = 1; l_番号 <= l_位置群.Count; l_番号++)
+            {
+                if (l_番号 < l_位置群.Count && l_位置群[l_番号].A_参照位置 == l_位置群[l_番号 - 1].A_参照位置 + 1 && Math.Abs(l_位置群[l_番号].A_リード位置 - l_位置群[l_番号 - 1].A_リード位置) == 1)
                 {
                     continue;
                 }
 
-                if (l_配置.A_Is逆鎖)
-                {
-                    l_塩基ID = Util.Get_相補塩基ID(l_塩基ID);
-                }
-
-                var l_添字 = (l_整列位置.A_参照位置 * 4) + l_塩基ID - 1;
-                _ = Interlocked.Increment(ref p_得票[l_配置.A_配列番号][l_添字]);
-                if (l_配置.A_Is逆鎖)
-                {
-                    _ = Interlocked.Increment(ref p_逆鎖の得票[l_配置.A_配列番号][l_添字]);
-                }
-
-                if (!l_IsNに掛かる)
-                {
-                    _ = Interlocked.Increment(ref p_掛からない得票[l_配置.A_配列番号][l_添字]);
-                }
+                var l_最初 = l_位置群[l_区間の最初];
+                V_足す_続いた整列(l_照合リード, p_配置.A_Is逆鎖 ? p_リード.Length - 1 - l_最初.A_リード位置 : l_最初.A_リード位置, l_番号 - l_区間の最初, p_配置.A_配列番号, p_配列, l_最初.A_参照位置, p_足す先);
+                l_区間の最初 = l_番号;
             }
+        }
 
-            return l_配置.A_整列位置群.Count >= C_最小整列長;
+        /// <summary>
+        /// リードと配列が 1 塩基ずつ続いて対になる区間の票を足す
+        /// </summary>
+        /// <param name="p_照合リード">配列の向きに合わせたリード</param>
+        /// <param name="p_リードの開始">照合リードでの区間の始まり</param>
+        /// <param name="p_長さ">区間の長さ</param>
+        /// <param name="p_配列番号"></param>
+        /// <param name="p_配列"></param>
+        /// <param name="p_配列の開始">配列での区間の始まり</param>
+        /// <param name="p_足す先">null は飛ばす</param>
+        private static void V_足す_続いた整列(string p_照合リード, int p_リードの開始, int p_長さ, int p_配列番号, char[] p_配列, int p_配列の開始, 塩基の得票?[] p_足す先)
+        {
+            var l_リード = p_照合リード.AsSpan(p_リードの開始, p_長さ);
+            var l_区間の配列 = p_配列.AsSpan(p_配列の開始, p_長さ);
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
+            {
+                var l_一致 = l_リード[l_位置..].CommonPrefixLength(l_区間の配列[l_位置..]);
+                var l_塩基でない位置 = l_リード.Slice(l_位置, l_一致).IndexOfAnyExcept(C_塩基);
+                l_一致 = l_塩基でない位置 < 0 ? l_一致 : l_塩基でない位置;
+                foreach (var l_票 in p_足す先)
+                {
+                    if (l_一致 > 0)
+                    {
+                        l_票?.V_足す_区間(p_配列番号, p_配列の開始 + l_位置, p_配列の開始 + l_位置 + l_一致);
+                    }
+
+                    if (l_位置 + l_一致 < p_長さ && 塩基の詰め替え.Get_値(l_リード[l_位置 + l_一致]) is not 塩基の詰め替え.C_無効な値 and var l_塩基)
+                    {
+                        l_票?.V_足す_塩基(p_配列番号, p_配列の開始 + l_位置 + l_一致, l_塩基);
+                    }
+                }
+
+                l_位置 += l_一致;
+            }
         }
 
         /// <summary>
