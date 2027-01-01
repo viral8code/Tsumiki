@@ -1,5 +1,6 @@
 ﻿using System.Numerics;
 using Tsumiki.Commons;
+using Tsumiki.Cores.UnitigBuilding;
 using Tsumiki.Models.Scaffolding;
 
 namespace Tsumiki.Utilities
@@ -143,11 +144,21 @@ namespace Tsumiki.Utilities
 
             var l_スレッド数 = Math.Max(1, p_スレッド数);
             var l_kmer数 = 0L;
-            var l_区間群 = p_正規形群.AsParallel().WithDegreeOfParallelism(l_スレッド数).SelectMany(x =>
+            List<byte[]> l_区間群;
+            if (p_集合 is TrustedKmerIndex l_索引)
             {
-                _ = Interlocked.Increment(ref l_kmer数);
-                return Get_始まる区間群(p_集合, x, p_k長);
-            }).ToList();
+                l_kmer数 = l_索引.A_信頼kmer数;
+                l_区間群 = [.. new UnitigRoster(l_索引).Get_いまの一覧().Select(static x => x.A_塩基列)];
+            }
+            else
+            {
+                l_区間群 = p_正規形群.AsParallel().WithDegreeOfParallelism(l_スレッド数).SelectMany(x =>
+                {
+                    _ = Interlocked.Increment(ref l_kmer数);
+                    return Get_始まる区間群(p_集合, x, p_k長);
+                }).ToList();
+            }
+
             var l_塩基数 = l_区間群.Sum(x => (long)x.Length);
             if (l_塩基数 > int.MaxValue / 2 || l_kmer数 * C_表の余裕 > C_表の大きさの上限)
             {
@@ -160,7 +171,18 @@ namespace Tsumiki.Utilities
                 return l_探索器;
             }
 
-            var l_残り = p_正規形群.AsParallel().WithDegreeOfParallelism(l_スレッド数).Where(x => l_探索器.Get_位置(Get_塩基列(x, p_k長)).A_区間 < 0).ToArray();
+            var l_残り = l_探索器.Get_区間に無いkmer群(p_正規形群, l_スレッド数);
+            if (p_集合 is TrustedKmerIndex)
+            {
+                l_区間群.AddRange(l_残り.SelectMany(x => Get_始まる区間群(p_集合, x, p_k長)));
+                l_探索器 = new UnitigPathFinder(p_集合, p_k長, l_区間群, l_スレッド数);
+                l_残り = l_探索器.Get_区間に無いkmer群(l_残り, l_スレッド数);
+                if (l_残り.Length == 0)
+                {
+                    return l_探索器;
+                }
+            }
+
             l_区間群.AddRange(Get_環の区間群(p_集合, l_残り, p_k長));
             return new UnitigPathFinder(p_集合, p_k長, l_区間群, l_スレッド数);
         }
@@ -247,6 +269,17 @@ namespace Tsumiki.Utilities
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// まだどの区間にも入っていない k-mer を集める
+        /// </summary>
+        /// <param name="p_正規形群">調べる k-mer の、右詰めの正規形</param>
+        /// <param name="p_スレッド数">並べるスレッド数</param>
+        /// <returns></returns>
+        private UInt128[] Get_区間に無いkmer群(IEnumerable<UInt128> p_正規形群, int p_スレッド数)
+        {
+            return [.. p_正規形群.AsParallel().WithDegreeOfParallelism(p_スレッド数).Where(x => this.Get_位置(Get_塩基列(x, this._k長)).A_区間 < 0)];
+        }
 
         /// <summary>
         /// この k-mer から始まる区間を、向きごとに求める (両端のどちらから見ても同じ区間になるので、片方だけを返す)

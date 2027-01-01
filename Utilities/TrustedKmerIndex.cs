@@ -154,6 +154,11 @@ namespace Tsumiki.Utilities
         public int A_控えkmer数 => this._控えkmer?.Count ?? 0;
 
         /// <summary>
+        /// 信頼できる k-mer の数
+        /// </summary>
+        public int A_信頼kmer数 => this._信頼kmer?.Count ?? 0;
+
+        /// <summary>
         /// カウンタのシャード数
         /// </summary>
         public int A_シャード数 => this._シャードロック?.Length ?? 0;
