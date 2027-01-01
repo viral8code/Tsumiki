@@ -1,6 +1,7 @@
 ﻿using Tsumiki.Commons;
 using Tsumiki.IO;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Models.Preprocessing;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Preprocessing
@@ -49,6 +50,16 @@ namespace Tsumiki.Cores.Preprocessing
 
         #endregion
 
+        #region 内部変数
+
+        /// <summary>
+        /// 詰めた配列を置く、スレッドごとの領域
+        /// </summary>
+        [ThreadStatic]
+        private static ulong[]? _詰めた配列;
+
+        #endregion
+
         #region 公開メソッド
 
         /// <summary>
@@ -67,6 +78,8 @@ namespace Tsumiki.Cores.Preprocessing
             var l_引き継ぎ群 = new 引き継ぎ配列[l_エントリ群.Length];
             var l_度数の明細群 = new 連続長の度数?[l_エントリ群.Length];
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_前の分 = p_検証器 is null ? null : 観測済みの並び.Get_前の分(C_持ち越し検証のr長);
+            var l_観測済み群 = new (string A_配列, ulong[] A_答え)[l_エントリ群.Length];
             var l_カバレッジ群 = SequenceKmerScanner.Get_カバレッジ列群(p_kmerインデックス, [.. l_エントリ群.Select(static x => x.A_配列)], l_スレッド数);
             _ = Parallel.For(0, l_エントリ群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
             {
@@ -74,8 +87,16 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_カバレッジ = l_カバレッジ群[i];
                 var l_継ぎ目位置 = Get_継ぎ目位置(l_配列, p_分岐の継ぎ目, p_k長);
                 l_度数の明細群[i] = l_度数 is null ? null : new 連続長の度数();
-                l_引き継ぎ群[i] = new 引き継ぎ配列(l_配列, l_カバレッジ, p_k長, A_Is確定経路: true, A_分岐の継ぎ目位置: l_継ぎ目位置, A_未観測の連続範囲: Get_未観測の連続範囲(l_配列, p_検証器, l_継ぎ目位置, p_k長, l_度数の明細群[i], l_ID.TrimStart('>'), l_カバレッジ));
+                ulong[] l_詰めた配列 = [];
+                var l_全連続 = p_検証器 is null ? [] : 観測済みの並び.Get_未観測の連続範囲(l_配列, p_検証器, l_前の分, C_持ち越し検証のr長, ref l_詰めた配列);
+                l_観測済み群[i] = (l_配列, p_検証器 is null ? [] : 観測済みの並び.Get_答え(l_配列.Length, C_持ち越し検証のr長, l_全連続));
+                l_引き継ぎ群[i] = new 引き継ぎ配列(l_配列, l_カバレッジ, p_k長, A_Is確定経路: true, A_分岐の継ぎ目位置: l_継ぎ目位置, A_未観測の連続範囲: Get_残す連続範囲(l_配列, p_検証器, l_全連続, l_継ぎ目位置, p_k長, l_度数の明細群[i], l_ID.TrimStart('>'), l_カバレッジ));
             });
+            if (p_検証器 is not null)
+            {
+                観測済みの並び.V_覚える(l_観測済み群, C_持ち越し検証のr長);
+            }
+
             foreach (var l_明細 in l_度数の明細群)
             {
                 l_度数?.V_合算(l_明細!);
@@ -137,24 +158,10 @@ namespace Tsumiki.Cores.Preprocessing
                 return null;
             }
 
-            List<(int A_開始, int A_終了)> l_全連続 = [];
-            p_検証器.V_収集_未観測の連続範囲(p_配列, 1, l_全連続);
-            List<(int A_開始, int A_終了)> l_範囲 = [];
-            foreach (var l_連続 in l_全連続)
-            {
-                if (p_度数 is not null)
-                {
-                    var (l_内側, l_外側) = Get_内外のカバレッジ(l_連続, p_カバレッジ);
-                    p_度数.V_加算(p_配列名, l_連続.A_開始, l_連続.A_終了, Is継ぎ目に掛かる(l_連続, p_継ぎ目位置, p_k長), l_内側, l_外側);
-                }
-
-                if (l_連続.A_終了 - l_連続.A_開始 + 1 >= C_未観測の連続の下限 || p_検証器.Has食い違う続き(p_配列, l_連続))
-                {
-                    l_範囲.Add(l_連続);
-                }
-            }
-
-            return l_範囲.Count > 0 ? l_範囲 : null;
+            var l_詰めた配列 = _詰めた配列 ?? [];
+            var l_全連続 = 観測済みの並び.Get_未観測の連続範囲(p_配列, p_検証器, 観測済みの並び.Get_前の分(p_検証器, C_持ち越し検証のr長), C_持ち越し検証のr長, ref l_詰めた配列);
+            _詰めた配列 = l_詰めた配列;
+            return Get_残す連続範囲(p_配列, p_検証器, l_全連続, p_継ぎ目位置, p_k長, p_度数, p_配列名, p_カバレッジ);
         }
 
         /// <summary>
@@ -315,6 +322,43 @@ namespace Tsumiki.Cores.Preprocessing
         #region 内部メソッド
 
         /// <summary>
+        /// 未観測の連続のうち、引き継がない範囲として残すものを選ぶ
+        /// </summary>
+        /// <param name="p_配列">引き継ぐ配列</param>
+        /// <param name="p_検証器">リードの r-mer、無ければ null</param>
+        /// <param name="p_全連続">未観測の連続 (長さ 1 から)</param>
+        /// <param name="p_継ぎ目位置">分岐のある継ぎ目の位置、無ければ null</param>
+        /// <param name="p_k長">継ぎ目の辺を作った k</param>
+        /// <param name="p_度数">連続の長さの度数の足し先、無ければ null</param>
+        /// <param name="p_配列名">配列の名前</param>
+        /// <param name="p_カバレッジ">窓ごとのカバレッジ、無ければ null</param>
+        /// <returns>残すものが無ければ null</returns>
+        private static List<(int A_開始, int A_終了)>? Get_残す連続範囲(string p_配列, RepeatRMerVerifier? p_検証器, IReadOnlyList<(int A_開始, int A_終了)> p_全連続, IReadOnlyList<int>? p_継ぎ目位置, int p_k長, 連続長の度数? p_度数, string p_配列名, int[]? p_カバレッジ)
+        {
+            if (p_検証器 is null)
+            {
+                return null;
+            }
+
+            List<(int A_開始, int A_終了)> l_範囲 = [];
+            foreach (var l_連続 in p_全連続)
+            {
+                if (p_度数 is not null)
+                {
+                    var (l_内側, l_外側) = Get_内外のカバレッジ(l_連続, p_カバレッジ);
+                    p_度数.V_加算(p_配列名, l_連続.A_開始, l_連続.A_終了, Is継ぎ目に掛かる(l_連続, p_継ぎ目位置, p_k長), l_内側, l_外側);
+                }
+
+                if (l_連続.A_終了 - l_連続.A_開始 + 1 >= C_未観測の連続の下限 || p_検証器.Has食い違う続き(p_配列, l_連続))
+                {
+                    l_範囲.Add(l_連続);
+                }
+            }
+
+            return l_範囲.Count > 0 ? l_範囲 : null;
+        }
+
+        /// <summary>
         /// 未観測の連続に掛かる k-mer と、その前後の k-mer のカバレッジの中央値
         /// </summary>
         /// <param name="p_連続">r-mer の窓の開始と終了</param>
@@ -351,17 +395,24 @@ namespace Tsumiki.Cores.Preprocessing
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_追加数 = 0;
             var l_開始 = 0;
-            using var l_列 = p_引き継ぎ配列.GetEnumerator();
-            List<引き継ぎ配列> l_小分け = [];
-            while (Is成功_取り出し_小分け(l_列, l_小分け, p_k長, p_小分けの窓数))
+            既知の並び? l_登録済み = null;
+            List<(string A_配列, ulong[] A_答え)> l_登録済みの配列群 = [];
+            foreach (var l_小分け in Get_小分け群(p_引き継ぎ配列, p_k長, p_小分けの窓数))
             {
+                var l_Is覚える = l_小分け[0].A_Is確定経路;
+                l_登録済み ??= l_Is覚える ? null : 既知の並び.Get_作成(l_登録済みの配列群, p_k長);
+                var l_答え群 = l_小分け.Select(x => l_Is覚える ? new ulong[既知の並び.Get_答えの語数(x.A_配列.Length)] : null).ToArray();
                 var l_終端 = l_開始 + l_小分け.Count;
                 var l_未登録群 = new List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>?[l_小分け.Count];
-                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
+                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, static () => new 引き継ぎの作業域(), (i, _, l_作業域) =>
                 {
-                    l_未登録群[i] = Get_未登録kmer(l_小分け[i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
+                    l_未登録群[i] = Get_未登録kmer(l_小分け[i], p_kmerインデックス, p_k長, p_リード長, l_作業域, l_登録済み, l_答え群[i]);
                     return l_作業域;
-                }, _ => { });
+                }, static _ => { });
+                if (l_Is覚える)
+                {
+                    l_登録済みの配列群.AddRange(l_小分け.Zip(l_答え群, static (x, y) => (x.A_配列, y!)));
+                }
 
                 foreach (var l_未登録 in l_未登録群)
                 {
@@ -387,50 +438,135 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
+        /// 集合を引く必要のある窓の範囲を返し、窓ごとの最小カバレッジを作業領域に用意する
+        /// </summary>
+        /// <param name="p_引き継ぎ">引き継ぎ配列</param>
+        /// <param name="p_k長">次の段の k</param>
+        /// <param name="p_作業域">スレッドごとの作業領域</param>
+        /// <param name="p_登録済み">先に引き継いだ配列と、その窓の k-mer が集合にあるか、無ければ null</param>
+        /// <returns>窓の始まりと終わり (終わりは含まない)</returns>
+        private static List<(int A_開始, int A_終わり)> Get_引く範囲(引き継ぎ配列 p_引き継ぎ, int p_k長, 引き継ぎの作業域 p_作業域, 既知の並び? p_登録済み)
+        {
+            List<(int A_開始, int A_終わり)> l_範囲群 = [];
+            var l_窓数 = p_引き継ぎ.A_配列.Length - p_k長 + 1;
+            if (l_窓数 <= 0)
+            {
+                return l_範囲群;
+            }
+
+            var l_開始 = 0;
+            if (p_登録済み is not null)
+            {
+                var l_詰めた配列 = p_作業域.A_詰めた配列;
+                var l_読み手 = p_登録済み.Get_読み手(p_引き継ぎ.A_配列, ref l_詰めた配列);
+                p_作業域.A_詰めた配列 = l_詰めた配列;
+                for (var l_窓 = 0; l_窓 < l_窓数;)
+                {
+                    var l_終わり = l_読み手.Get_続く窓の終わり(l_窓, out var l_Is登録済み);
+                    if (l_Is登録済み == true)
+                    {
+                        V_足す_範囲(l_範囲群, l_開始, l_窓);
+                        l_開始 = l_終わり;
+                    }
+
+                    l_窓 = l_終わり;
+                }
+            }
+
+            V_足す_範囲(l_範囲群, l_開始, l_窓数);
+            if (l_範囲群.Count > 0)
+            {
+                V_用意_最小値列(p_引き継ぎ, p_k長, l_窓数, p_作業域);
+            }
+
+            return l_範囲群;
+        }
+
+        /// <summary>
+        /// 空でなければ範囲を足す
+        /// </summary>
+        /// <param name="p_範囲群">足す先</param>
+        /// <param name="p_開始">始まり</param>
+        /// <param name="p_終わり">終わり (含まない)</param>
+        private static void V_足す_範囲(List<(int A_開始, int A_終わり)> p_範囲群, int p_開始, int p_終わり)
+        {
+            if (p_開始 < p_終わり)
+            {
+                p_範囲群.Add((p_開始, p_終わり));
+            }
+        }
+
+        /// <summary>
+        /// 窓ごとの、引き継いでよいかまで含めた最小カバレッジを求める
+        /// </summary>
+        /// <param name="p_引き継ぎ">引き継ぎ配列</param>
+        /// <param name="p_k長">次の段の k</param>
+        /// <param name="p_窓数">窓の数</param>
+        /// <param name="p_作業域">スレッドごとの作業領域</param>
+        private static void V_用意_最小値列(引き継ぎ配列 p_引き継ぎ, int p_k長, int p_窓数, 引き継ぎの作業域 p_作業域)
+        {
+            if (p_作業域.A_最小値列.Length < p_窓数)
+            {
+                p_作業域.A_最小値列 = new int[p_窓数];
+            }
+
+            if (p_作業域.A_待ち行列.Length < p_引き継ぎ.A_カバレッジ.Length)
+            {
+                p_作業域.A_待ち行列 = new int[p_引き継ぎ.A_カバレッジ.Length];
+            }
+
+            var l_最小値列 = p_作業域.A_最小値列.AsSpan(0, p_窓数);
+            V_計算_最小値列(p_引き継ぎ.A_カバレッジ, p_k長 - p_引き継ぎ.A_k長 + 1, l_最小値列, p_作業域.A_待ち行列);
+            V_設定_継ぎ目を含む窓の印(p_引き継ぎ, p_k長, l_最小値列);
+            V_除外_未観測の範囲(p_引き継ぎ, p_k長, l_最小値列);
+        }
+
+        /// <summary>
         /// 引き継ぎ配列 1 本のうち、集合に無く、与えるカバレッジが正の k-mer を配列の順に返す (k &lt;= 128)
         /// </summary>
         /// <param name="p_引き継ぎ"></param>
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
-        /// <param name="p_最小値列">窓ごとの最小カバレッジの作業領域、足りなければ確保し直す</param>
-        /// <param name="p_待ち行列">最小値を求める待ち行列の作業領域、足りなければ確保し直す</param>
+        /// <param name="p_作業域">スレッドごとの作業領域</param>
+        /// <param name="p_登録済み">先に引き継いだ配列と、その窓の k-mer が集合にあるか、無ければ null</param>
+        /// <param name="p_答え">集合にある (このあと足すものを含む) と分かった窓に印を付ける先、無ければ null</param>
         /// <returns>1 つも無ければ null</returns>
-        private static List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>? Get_未登録kmer(引き継ぎ配列 p_引き継ぎ, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, ref int[] p_最小値列, ref int[] p_待ち行列)
+        private static List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>? Get_未登録kmer(引き継ぎ配列 p_引き継ぎ, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, 引き継ぎの作業域 p_作業域, 既知の並び? p_登録済み, ulong[]? p_答え)
         {
-            if (p_引き継ぎ.A_配列.Length < p_k長)
-            {
-                return null;
-            }
-
-            var l_窓数 = p_引き継ぎ.A_配列.Length - p_k長 + 1;
-            if (p_最小値列.Length < l_窓数)
-            {
-                p_最小値列 = new int[l_窓数];
-            }
-
-            if (p_待ち行列.Length < p_引き継ぎ.A_カバレッジ.Length)
-            {
-                p_待ち行列 = new int[p_引き継ぎ.A_カバレッジ.Length];
-            }
-
-            V_計算_最小値列(p_引き継ぎ.A_カバレッジ, p_k長 - p_引き継ぎ.A_k長 + 1, p_最小値列.AsSpan(0, l_窓数), p_待ち行列);
-            V_設定_継ぎ目を含む窓の印(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
-            V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(UInt128 A_上位, UInt128 A_下位, ulong A_カバレッジ)>? l_未登録 = null;
-            var l_窓 = new RollingKmer(p_k長);
-            for (var l_配列の位置 = 0; l_配列の位置 < p_引き継ぎ.A_配列.Length; l_配列の位置++)
+            foreach (var (l_開始, l_終わり) in Get_引く範囲(p_引き継ぎ, p_k長, p_作業域, p_登録済み))
             {
-                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
+                var l_窓 = new RollingKmer(p_k長);
+                for (var l_配列の位置 = l_開始; l_配列の位置 < l_終わり + p_k長 - 1; l_配列の位置++)
                 {
-                    continue;
-                }
+                    if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
+                    {
+                        continue;
+                    }
 
-                var l_最小 = p_最小値列[l_配列の位置 - p_k長 + 1];
-                var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
-                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー.A_上位, l_キー.A_下位) > 0UL))
-                {
-                    (l_未登録 ??= []).Add((l_キー.A_上位, l_キー.A_下位, l_カバレッジ));
+                    var l_窓の開始 = l_配列の位置 - p_k長 + 1;
+                    var l_最小 = p_作業域.A_最小値列[l_窓の開始];
+                    var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
+                    if (l_カバレッジ == 0UL)
+                    {
+                        continue;
+                    }
+
+                    if (!p_kmerインデックス.Haskmer_正規形(l_キー.A_上位, l_キー.A_下位))
+                    {
+                        if (l_最小 <= 0 && p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー.A_上位, l_キー.A_下位) == 0UL)
+                        {
+                            continue;
+                        }
+
+                        (l_未登録 ??= []).Add((l_キー.A_上位, l_キー.A_下位, l_カバレッジ));
+                    }
+
+                    if (p_答え is not null)
+                    {
+                        既知の並び.V_付ける_答え(p_答え, l_窓の開始);
+                    }
                 }
             }
 
@@ -452,17 +588,24 @@ namespace Tsumiki.Cores.Preprocessing
             var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_追加数 = 0;
             var l_開始 = 0;
-            using var l_列 = p_引き継ぎ配列.GetEnumerator();
-            List<引き継ぎ配列> l_小分け = [];
-            while (Is成功_取り出し_小分け(l_列, l_小分け, p_k長, p_小分けの窓数))
+            既知の並び? l_登録済み = null;
+            List<(string A_配列, ulong[] A_答え)> l_登録済みの配列群 = [];
+            foreach (var l_小分け in Get_小分け群(p_引き継ぎ配列, p_k長, p_小分けの窓数))
             {
+                var l_Is覚える = l_小分け[0].A_Is確定経路;
+                l_登録済み ??= l_Is覚える ? null : 既知の並び.Get_作成(l_登録済みの配列群, p_k長);
+                var l_答え群 = l_小分け.Select(x => l_Is覚える ? new ulong[既知の並び.Get_答えの語数(x.A_配列.Length)] : null).ToArray();
                 var l_終端 = l_開始 + l_小分け.Count;
                 var l_未登録群 = new List<(KmerKey A_キー, ulong A_カバレッジ)>?[l_小分け.Count];
-                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, () => (A_最小値列: Array.Empty<int>(), A_待ち行列: Array.Empty<int>()), (i, _, l_作業域) =>
+                _ = Parallel.For(0, l_未登録群.Length, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, static () => new 引き継ぎの作業域(), (i, _, l_作業域) =>
                 {
-                    l_未登録群[i] = Get_未登録kmer_塩基列(l_小分け[i], p_kmerインデックス, p_k長, p_リード長, ref l_作業域.A_最小値列, ref l_作業域.A_待ち行列);
+                    l_未登録群[i] = Get_未登録kmer_塩基列(l_小分け[i], p_kmerインデックス, p_k長, p_リード長, l_作業域, l_登録済み, l_答え群[i]);
                     return l_作業域;
-                }, _ => { });
+                }, static _ => { });
+                if (l_Is覚える)
+                {
+                    l_登録済みの配列群.AddRange(l_小分け.Zip(l_答え群, static (x, y) => (x.A_配列, y!)));
+                }
 
                 foreach (var l_未登録 in l_未登録群)
                 {
@@ -488,24 +631,33 @@ namespace Tsumiki.Cores.Preprocessing
         }
 
         /// <summary>
-        /// 列の続きから、窓の数の計が上限に届くまでの配列を取り出す (最低 1 本)
+        /// 引き継ぎ配列の列を、窓の数が上限を越えるまでの小分けにして順に返す (確定した経路とそれ以外は分ける)
         /// </summary>
-        /// <param name="p_列"></param>
-        /// <param name="p_小分け">取り出した配列を入れ直す一覧</param>
-        /// <param name="p_k長"></param>
-        /// <param name="p_小分けの窓数">窓の数の上限</param>
-        /// <returns>1 本以上取り出せたら true</returns>
-        private static bool Is成功_取り出し_小分け(IEnumerator<引き継ぎ配列> p_列, List<引き継ぎ配列> p_小分け, int p_k長, int p_小分けの窓数)
+        /// <param name="p_引き継ぎ配列">引き継ぎ配列の列</param>
+        /// <param name="p_k長">次の段の k</param>
+        /// <param name="p_小分けの窓数">窓の数の上限 (1 本で越えればその 1 本だけ)</param>
+        /// <returns>小分け</returns>
+        private static IEnumerable<List<引き継ぎ配列>> Get_小分け群(IEnumerable<引き継ぎ配列> p_引き継ぎ配列, int p_k長, int p_小分けの窓数)
         {
-            p_小分け.Clear();
+            List<引き継ぎ配列> l_小分け = [];
             var l_窓数 = 0L;
-            while (l_窓数 < p_小分けの窓数 && p_列.MoveNext())
+            foreach (var l_引き継ぎ in p_引き継ぎ配列)
             {
-                p_小分け.Add(p_列.Current);
-                l_窓数 += Math.Max(0, p_列.Current.A_配列.Length - p_k長 + 1);
+                if (l_小分け.Count > 0 && (l_窓数 >= p_小分けの窓数 || l_小分け[0].A_Is確定経路 != l_引き継ぎ.A_Is確定経路))
+                {
+                    yield return l_小分け;
+                    l_小分け = [];
+                    l_窓数 = 0L;
+                }
+
+                l_小分け.Add(l_引き継ぎ);
+                l_窓数 += Math.Max(0, l_引き継ぎ.A_配列.Length - p_k長 + 1);
             }
 
-            return p_小分け.Count > 0;
+            if (l_小分け.Count > 0)
+            {
+                yield return l_小分け;
+            }
         }
 
         /// <summary>
@@ -529,44 +681,45 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_kmerインデックス"></param>
         /// <param name="p_k長"></param>
         /// <param name="p_リード長"></param>
-        /// <param name="p_最小値列">窓ごとの最小カバレッジの作業領域、足りなければ確保し直す</param>
-        /// <param name="p_待ち行列">最小値を求める待ち行列の作業領域、足りなければ確保し直す</param>
+        /// <param name="p_作業域">スレッドごとの作業領域</param>
+        /// <param name="p_登録済み">先に引き継いだ配列と、その窓の k-mer が集合にあるか、無ければ null</param>
+        /// <param name="p_答え">集合にある (このあと足すものを含む) と分かった窓に印を付ける先、無ければ null</param>
         /// <returns>1 つも無ければ null</returns>
-        private static List<(KmerKey A_キー, ulong A_カバレッジ)>? Get_未登録kmer_塩基列(引き継ぎ配列 p_引き継ぎ, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, ref int[] p_最小値列, ref int[] p_待ち行列)
+        private static List<(KmerKey A_キー, ulong A_カバレッジ)>? Get_未登録kmer_塩基列(引き継ぎ配列 p_引き継ぎ, TrustedKmerIndex p_kmerインデックス, int p_k長, int? p_リード長, 引き継ぎの作業域 p_作業域, 既知の並び? p_登録済み, ulong[]? p_答え)
         {
-            if (p_引き継ぎ.A_配列.Length < p_k長)
-            {
-                return null;
-            }
-
-            var l_窓数 = p_引き継ぎ.A_配列.Length - p_k長 + 1;
-            if (p_最小値列.Length < l_窓数)
-            {
-                p_最小値列 = new int[l_窓数];
-            }
-
-            if (p_待ち行列.Length < p_引き継ぎ.A_カバレッジ.Length)
-            {
-                p_待ち行列 = new int[p_引き継ぎ.A_カバレッジ.Length];
-            }
-
-            V_計算_最小値列(p_引き継ぎ.A_カバレッジ, p_k長 - p_引き継ぎ.A_k長 + 1, p_最小値列.AsSpan(0, l_窓数), p_待ち行列);
-            V_設定_継ぎ目を含む窓の印(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
-            V_除外_未観測の範囲(p_引き継ぎ, p_k長, p_最小値列.AsSpan(0, l_窓数));
             List<(KmerKey A_キー, ulong A_カバレッジ)>? l_未登録 = null;
-            var l_窓 = new WideRollingKmer(p_k長);
-            for (var l_配列の位置 = 0; l_配列の位置 < p_引き継ぎ.A_配列.Length; l_配列の位置++)
+            foreach (var (l_開始, l_終わり) in Get_引く範囲(p_引き継ぎ, p_k長, p_作業域, p_登録済み))
             {
-                if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
+                var l_窓 = new WideRollingKmer(p_k長);
+                for (var l_配列の位置 = l_開始; l_配列の位置 < l_終わり + p_k長 - 1; l_配列の位置++)
                 {
-                    continue;
-                }
+                    if (!l_窓.Is成功_追加(p_引き継ぎ.A_配列[l_配列の位置], out var l_キー))
+                    {
+                        continue;
+                    }
 
-                var l_最小 = p_最小値列[l_配列の位置 - p_k長 + 1];
-                var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
-                if (l_カバレッジ > 0UL && !p_kmerインデックス.Haskmer_正規形(l_キー) && (l_最小 > 0 || p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー) > 0UL))
-                {
-                    (l_未登録 ??= []).Add((l_キー.Get_複製(), l_カバレッジ));
+                    var l_窓の開始 = l_配列の位置 - p_k長 + 1;
+                    var l_最小 = p_作業域.A_最小値列[l_窓の開始];
+                    var l_カバレッジ = Get_換算カバレッジ(Math.Abs(l_最小), p_引き継ぎ.A_k長, p_k長, p_リード長);
+                    if (l_カバレッジ == 0UL)
+                    {
+                        continue;
+                    }
+
+                    if (!p_kmerインデックス.Haskmer_正規形(l_キー))
+                    {
+                        if (l_最小 <= 0 && p_kmerインデックス.Get_控えカバレッジ_正規形(l_キー) == 0UL)
+                        {
+                            continue;
+                        }
+
+                        (l_未登録 ??= []).Add((l_キー.Get_複製(), l_カバレッジ));
+                    }
+
+                    if (p_答え is not null)
+                    {
+                        既知の並び.V_付ける_答え(p_答え, l_窓の開始);
+                    }
                 }
             }
 
