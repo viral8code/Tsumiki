@@ -79,6 +79,22 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 出現回数の値の上位に、配列に出た数を 1 足す
+        /// </summary>
+        /// <param name="p_番号">件の番号、集合に無ければ 信頼kmer表.C_無し</param>
+        /// <returns>集合に無ければ false</returns>
+        public bool Is成功_足す_配列の数(int p_番号)
+        {
+            if (p_番号 == 信頼kmer表.C_無し)
+            {
+                return false;
+            }
+
+            _ = Interlocked.Add(ref this._信頼kmer!.Get_値の参照(p_番号), 1UL << C_配列の数の桁);
+            return true;
+        }
+
+        /// <summary>
         /// すべての k-mer の、配列に出た数を 0 に戻す (数えた配列を辿らずに、値を並んだ順に直す)
         /// </summary>
         /// <param name="p_スレッド数">並列度</param>
@@ -225,22 +241,6 @@ namespace Tsumiki.Utilities
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// 出現回数の値の上位に、配列に出た数を 1 足す
-        /// </summary>
-        /// <param name="p_番号">件の番号、集合に無ければ 信頼kmer表.C_無し</param>
-        /// <returns>集合に無ければ false</returns>
-        private bool Is成功_足す_配列の数(int p_番号)
-        {
-            if (p_番号 == 信頼kmer表.C_無し)
-            {
-                return false;
-            }
-
-            _ = Interlocked.Add(ref this._信頼kmer!.Get_値の参照(p_番号), 1UL << C_配列の数の桁);
-            return true;
-        }
 
         /// <summary>
         /// 出現回数の値の上位の、配列に出た数を 0 に戻す
