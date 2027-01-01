@@ -57,7 +57,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_リード長">代表リード長</param>
         /// <returns>u の末尾から削る長さ、間に入れる配列、x の先頭から削る長さ、左右の錨の位置。繋がなければ null</returns>
-        public static (int A_u側, string A_埋める配列, int A_x側, int A_左の錨, int A_右の錨)? Get_繋ぐ形(string p_u文字列, string p_x文字列, Dictionary<ulong, long> p_錨表, OtherKAnchorIndex p_ほかのk, ReadMinimizerIndex p_索引, int p_リード長)
+        public static (int A_u側, string A_埋める配列, int A_x側, int A_左の錨, int A_右の錨)? Get_繋ぐ形(string p_u文字列, string p_x文字列, UniqueAnchorTable p_錨表, OtherKAnchorIndex p_ほかのk, ReadMinimizerIndex p_索引, int p_リード長)
         {
             var l_窓長 = Math.Max(ReadMinimizerIndex.C_最短の問い合わせ長, p_リード長 * C_確かめる窓の分子 / C_確かめる窓の分母);
             var l_左群 = Get_錨の位置群(p_u文字列, p_錨表, true).Where(x => p_ほかのk.Isある(p_u文字列.Substring(x, OtherKRepeatReplacer.C_錨長)));
@@ -111,7 +111,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_錨表">アセンブリの一意な錨の表</param>
         /// <param name="p_Is末尾">末尾から探すなら真、先頭から探すなら偽</param>
         /// <returns>錨の始まりの位置 (配列の中の位置)</returns>
-        internal static List<int> Get_錨の位置群(string p_配列, Dictionary<ulong, long> p_錨表, bool p_Is末尾)
+        internal static List<int> Get_錨の位置群(string p_配列, UniqueAnchorTable p_錨表, bool p_Is末尾)
         {
             var l_始め = p_Is末尾 ? Math.Max(0, p_配列.Length - C_錨を探す長さ) : 0;
             var l_範囲 = p_配列.Substring(l_始め, Math.Min(C_錨を探す長さ, p_配列.Length));

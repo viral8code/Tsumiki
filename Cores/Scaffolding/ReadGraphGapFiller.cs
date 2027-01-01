@@ -131,7 +131,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_k長群">試す k-mer の長さ (試す順)</param>
         /// <returns>埋めた後の配列、埋めた N の列の番号、この配列の統計、溜めたログ</returns>
-        private static (string A_配列, HashSet<int> A_埋めた番号, リードの道で埋めた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ) Get_配列1本を埋めた結果(string p_ID, string p_配列, Dictionary<ulong, long> p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int[] p_k長群)
+        private static (string A_配列, HashSet<int> A_埋めた番号, リードの道で埋めた統計 A_統計, List<(メッセージID A_ID, object?[] A_引数)> A_ログ) Get_配列1本を埋めた結果(string p_ID, string p_配列, UniqueAnchorTable p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int[] p_k長群)
         {
             var l_理由ごとの数 = new int[Enum.GetValues<リードの道で埋めない理由>().Length];
             int l_対象数 = 0, l_埋めた数 = 0, l_畳んだ数 = 0, l_小さいkで埋めた数 = 0, l_窓で選んだ数 = 0;
@@ -207,7 +207,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_リード長">代表リード長</param>
         /// <param name="p_k長群">試す k-mer の長さ (試す順)</param>
         /// <returns>埋める形 (埋めなければ null)、使ったか最後に試した k、埋めなかった理由 (埋めるときは既定値)、その k で道を窓で比べた結果 (比べなければ null)</returns>
-        private static ((int A_左の削り, string A_道, int A_右の削り)? A_形, int A_k長, リードの道で埋めない理由 A_理由, 窓で道を選んだ記録? A_窓) Get_kを下げて埋める形(string p_左, string p_右, Dictionary<ulong, long> p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int[] p_k長群)
+        private static ((int A_左の削り, string A_道, int A_右の削り)? A_形, int A_k長, リードの道で埋めない理由 A_理由, 窓で道を選んだ記録? A_窓) Get_kを下げて埋める形(string p_左, string p_右, UniqueAnchorTable p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int[] p_k長群)
         {
             var l_理由 = default(リードの道で埋めない理由);
             foreach (var l_k長 in p_k長群)
@@ -237,7 +237,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_理由">埋めなかった理由 (形を返すときは既定値)</param>
         /// <param name="p_窓">道を窓で比べた結果 (比べなければ null)</param>
         /// <returns>左の片の末尾から削る長さ、道 (始まりの k-mer から終わりの k-mer まで)、右の片の先頭から削る長さ。埋めなければ null</returns>
-        internal static (int A_左の削り, string A_道, int A_右の削り)? Get_埋める形(string p_左, string p_右, Dictionary<ulong, long> p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int p_k長, out リードの道で埋めない理由 p_理由, out 窓で道を選んだ記録? p_窓)
+        internal static (int A_左の削り, string A_道, int A_右の削り)? Get_埋める形(string p_左, string p_右, UniqueAnchorTable p_錨表, ReadMinimizerIndex p_索引, int p_リード長, int p_k長, out リードの道で埋めない理由 p_理由, out 窓で道を選んだ記録? p_窓)
         {
             p_理由 = default;
             p_窓 = null;
@@ -311,7 +311,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_索引">リードの索引</param>
         /// <param name="p_リード長">代表リード長</param>
         /// <returns>確かめられれば真</returns>
-        private static bool Is畳んだ形がリードにある(string p_左, string p_道, string p_右, int p_k長, Dictionary<ulong, long> p_錨表, ReadMinimizerIndex p_索引, int p_リード長)
+        private static bool Is畳んだ形がリードにある(string p_左, string p_道, string p_右, int p_k長, UniqueAnchorTable p_錨表, ReadMinimizerIndex p_索引, int p_リード長)
         {
             var l_重なり = (2 * p_k長) - p_道.Length;
             var l_錨長 = OtherKRepeatReplacer.C_錨長;

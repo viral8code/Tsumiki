@@ -67,7 +67,7 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 錨の表で、2 回以上出る k-mer の印
         /// </summary>
-        private const long C_一意でない = -1L;
+        internal const long C_一意でない = -1L;
 
         /// <summary>
         /// 差し替えなかった所のログで、窓で比べなかったか、どの形も選ばなかったときの選んだ番号
@@ -202,19 +202,9 @@ namespace Tsumiki.Cores.Scaffolding
         /// </summary>
         /// <param name="p_配列群">配列の ID と配列</param>
         /// <returns>正準形から場所への表</returns>
-        internal static Dictionary<ulong, long> Get_一意な錨の表(IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
+        internal static UniqueAnchorTable Get_一意な錨の表(IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
         {
-            var l_表 = new Dictionary<ulong, long>(p_配列群.Sum(static x => x.A_配列.Length));
-            for (var l_番号 = 0; l_番号 < p_配列群.Count; l_番号++)
-            {
-                foreach (var (l_位置, l_正準, l_順向き) in Get_錨群(p_配列群[l_番号].A_配列))
-                {
-                    ref var l_場所 = ref CollectionsMarshal.GetValueRefOrAddDefault(l_表, l_正準, out var l_Isある);
-                    l_場所 = l_Isある ? C_一意でない : ((long)l_番号 << 32) | ((long)l_位置 << 1) | (l_順向き ? 1L : 0L);
-                }
-            }
-
-            return l_表;
+            return new UniqueAnchorTable(p_配列群);
         }
 
         /// <summary>
@@ -254,58 +244,222 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_錨表">最終配列の一意な錨の表</param>
         /// <param name="p_配列群">最終配列の ID と配列</param>
         /// <param name="p_食い違い群">食い違いを足す先 (配列番号、最終配列での始めと終わり、差し替える配列)</param>
-        private static void V_集める_食い違い(string p_ほかの配列, Dictionary<ulong, long> p_錨表, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
+        internal static void V_集める_食い違い(string p_ほかの配列, UniqueAnchorTable p_錨表, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
         {
-            List<(int A_位置, ulong A_正準, bool A_順向き, long A_場所)> l_当たり = [];
-            foreach (var (l_位置, l_正準, l_順向き) in Get_錨群(p_ほかの配列))
-            {
-                if (p_錨表.TryGetValue(l_正準, out var l_場所) && l_場所 != C_一意でない)
-                {
-                    l_当たり.Add((l_位置, l_正準, l_順向き, l_場所));
-                }
-            }
-
-            var l_数 = l_当たり.CountBy(static x => x.A_正準).ToDictionary();
-            var l_一意 = l_当たり.Where(x => l_数[x.A_正準] == 1).ToList();
-            var l_同じ向き = l_一意.Where(static x => x.A_順向き == ((x.A_場所 & 1L) == 1L)).Select(static x => (A_q: x.A_位置, A_配列番号: (int)(x.A_場所 >> 32), A_t: (int)((x.A_場所 >> 1) & int.MaxValue))).ToList();
+            var (l_同じ向き, l_逆の向き) = Get_錨の連なり群(p_ほかの配列, p_錨表, p_配列群);
+            V_除く_繰り返す錨(ref l_同じ向き, ref l_逆の向き);
             foreach (var l_並び in l_同じ向き.GroupBy(static x => x.A_配列番号))
             {
-                V_集める_並びの食い違い([.. l_並び], p_ほかの配列, p_配列群, p_食い違い群);
+                V_集める_並びの食い違い([.. l_並び], (x, y) => p_ほかの配列.Substring(x, y), p_配列群, p_食い違い群);
             }
 
-            var l_逆の向き = l_一意.Where(static x => x.A_順向き != ((x.A_場所 & 1L) == 1L)).Select(x => (A_q: p_ほかの配列.Length - C_錨長 - x.A_位置, A_配列番号: (int)(x.A_場所 >> 32), A_t: (int)((x.A_場所 >> 1) & int.MaxValue))).Reverse().ToList();
-            if (l_逆の向き.Count < 2)
-            {
-                return;
-            }
-
-            var l_逆相補 = Util.V_逆相補_曖昧塩基あり(p_ほかの配列);
             foreach (var l_並び in l_逆の向き.GroupBy(static x => x.A_配列番号))
             {
-                V_集める_並びの食い違い([.. l_並び], l_逆相補, p_配列群, p_食い違い群);
+                V_集める_並びの食い違い([.. l_並び], (x, y) => Util.V_逆相補_曖昧塩基あり(p_ほかの配列.Substring(p_ほかの配列.Length - x - y, y)), p_配列群, p_食い違い群);
             }
         }
 
         /// <summary>
-        /// ほかの k の配列 (最終配列と同じ向き) の上で前から並べた錨で、隣り合う 2 つが最終配列の同じ配列に同じ順で並ぶのに、間の長さが違う所を集める<br/>
+        /// ほかの k の配列の錨を前から引き、最終配列で 1 回だけ出る錨が両方の配列で 1 塩基ずつ並んで続く所を、連なりとして集める<br/>
+        /// 1 つ当たったあとは、両方の配列の文字が一致する間、表を引かずに印だけを見て進む (続く錨は同じ k-mer なので、引いた答えと同じ)
+        /// </summary>
+        /// <param name="p_ほかの配列">ほかの k の配列</param>
+        /// <param name="p_錨表">最終配列の一意な錨の表</param>
+        /// <param name="p_配列群">最終配列の ID と配列</param>
+        /// <returns>同じ向きの連なりと、ほかの k の配列を逆相補にしたときの位置にそろえた逆の向きの連なり (どちらもほかの k の配列の上で前から)</returns>
+        private static (List<錨の連なり> A_同じ向き, List<錨の連なり> A_逆の向き) Get_錨の連なり群(string p_ほかの配列, UniqueAnchorTable p_錨表, IReadOnlyList<(string A_ID, string A_配列)> p_配列群)
+        {
+            List<錨の連なり> l_同じ向き = [];
+            List<錨の連なり> l_逆の向き = [];
+            var l_順 = 0UL;
+            var l_逆 = 0UL;
+            var l_連続 = 0;
+            var l_引いた最後 = -1;
+            for (var l_配列の位置 = 0; l_配列の位置 < p_ほかの配列.Length; l_配列の位置++)
+            {
+                var l_値 = ReadEndJoiner.Get_塩基値(p_ほかの配列[l_配列の位置]);
+                if (l_値 < 0)
+                {
+                    l_連続 = 0;
+                    continue;
+                }
+
+                l_順 = ((l_順 << 2) | (uint)l_値) & C_錨のマスク;
+                l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_値) << (2 * (C_錨長 - 1)));
+                l_連続++;
+                var l_始め = l_配列の位置 - C_錨長 + 1;
+                if (l_連続 < C_錨長 || l_始め <= l_引いた最後 || !p_錨表.TryGetValue(Math.Min(l_順, l_逆), out var l_場所) || l_場所 == C_一意でない)
+                {
+                    continue;
+                }
+
+                var l_配列番号 = (int)(l_場所 >> 32);
+                var l_最終の位置 = (int)((l_場所 >> 1) & int.MaxValue);
+                var l_Is同じ向き = l_順 < l_逆 == ((l_場所 & 1L) == 1L);
+                var l_最終配列 = p_配列群[l_配列番号].A_配列;
+                var l_続く長さ = l_Is同じ向き
+                    ? p_ほかの配列.AsSpan(l_配列の位置 + 1).CommonPrefixLength(l_最終配列.AsSpan(l_最終の位置 + C_錨長))
+                    : Get_逆向きに続く長さ(p_ほかの配列.AsSpan(l_配列の位置 + 1), l_最終配列.AsSpan(0, l_最終の位置));
+                V_足す_連なり(l_Is同じ向き ? l_同じ向き : l_逆の向き, p_錨表, l_配列番号, l_最終の位置, l_続く長さ + 1, l_Is同じ向き, l_Is同じ向き ? l_始め : p_ほかの配列.Length - C_錨長 - l_始め);
+                l_引いた最後 = l_始め + l_続く長さ;
+                if (l_続く長さ >= C_錨長)
+                {
+                    l_配列の位置 = l_引いた最後;
+                    l_連続 = 0;
+                }
+            }
+
+            l_逆の向き.Reverse();
+            return (l_同じ向き, l_逆の向き);
+        }
+
+        /// <summary>
+        /// 前へ読む配列と、後ろから読んで相補にした配列が、頭から一致する長さ
+        /// </summary>
+        /// <param name="p_前へ">前へ読む配列</param>
+        /// <param name="p_後ろから">末尾から前へ、相補にして読む配列</param>
+        /// <returns>A・C・G・T だけで一致する長さ</returns>
+        private static int Get_逆向きに続く長さ(ReadOnlySpan<char> p_前へ, ReadOnlySpan<char> p_後ろから)
+        {
+            var l_上限 = Math.Min(p_前へ.Length, p_後ろから.Length);
+            var l_長さ = 0;
+            while (l_長さ < l_上限 && ReadEndJoiner.Get_塩基値(p_前へ[l_長さ]) is var l_値 and >= 0 && ReadEndJoiner.Get_塩基値(p_後ろから[^(l_長さ + 1)]) == 3 - l_値)
+            {
+                l_長さ++;
+            }
+
+            return l_長さ;
+        }
+
+        /// <summary>
+        /// 両方の配列で並んで続く錨を、最終配列で 1 回だけ出るものが続く所ごとに分けて足す
+        /// </summary>
+        /// <param name="p_連なり群">足す先</param>
+        /// <param name="p_錨表">最終配列の一意な錨の表</param>
+        /// <param name="p_配列番号">最終配列の番号</param>
+        /// <param name="p_最終の位置">最初の錨の、最終配列での位置</param>
+        /// <param name="p_錨の数">並んで続く錨の数</param>
+        /// <param name="p_Is同じ向き">最終配列の上で後ろへ進むか (偽なら前へ進む)</param>
+        /// <param name="p_向きの位置">最初の錨の、最終配列と同じ向きにしたほかの k の配列での位置</param>
+        private static void V_足す_連なり(List<錨の連なり> p_連なり群, UniqueAnchorTable p_錨表, int p_配列番号, int p_最終の位置, int p_錨の数, bool p_Is同じ向き, int p_向きの位置)
+        {
+            var l_向き = p_Is同じ向き ? 1 : -1;
+            var l_番号 = 0;
+            while (l_番号 < p_錨の数)
+            {
+                if (!p_錨表.Is一意(p_配列番号, p_最終の位置 + (l_向き * l_番号)))
+                {
+                    l_番号++;
+                    continue;
+                }
+
+                var l_次 = l_番号 + 1;
+                while (l_次 < p_錨の数 && p_錨表.Is一意(p_配列番号, p_最終の位置 + (l_向き * l_次)))
+                {
+                    l_次++;
+                }
+
+                var l_前の端 = p_Is同じ向き ? l_番号 : l_次 - 1;
+                p_連なり群.Add(new 錨の連なり(p_向きの位置 + (l_向き * l_前の端), p_配列番号, p_最終の位置 + (l_向き * l_前の端), l_次 - l_番号));
+                l_番号 = l_次;
+            }
+        }
+
+        /// <summary>
+        /// ほかの k の配列の中で 2 回以上出る錨 (最終配列の同じ錨に当たるものが 2 つ以上ある所) を、どの連なりからも除く
+        /// </summary>
+        /// <param name="p_同じ向き">同じ向きの連なり (除いたあとに替える)</param>
+        /// <param name="p_逆の向き">逆の向きの連なり (除いたあとに替える)</param>
+        private static void V_除く_繰り返す錨(ref List<錨の連なり> p_同じ向き, ref List<錨の連なり> p_逆の向き)
+        {
+            List<(int A_配列番号, int A_始め, int A_終わり)> l_繰り返し群 = [];
+            var (l_前の番号, l_届いた所) = (-1, 0);
+            foreach (var l_連なり in p_同じ向き.Concat(p_逆の向き).OrderBy(static x => x.A_配列番号).ThenBy(static x => x.A_最終の位置))
+            {
+                var l_終わり = l_連なり.A_最終の位置 + l_連なり.A_数;
+                if (l_連なり.A_配列番号 == l_前の番号 && l_連なり.A_最終の位置 < l_届いた所)
+                {
+                    l_繰り返し群.Add((l_連なり.A_配列番号, l_連なり.A_最終の位置, Math.Min(l_終わり, l_届いた所)));
+                }
+
+                l_届いた所 = l_連なり.A_配列番号 == l_前の番号 ? Math.Max(l_届いた所, l_終わり) : l_終わり;
+                l_前の番号 = l_連なり.A_配列番号;
+            }
+
+            if (l_繰り返し群.Count == 0)
+            {
+                return;
+            }
+
+            var l_配列ごと = l_繰り返し群.ToLookup(static x => x.A_配列番号, static x => (x.A_始め, x.A_終わり));
+            p_同じ向き = [.. p_同じ向き.SelectMany(x => Get_除いた連なり群(x, l_配列ごと[x.A_配列番号]))];
+            p_逆の向き = [.. p_逆の向き.SelectMany(x => Get_除いた連なり群(x, l_配列ごと[x.A_配列番号]))];
+        }
+
+        /// <summary>
+        /// 連なりから、繰り返す錨の範囲を除いた残り
+        /// </summary>
+        /// <param name="p_連なり">連なり</param>
+        /// <param name="p_繰り返し群">同じ最終配列の、繰り返す錨の範囲 (始めの順、重なってよい)</param>
+        /// <returns>残った連なり (前から)</returns>
+        private static IEnumerable<錨の連なり> Get_除いた連なり群(錨の連なり p_連なり, IEnumerable<(int A_始め, int A_終わり)> p_繰り返し群)
+        {
+            var l_始め = p_連なり.A_最終の位置;
+            var l_終わり = l_始め + p_連なり.A_数;
+            foreach (var (l_除く始め, l_除く終わり) in p_繰り返し群)
+            {
+                if (l_除く終わり <= l_始め || l_除く始め >= l_終わり)
+                {
+                    continue;
+                }
+
+                if (l_除く始め > l_始め)
+                {
+                    yield return Get_一部(p_連なり, l_始め, l_除く始め);
+                }
+
+                l_始め = l_除く終わり;
+            }
+
+            if (l_始め < l_終わり)
+            {
+                yield return Get_一部(p_連なり, l_始め, l_終わり);
+            }
+        }
+
+        /// <summary>
+        /// 連なりのうち、最終配列の上の範囲に始まりが入る錨だけの連なり
+        /// </summary>
+        /// <param name="p_連なり">連なり</param>
+        /// <param name="p_始め">最終配列の上の始め</param>
+        /// <param name="p_終わり">最終配列の上の終わり (含まない)</param>
+        /// <returns>範囲の中の連なり</returns>
+        private static 錨の連なり Get_一部(錨の連なり p_連なり, int p_始め, int p_終わり)
+        {
+            return new 錨の連なり(p_連なり.A_位置 + p_始め - p_連なり.A_最終の位置, p_連なり.A_配列番号, p_始め, p_終わり - p_始め);
+        }
+
+        /// <summary>
+        /// ほかの k の配列 (最終配列と同じ向き) の上で前から並べた錨で、隣り合う 2 つが最終配列の同じ配列に同じ順で並ぶのに、間の長さが違う所を集める (連なりの中の隣どうしは違わないので、連なりの境だけを見る)<br/>
         /// 食い違いどうしの間の錨の並びが C_まとめる間の上限 以下なら、1 つの区間にまとめる<br/>
         /// 区間の長さがどちらも C_区間の長さの上限 以下で、長さの差が C_長さの差の下限 以上、最終配列の側に N が無く、ほかの k の側が A・C・G・T だけのものを足す
         /// </summary>
-        /// <param name="p_並び">錨の並び (ほかの k の配列での位置、最終配列の配列番号と位置)</param>
-        /// <param name="p_向きの配列">最終配列と同じ向きにしたほかの k の配列</param>
+        /// <param name="p_並び">錨の連なりの並び (最終配列の同じ配列のもの)</param>
+        /// <param name="p_切り出し">最終配列と同じ向きにしたほかの k の配列から、位置と長さで切り出す関数</param>
         /// <param name="p_配列群">最終配列の ID と配列</param>
         /// <param name="p_食い違い群">食い違いを足す先</param>
-        private static void V_集める_並びの食い違い(List<(int A_q, int A_配列番号, int A_t)> p_並び, string p_向きの配列, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
+        private static void V_集める_並びの食い違い(List<錨の連なり> p_並び, Func<int, int, string> p_切り出し, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
         {
-            var l_組の始め = -1;
-            var l_組の終わり = -1;
+            ((int A_q, int A_t) A_前, (int A_q, int A_t) A_後)? l_組 = null;
             for (var l_並びの番号 = 0; l_並びの番号 + 1 < p_並び.Count; l_並びの番号++)
             {
-                var (l_前, l_後) = (p_並び[l_並びの番号], p_並び[l_並びの番号 + 1]);
-                if (l_前.A_配列番号 != l_後.A_配列番号 || l_後.A_t <= l_前.A_t || l_後.A_q - l_前.A_q > C_区間の長さの上限 || l_後.A_t - l_前.A_t > C_区間の長さの上限)
+                var l_連なり = p_並び[l_並びの番号];
+                var l_前 = (A_q: l_連なり.A_位置 + l_連なり.A_数 - 1, A_t: l_連なり.A_最終の位置 + l_連なり.A_数 - 1);
+                var l_後 = (A_q: p_並び[l_並びの番号 + 1].A_位置, A_t: p_並び[l_並びの番号 + 1].A_最終の位置);
+                if (l_後.A_t <= l_前.A_t || l_後.A_q - l_前.A_q > C_区間の長さの上限 || l_後.A_t - l_前.A_t > C_区間の長さの上限)
                 {
-                    V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);
-                    l_組の始め = -1;
+                    V_足す_食い違い(l_組, l_連なり.A_配列番号, p_切り出し, p_配列群, p_食い違い群);
+                    l_組 = null;
                     continue;
                 }
 
@@ -314,51 +468,49 @@ namespace Tsumiki.Cores.Scaffolding
                     continue;
                 }
 
-                if (l_組の始め >= 0 && l_前.A_q - p_並び[l_組の終わり + 1].A_q <= C_まとめる間の上限)
+                if (l_組 is { } l_今の組 && l_前.A_q - l_今の組.A_後.A_q <= C_まとめる間の上限)
                 {
-                    l_組の終わり = l_並びの番号;
+                    l_組 = (l_今の組.A_前, l_後);
                     continue;
                 }
 
-                V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);
-                (l_組の始め, l_組の終わり) = (l_並びの番号, l_並びの番号);
+                V_足す_食い違い(l_組, l_連なり.A_配列番号, p_切り出し, p_配列群, p_食い違い群);
+                l_組 = (l_前, l_後);
             }
 
-            V_足す_食い違い(p_並び, l_組の始め, l_組の終わり, p_向きの配列, p_配列群, p_食い違い群);
+            V_足す_食い違い(l_組, p_並び[0].A_配列番号, p_切り出し, p_配列群, p_食い違い群);
         }
 
         /// <summary>
-        /// 錨の並びの l_組の始め 番目から l_組の終わり + 1 番目の錨までを 1 つの食い違いの区間にして、条件を満たせば足す<br/>
+        /// 始めの錨から終わりの錨までを 1 つの食い違いの区間にして、条件を満たせば足す<br/>
         /// 区間は、始めの錨の始まりから終わりの錨の始まりまで (終わりの錨は含まない)
         /// </summary>
-        /// <param name="p_並び">錨の並び</param>
-        /// <param name="p_組の始め">区間の始めの錨の番号 (負なら何もしない)</param>
-        /// <param name="p_組の終わり">区間の終わりの錨の 1 つ前の番号</param>
-        /// <param name="p_向きの配列">最終配列と同じ向きにしたほかの k の配列</param>
+        /// <param name="p_組">区間の始めと終わりの錨 (ほかの k の配列での位置と最終配列での位置)、無ければ何もしない</param>
+        /// <param name="p_配列番号">最終配列の番号</param>
+        /// <param name="p_切り出し">最終配列と同じ向きにしたほかの k の配列から、位置と長さで切り出す関数</param>
         /// <param name="p_配列群">最終配列の ID と配列</param>
         /// <param name="p_食い違い群">食い違いを足す先</param>
-        private static void V_足す_食い違い(List<(int A_q, int A_配列番号, int A_t)> p_並び, int p_組の始め, int p_組の終わり, string p_向きの配列, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
+        private static void V_足す_食い違い(((int A_q, int A_t) A_前, (int A_q, int A_t) A_後)? p_組, int p_配列番号, Func<int, int, string> p_切り出し, IReadOnlyList<(string A_ID, string A_配列)> p_配列群, List<(int A_配列番号, int A_始め, int A_終わり, string A_差し替える配列)> p_食い違い群)
         {
-            if (p_組の始め < 0)
+            if (p_組 is not { } l_組)
             {
                 return;
             }
 
-            var (l_前, l_後) = (p_並び[p_組の始め], p_並び[p_組の終わり + 1]);
+            var (l_前, l_後) = l_組;
             var (l_q長, l_t長) = (l_後.A_q - l_前.A_q, l_後.A_t - l_前.A_t);
             if (l_q長 > C_区間の長さの上限 || l_t長 > C_区間の長さの上限 || Math.Abs(l_q長 - l_t長) < C_長さの差の下限)
             {
                 return;
             }
 
-            var l_配列 = p_配列群[l_前.A_配列番号].A_配列;
-            var l_差し替える配列 = p_向きの配列.Substring(l_前.A_q, l_q長);
-            if (l_配列.AsSpan(l_前.A_t, l_t長).IndexOfAnyExcept(Consts.塩基文字) >= 0 || l_差し替える配列.AsSpan().IndexOfAnyExcept(Consts.塩基文字) >= 0)
+            var l_差し替える配列 = p_切り出し(l_前.A_q, l_q長);
+            if (p_配列群[p_配列番号].A_配列.AsSpan(l_前.A_t, l_t長).IndexOfAnyExcept(Consts.塩基文字) >= 0 || l_差し替える配列.AsSpan().IndexOfAnyExcept(Consts.塩基文字) >= 0)
             {
                 return;
             }
 
-            p_食い違い群.Add((l_前.A_配列番号, l_前.A_t, l_後.A_t, l_差し替える配列));
+            p_食い違い群.Add((p_配列番号, l_前.A_t, l_後.A_t, l_差し替える配列));
         }
 
         /// <summary>

@@ -315,7 +315,7 @@ namespace Tsumiki.Tests.Core
             var l_リード = V_リードの窓(l_G, 150);
             var l_索引 = ReadMinimizerIndex.V_構築(() => l_リード.Concat(l_リード).ToList());
 
-            var l_形 = ReadGraphGapFiller.Get_埋める形(l_左, l_G[2060..], [], l_索引, C_リード長, 105, out _, out _);
+            var l_形 = ReadGraphGapFiller.Get_埋める形(l_左, l_G[2060..], new UniqueAnchorTable([]), l_索引, C_リード長, 105, out _, out _);
 
             Assert.True(l_形.HasValue);
             Assert.Equal((10, l_G[1885..2165], 0), l_形.Value);
