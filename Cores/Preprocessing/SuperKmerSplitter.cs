@@ -51,6 +51,16 @@ namespace Tsumiki.Cores.Preprocessing
         /// </summary>
         private const int C_並びの塩基数の上限 = 60_000;
 
+        /// <summary>
+        /// 部分配列の順を決める前に混ぜる値 (同じ塩基の連なりを、いつも最小にしない)
+        /// </summary>
+        private const uint C_順に混ぜる値 = 0x5_A3C7U;
+
+        /// <summary>
+        /// 部分配列の順を決める乗数 (奇数)
+        /// </summary>
+        private const uint C_順の乗数 = 0x9E37_79B1U;
+
         #endregion
 
         #region 内部変数
@@ -81,14 +91,19 @@ namespace Tsumiki.Cores.Preprocessing
         private int _割り当て済み;
 
         /// <summary>
-        /// 読んでいるリードの塩基の 2 bit 値
+        /// 読んでいるリードを 2 bit に詰めた並び
         /// </summary>
-        private byte[] _塩基の値 = [];
+        private ulong[] _語 = [];
 
         /// <summary>
-        /// 読んでいるリードの、位置ごとの部分配列を混ぜた値
+        /// 読んでいるリードの曖昧塩基の印
         /// </summary>
-        private ulong[] _混ぜた値 = [];
+        private ulong[] _曖昧 = [];
+
+        /// <summary>
+        /// 読んでいるリードの、位置ごとの部分配列の順 (小さいものが束を選ぶ、部分配列が違えば順も違う)
+        /// </summary>
+        private uint[] _順 = [];
 
         /// <summary>
         /// 読んでいる配列の k-mer ごとの重み、重みを付けないなら null
@@ -124,65 +139,29 @@ namespace Tsumiki.Cores.Preprocessing
                 return;
             }
 
-            if (this._塩基の値.Length < p_配列.Length)
+            if (this._順.Length < p_配列.Length)
             {
-                this._塩基の値 = new byte[p_配列.Length];
-                this._混ぜた値 = new ulong[p_配列.Length];
+                this._語 = new ulong[詰めた塩基.Get_語数(p_配列.Length)];
+                this._曖昧 = new ulong[this._語.Length];
+                this._順 = new uint[p_配列.Length];
             }
 
-            var l_マスク = (1UL << (2 * this._部分配列の長さ)) - 1UL;
-            var l_先頭の桁 = 2 * (this._部分配列の長さ - 1);
-            var (l_順, l_逆) = (0UL, 0UL);
-            var l_有効数 = 0;
-            var (l_最小の位置, l_最小の値) = (-1, 0UL);
-            var (l_今の束, l_並びの開始) = (-1, 0);
-            for (var l_位置 = 0; l_位置 < p_配列.Length; l_位置++)
+            if (!詰めた塩基.Has曖昧_詰める(p_配列, p_クオリティ, p_品質下限, this._語, this._曖昧))
             {
-                var l_塩基ID = p_クオリティ is not null && p_クオリティ[l_位置] < p_品質下限 ? Consts.無効な塩基 : Util.Get_塩基ID(p_配列[l_位置]);
-                if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
-                {
-                    this.V_書く(l_今の束, l_並びの開始, l_位置);
-                    l_今の束 = -1;
-                    l_有効数 = 0;
-                    continue;
-                }
-
-                var l_値 = l_塩基ID - 1UL;
-                this._塩基の値[l_位置] = (byte)l_値;
-                l_順 = ((l_順 << 2) | l_値) & l_マスク;
-                l_逆 = (l_逆 >> 2) | ((l_値 ^ 3UL) << l_先頭の桁);
-                if (++l_有効数 < this._部分配列の長さ)
-                {
-                    continue;
-                }
-
-                var l_部分配列の位置 = l_位置 - this._部分配列の長さ + 1;
-                var l_混ぜた値 = ブルームフィルタ.Get_混合(Math.Min(l_順, l_逆));
-                this._混ぜた値[l_部分配列の位置] = l_混ぜた値;
-                if (l_有効数 < p_k長)
-                {
-                    continue;
-                }
-
-                var l_kmerの開始 = l_位置 - p_k長 + 1;
-                if (l_有効数 == p_k長 || l_最小の位置 < l_kmerの開始)
-                {
-                    (l_最小の位置, l_最小の値) = this.Get_最小(l_kmerの開始, l_部分配列の位置);
-                }
-                else if (l_混ぜた値 <= l_最小の値)
-                {
-                    (l_最小の位置, l_最小の値) = (l_部分配列の位置, l_混ぜた値);
-                }
-
-                var l_束 = this._重み群 is { } l_重み群 && l_重み群[l_kmerの開始] == 0 ? -1 : (int)(l_最小の値 & (C_束の数 - 1));
-                if (l_束 != l_今の束 || l_位置 - l_並びの開始 >= C_並びの塩基数の上限)
-                {
-                    this.V_書く(l_今の束, l_並びの開始, l_位置);
-                    (l_今の束, l_並びの開始) = (l_束, l_kmerの開始);
-                }
+                this.V_分ける_区間(0, p_配列.Length);
+                return;
             }
 
-            this.V_書く(l_今の束, l_並びの開始, p_配列.Length);
+            for (var l_開始 = 詰めた塩基.Get_次の印(this._曖昧, 0, p_Is付いていない: true, p_配列.Length); l_開始 < p_配列.Length;)
+            {
+                var l_終了 = 詰めた塩基.Get_次の印(this._曖昧, l_開始, p_Is付いていない: false, p_配列.Length);
+                if (l_終了 - l_開始 >= p_k長)
+                {
+                    this.V_分ける_区間(l_開始, l_終了);
+                }
+
+                l_開始 = 詰めた塩基.Get_次の印(this._曖昧, l_終了, p_Is付いていない: true, p_配列.Length);
+            }
         }
 
         /// <summary>
@@ -210,24 +189,90 @@ namespace Tsumiki.Cores.Preprocessing
         #region 内部メソッド
 
         /// <summary>
-        /// 範囲の中で最も小さい混ぜた値と、その最も後ろの位置
+        /// 曖昧塩基を含まない区間を、同じ束に入る k-mer が続く並びに切って溜める
         /// </summary>
-        /// <param name="p_最初">範囲の最初の位置</param>
-        /// <param name="p_最後">範囲の最後の位置 (含む)</param>
-        /// <returns></returns>
-        private (int A_位置, ulong A_値) Get_最小(int p_最初, int p_最後)
+        /// <param name="p_開始"></param>
+        /// <param name="p_終了">区間の終わり (含まない)</param>
+        private void V_分ける_区間(int p_開始, int p_終了)
         {
-            var l_位置 = p_最初;
-            var l_値 = this._混ぜた値[p_最初];
-            for (var l_次の位置 = p_最初 + 1; l_次の位置 <= p_最後; l_次の位置++)
+            this.V_計算_順(p_開始, p_終了);
+            var l_窓の部分配列数 = p_k長 - this._部分配列の長さ + 1;
+            var l_重み群 = this._重み群;
+            var l_順群 = this._順;
+            var (l_最小の位置, l_最小の順) = (-1, 0U);
+            var l_最小の束 = 0;
+            var (l_今の束, l_並びの開始) = (-1, 0);
+            for (var l_kmerの開始 = p_開始; l_kmerの開始 <= p_終了 - p_k長; l_kmerの開始++)
             {
-                if (this._混ぜた値[l_次の位置] <= l_値)
+                var l_最後の部分配列 = l_kmerの開始 + l_窓の部分配列数 - 1;
+                if (l_最小の位置 < l_kmerの開始)
                 {
-                    (l_位置, l_値) = (l_次の位置, this._混ぜた値[l_次の位置]);
+                    var l_範囲 = l_順群.AsSpan(l_kmerの開始, l_窓の部分配列数);
+                    l_最小の順 = l_範囲[0];
+                    foreach (var l_順 in l_範囲)
+                    {
+                        l_最小の順 = Math.Min(l_最小の順, l_順);
+                    }
+
+                    l_最小の位置 = l_kmerの開始 + l_範囲.LastIndexOf(l_最小の順);
+                    l_最小の束 = Get_束(l_最小の順);
+                }
+                else if (l_順群[l_最後の部分配列] <= l_最小の順)
+                {
+                    (l_最小の位置, l_最小の順) = (l_最後の部分配列, l_順群[l_最後の部分配列]);
+                    l_最小の束 = Get_束(l_最小の順);
+                }
+
+                var l_束 = l_重み群 is not null && l_重み群[l_kmerの開始] == 0 ? -1 : l_最小の束;
+                var l_位置 = l_kmerの開始 + p_k長 - 1;
+                if (l_束 != l_今の束 || l_位置 - l_並びの開始 >= C_並びの塩基数の上限)
+                {
+                    this.V_書く(l_今の束, l_並びの開始, l_位置);
+                    (l_今の束, l_並びの開始) = (l_束, l_kmerの開始);
                 }
             }
 
-            return (l_位置, l_値);
+            this.V_書く(l_今の束, l_並びの開始, p_終了);
+        }
+
+        /// <summary>
+        /// 区間の部分配列 (両鎖で小さい方) ごとの順を求める
+        /// </summary>
+        /// <param name="p_開始"></param>
+        /// <param name="p_終了">区間の終わり (含まない)</param>
+        private void V_計算_順(int p_開始, int p_終了)
+        {
+            var l_マスク = (1U << (2 * this._部分配列の長さ)) - 1U;
+            var l_先頭の桁 = 2 * (this._部分配列の長さ - 1);
+            var (l_順, l_逆) = (0U, 0U);
+            var l_語 = 0UL;
+            var l_順群 = this._順.AsSpan(p_開始, p_終了 - p_開始);
+            for (var l_位置 = 0; l_位置 < l_順群.Length; l_位置++)
+            {
+                if ((l_位置 & 31) == 0)
+                {
+                    l_語 = 詰めた塩基.Get_32塩基(this._語, p_開始 + l_位置);
+                }
+
+                var l_値 = (uint)(l_語 >> 62);
+                l_語 <<= 2;
+                l_順 = ((l_順 << 2) | l_値) & l_マスク;
+                l_逆 = (l_逆 >> 2) | ((l_値 ^ 3U) << l_先頭の桁);
+                if (l_位置 >= this._部分配列の長さ - 1)
+                {
+                    l_順群[l_位置 - this._部分配列の長さ + 1] = (Math.Min(l_順, l_逆) ^ C_順に混ぜる値) * C_順の乗数;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 部分配列の順から決まる束
+        /// </summary>
+        /// <param name="p_順"></param>
+        /// <returns></returns>
+        private static int Get_束(uint p_順)
+        {
+            return (int)(ブルームフィルタ.Get_混合(p_順) & (C_束の数 - 1));
         }
 
         /// <summary>
@@ -247,18 +292,7 @@ namespace Tsumiki.Cores.Preprocessing
             var l_重みの位置 = C_塩基数のバイト数 + ((l_塩基数 + 3) >> 2);
             var l_書く先 = this.Get_書く先(p_束, l_重みの位置 + (this._重み群 is null ? 0 : (l_塩基数 - p_k長 + 1) * C_重みのバイト数));
             BinaryPrimitives.WriteUInt16LittleEndian(l_書く先, (ushort)l_塩基数);
-            var l_塩基群 = this._塩基の値.AsSpan(p_開始, l_塩基数);
-            var l_位置 = 0;
-            for (var l_バイト = C_塩基数のバイト数; l_バイト < l_重みの位置; l_バイト++)
-            {
-                var l_詰めた値 = 0;
-                for (var l_桁 = 0; l_桁 < 8 && l_位置 < l_塩基数; l_桁 += 2)
-                {
-                    l_詰めた値 |= l_塩基群[l_位置++] << l_桁;
-                }
-
-                l_書く先[l_バイト] = (byte)l_詰めた値;
-            }
+            詰めた塩基.V_写す_バイト列(this._語, p_開始, l_塩基数, l_書く先[C_塩基数のバイト数..l_重みの位置]);
 
             if (this._重み群 is not null)
             {

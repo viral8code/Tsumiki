@@ -38,15 +38,15 @@ namespace Tsumiki.Tests.Utility
                 for (var l_回 = 0; l_回 < 600; l_回++)
                 {
                     var l_塩基列 = Get_リード(l_乱数, l_真の配列, p_k長);
-                    var l_語 = new ulong[信頼kmerの並び.Get_詰める語数(l_塩基列.Length)];
+                    var l_語 = new ulong[詰めた塩基.Get_語数(l_塩基列.Length)];
                     var l_曖昧 = new ulong[l_語.Length];
-                    信頼kmerの並び.V_詰める(l_塩基列, l_語, l_曖昧);
+                    詰めた塩基.V_詰める(l_塩基列, l_語, l_曖昧);
                     V_比べる_窓ごと(l_塩基列, l_語, l_曖昧, l_並び, l_集合, l_乱数);
                     var l_位置 = l_乱数.Next(l_塩基列.Length);
                     if (l_塩基列[l_位置] != Consts.無効な塩基)
                     {
                         l_塩基列[l_位置] = (byte)(1 + l_乱数.Next(4));
-                        信頼kmerの並び.V_置き換える(l_語, l_位置, l_塩基列[l_位置] - 1UL);
+                        詰めた塩基.V_置き換える(l_語, l_位置, l_塩基列[l_位置] - 1UL);
                         V_比べる_窓ごと(l_塩基列, l_語, l_曖昧, l_並び, l_集合, l_乱数);
                     }
                 }
@@ -84,9 +84,9 @@ namespace Tsumiki.Tests.Utility
         {
             var l_並び = 信頼kmerの並び.Get_作成([], 31, p_Is部分表を作る: true, null, 4);
             var l_塩基列 = Enumerable.Range(0, 100).Select(static x => (byte)(1 + (x * x % 4))).ToArray();
-            var l_語 = new ulong[信頼kmerの並び.Get_詰める語数(l_塩基列.Length)];
+            var l_語 = new ulong[詰めた塩基.Get_語数(l_塩基列.Length)];
             var l_曖昧 = new ulong[l_語.Length];
-            信頼kmerの並び.V_詰める(l_塩基列, l_語, l_曖昧);
+            詰めた塩基.V_詰める(l_塩基列, l_語, l_曖昧);
             for (var l_窓 = 0; l_窓 <= 69; l_窓++)
             {
                 _ = l_並び.Get_続きの最後(l_語, l_曖昧, l_窓, 69, out var l_Is信頼);

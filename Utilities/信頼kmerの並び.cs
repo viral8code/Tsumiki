@@ -1,5 +1,4 @@
-﻿using System.Buffers.Binary;
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -180,67 +179,6 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// リードの塩基 ID 列を、2 bit の並びと曖昧塩基の印に詰める
-        /// </summary>
-        /// <param name="p_塩基列"></param>
-        /// <param name="p_語">2 bit の並びの書き込み先 (曖昧塩基は 0)、Get_詰める語数 より長いこと</param>
-        /// <param name="p_曖昧">曖昧塩基の印の書き込み先 (リードより後ろも印を付ける)、Get_詰める語数 より長いこと</param>
-        public static void V_詰める(ReadOnlySpan<byte> p_塩基列, Span<ulong> p_語, Span<ulong> p_曖昧)
-        {
-            p_曖昧.Clear();
-            var l_語 = 0UL;
-            for (var l_位置 = 0; l_位置 < p_塩基列.Length; l_位置++)
-            {
-                var l_値 = (uint)(p_塩基列[l_位置] - 1);
-                if (l_値 > 3U)
-                {
-                    l_値 = 0U;
-                    p_曖昧[l_位置 >> 6] |= 1UL << (63 - (l_位置 & 63));
-                }
-
-                l_語 = (l_語 << 2) | l_値;
-                if ((l_位置 & 31) == 31)
-                {
-                    p_語[l_位置 >> 5] = l_語;
-                }
-            }
-
-            var l_終わり = p_塩基列.Length;
-            p_語[(l_終わり >> 5)..].Clear();
-            if ((l_終わり & 31) != 0)
-            {
-                p_語[l_終わり >> 5] = l_語 << (64 - ((l_終わり & 31) << 1));
-            }
-
-            p_曖昧[l_終わり >> 6] |= ulong.MaxValue >> (l_終わり & 63);
-            p_曖昧[((l_終わり >> 6) + 1)..].Fill(ulong.MaxValue);
-        }
-
-        /// <summary>
-        /// リードを詰めるのに要る語の数
-        /// </summary>
-        /// <param name="p_塩基数"></param>
-        /// <returns></returns>
-        public static int Get_詰める語数(int p_塩基数)
-        {
-            return (p_塩基数 >> 5) + 4;
-        }
-
-        /// <summary>
-        /// 詰めた並びの 1 塩基を置き換える
-        /// </summary>
-        /// <param name="p_語"></param>
-        /// <param name="p_位置"></param>
-        /// <param name="p_値">塩基の 2 bit 値</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void V_置き換える(Span<ulong> p_語, int p_位置, ulong p_値)
-        {
-            var l_ずらし = 62 - ((p_位置 & 31) << 1);
-            ref var l_r_語 = ref p_語[p_位置 >> 5];
-            l_r_語 = (l_r_語 & ~(3UL << l_ずらし)) | (p_値 << l_ずらし);
-        }
-
-        /// <summary>
         /// 窓から始まる、信頼できるか信頼できないかが同じ窓の続きを返す
         /// </summary>
         /// <param name="p_語">リードの 2 bit の並び</param>
@@ -252,7 +190,7 @@ namespace Tsumiki.Utilities
         public int Get_続きの最後(ReadOnlySpan<ulong> p_語, ReadOnlySpan<ulong> p_曖昧, int p_窓, int p_最後の窓, out bool p_Is信頼)
         {
             p_Is信頼 = false;
-            var l_窓の曖昧 = Get_64個の印(p_曖昧, p_窓) & (ulong.MaxValue << (64 - this._k長));
+            var l_窓の曖昧 = 詰めた塩基.Get_64個の印(p_曖昧, p_窓) & (ulong.MaxValue << (64 - this._k長));
             if (l_窓の曖昧 != 0UL)
             {
                 return Math.Min(p_最後の窓, p_窓 + 63 - BitOperations.TrailingZeroCount(l_窓の曖昧));
@@ -278,32 +216,6 @@ namespace Tsumiki.Utilities
             return this.Get_場所(p_kmer, out _) >= 0;
         }
 
-        /// <summary>
-        /// 64 塩基ぶんの印
-        /// </summary>
-        /// <param name="p_印"></param>
-        /// <param name="p_位置">最初の塩基</param>
-        /// <returns>最初の塩基が最上位</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ulong Get_64個の印(ReadOnlySpan<ulong> p_印, int p_位置)
-        {
-            var l_ずらし = p_位置 & 63;
-            return (p_印[p_位置 >> 6] << l_ずらし) | ((p_印[(p_位置 >> 6) + 1] >> 1) >> (63 - l_ずらし));
-        }
-
-        /// <summary>
-        /// 32 塩基ぶんの並び
-        /// </summary>
-        /// <param name="p_語"></param>
-        /// <param name="p_位置">最初の塩基</param>
-        /// <returns>最初の塩基が最上位</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ulong Get_32塩基(ReadOnlySpan<ulong> p_語, int p_位置)
-        {
-            var l_ずらし = (p_位置 & 31) << 1;
-            return (p_語[p_位置 >> 5] << l_ずらし) | ((p_語[(p_位置 >> 5) + 1] >> 1) >> (63 - l_ずらし));
-        }
-
         #endregion
 
         #region 内部メソッド
@@ -318,8 +230,8 @@ namespace Tsumiki.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static (ulong A_上位, ulong A_下位) Get_kmer(ReadOnlySpan<ulong> p_語, int p_位置, int p_k長)
         {
-            var l_前 = Get_32塩基(p_語, p_位置);
-            return p_k長 <= 32 ? (0UL, l_前 >> (64 - (2 * p_k長))) : Get_右詰め(l_前, Get_32塩基(p_語, p_位置 + 32), 128 - (2 * p_k長));
+            var l_前 = 詰めた塩基.Get_32塩基(p_語, p_位置);
+            return p_k長 <= 32 ? (0UL, l_前 >> (64 - (2 * p_k長))) : Get_右詰め(l_前, 詰めた塩基.Get_32塩基(p_語, p_位置 + 32), 128 - (2 * p_k長));
         }
 
         /// <summary>
@@ -336,19 +248,6 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 32 塩基の逆相補
-        /// </summary>
-        /// <param name="p_値"></param>
-        /// <returns></returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ulong Get_逆相補_32塩基(ulong p_値)
-        {
-            var l_値 = BinaryPrimitives.ReverseEndianness(~p_値);
-            l_値 = ((l_値 >> 4) & 0x0F0F_0F0F_0F0F_0F0FUL) | ((l_値 & 0x0F0F_0F0F_0F0F_0F0FUL) << 4);
-            return ((l_値 >> 2) & 0x3333_3333_3333_3333UL) | ((l_値 & 0x3333_3333_3333_3333UL) << 2);
-        }
-
-        /// <summary>
         /// 右詰めの k-mer の逆相補
         /// </summary>
         /// <param name="p_kmer"></param>
@@ -357,7 +256,7 @@ namespace Tsumiki.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static (ulong A_上位, ulong A_下位) Get_逆相補((ulong A_上位, ulong A_下位) p_kmer, int p_k長)
         {
-            return p_k長 <= 32 ? (0UL, Get_逆相補_32塩基(p_kmer.A_下位) >> (64 - (2 * p_k長))) : Get_右詰め(Get_逆相補_32塩基(p_kmer.A_下位), Get_逆相補_32塩基(p_kmer.A_上位), 128 - (2 * p_k長));
+            return p_k長 <= 32 ? (0UL, 詰めた塩基.Get_逆相補_32塩基(p_kmer.A_下位) >> (64 - (2 * p_k長))) : Get_右詰め(詰めた塩基.Get_逆相補_32塩基(p_kmer.A_下位), 詰めた塩基.Get_逆相補_32塩基(p_kmer.A_上位), 128 - (2 * p_k長));
         }
 
         /// <summary>
@@ -441,8 +340,8 @@ namespace Tsumiki.Utilities
             {
                 var l_リードの位置 = p_窓 + this._k長 + l_続く数;
                 var l_並びの位置 = p_場所 + this._k長 + l_続く数;
-                var l_一致 = BitOperations.LeadingZeroCount(Get_32塩基(p_語, l_リードの位置) ^ Get_32塩基(this._語, l_並びの位置)) >> 1;
-                var l_切れ目 = BitOperations.LeadingZeroCount(Get_64個の印(this._区切り, l_並びの位置) | Get_64個の印(p_曖昧, l_リードの位置));
+                var l_一致 = BitOperations.LeadingZeroCount(詰めた塩基.Get_32塩基(p_語, l_リードの位置) ^ 詰めた塩基.Get_32塩基(this._語, l_並びの位置)) >> 1;
+                var l_切れ目 = BitOperations.LeadingZeroCount(詰めた塩基.Get_64個の印(this._区切り, l_並びの位置) | 詰めた塩基.Get_64個の印(p_曖昧, l_リードの位置));
                 var l_進む数 = Math.Min(l_一致, l_切れ目);
                 l_続く数 += l_進む数;
                 if (l_進む数 < 32)
@@ -470,9 +369,9 @@ namespace Tsumiki.Utilities
             {
                 var l_リードの位置 = p_窓 + this._k長 + l_続く数;
                 var l_並びの終わり = p_場所 - l_続く数;
-                var l_一致 = BitOperations.LeadingZeroCount(Get_32塩基(p_語, l_リードの位置) ^ Get_逆相補_32塩基(Get_32塩基(this._語, l_並びの終わり - 32))) >> 1;
-                var l_並びの切れ目 = BitOperations.TrailingZeroCount(Get_64個の印(this._区切り, l_並びの終わり - 63));
-                var l_曖昧までの数 = BitOperations.LeadingZeroCount(Get_64個の印(p_曖昧, l_リードの位置));
+                var l_一致 = BitOperations.LeadingZeroCount(詰めた塩基.Get_32塩基(p_語, l_リードの位置) ^ 詰めた塩基.Get_逆相補_32塩基(詰めた塩基.Get_32塩基(this._語, l_並びの終わり - 32))) >> 1;
+                var l_並びの切れ目 = BitOperations.TrailingZeroCount(詰めた塩基.Get_64個の印(this._区切り, l_並びの終わり - 63));
+                var l_曖昧までの数 = BitOperations.LeadingZeroCount(詰めた塩基.Get_64個の印(p_曖昧, l_リードの位置));
                 var l_進む数 = Math.Min(l_一致, Math.Min(l_並びの切れ目, l_曖昧までの数));
                 l_続く数 += l_進む数;
                 if (l_進む数 < 32)
@@ -529,7 +428,7 @@ namespace Tsumiki.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool Has並び(ReadOnlySpan<ulong> p_語, int p_位置)
         {
-            return this._部分表!.Has並び((uint)(Get_32塩基(p_語, p_位置) >> (64 - (2 * C_部分長))));
+            return this._部分表!.Has並び((uint)(詰めた塩基.Get_32塩基(p_語, p_位置) >> (64 - (2 * C_部分長))));
         }
 
         /// <summary>

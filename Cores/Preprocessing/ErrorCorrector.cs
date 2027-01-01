@@ -439,7 +439,7 @@ namespace Tsumiki.Cores.Preprocessing
             var l_窓数 = p_塩基列.Length - l_k長 + 1;
             var l_作業域 = _作業域 ??= new 訂正作業域();
             l_作業域.V_確保(l_窓数, p_塩基列.Length);
-            var l_語 = l_作業域.A_語.AsSpan(0, 信頼kmerの並び.Get_詰める語数(p_塩基列.Length));
+            var l_語 = l_作業域.A_語.AsSpan(0, 詰めた塩基.Get_語数(p_塩基列.Length));
             var l_曖昧 = l_作業域.A_曖昧.AsSpan(0, l_語.Length);
             var l_信頼状況 = l_作業域.A_信頼状況.AsSpan(0, l_窓数);
             var l_未信頼累積 = l_作業域.A_未信頼累積.AsSpan(0, l_窓数 + 1);
@@ -454,7 +454,7 @@ namespace Tsumiki.Cores.Preprocessing
             var l_訂正数 = 0;
             var l_直した位置 = -1;
             var l_Is状況が古い = false;
-            信頼kmerの並び.V_詰める(p_塩基列, l_語, l_曖昧);
+            詰めた塩基.V_詰める(p_塩基列, l_語, l_曖昧);
             for (var l_反復 = 0; l_反復 < p_最大反復数; l_反復++)
             {
                 l_Is状況が古い = false;
@@ -553,7 +553,7 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 p_塩基列[l_最良位置] = l_最良塩基;
-                信頼kmerの並び.V_置き換える(l_語, l_最良位置, l_最良塩基 - 1UL);
+                詰めた塩基.V_置き換える(l_語, l_最良位置, l_最良塩基 - 1UL);
                 l_直した位置 = l_最良位置;
                 l_訂正数++;
                 l_Is状況が古い = true;
@@ -674,7 +674,7 @@ namespace Tsumiki.Cores.Preprocessing
                 var l_最初の窓 = Math.Max(0, l_始まり + C_部分長 - p_k長);
                 var l_窓の終わり = Math.Min(l_最後の窓, l_始まり) + 1;
                 p_部分の欠け[l_始まり] = p_未信頼累積[l_窓の終わり] - p_未信頼累積[l_最初の窓] == l_窓の終わり - l_最初の窓
-                    && (信頼kmerの並び.Get_64個の印(p_曖昧, l_始まり) >> (64 - C_部分長) != 0UL || !p_部分表.Has並び((uint)(信頼kmerの並び.Get_32塩基(p_語, l_始まり) >> (64 - (2 * C_部分長)))));
+                    && (詰めた塩基.Get_64個の印(p_曖昧, l_始まり) >> (64 - C_部分長) != 0UL || !p_部分表.Has並び((uint)(詰めた塩基.Get_32塩基(p_語, l_始まり) >> (64 - (2 * C_部分長)))));
             }
         }
 
@@ -714,7 +714,7 @@ namespace Tsumiki.Cores.Preprocessing
         private static int Get_置換改善数_パック(int p_位置, byte p_候補, int p_窓開始, int p_窓終了, 信頼kmerの並び p_信頼の並び, Span<ulong> p_語, ReadOnlySpan<ulong> p_曖昧, ReadOnlySpan<int> p_未信頼累積, int p_最良改善数, out bool p_Is打ち切り)
         {
             var l_元の語 = p_語[p_位置 >> 5];
-            信頼kmerの並び.V_置き換える(p_語, p_位置, p_候補 - 1UL);
+            詰めた塩基.V_置き換える(p_語, p_位置, p_候補 - 1UL);
             var l_改善数 = 0;
             p_Is打ち切り = false;
             for (var l_窓 = p_窓開始; l_窓 <= p_窓終了;)

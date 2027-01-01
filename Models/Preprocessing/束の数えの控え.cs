@@ -43,6 +43,11 @@
         public List<uint>[] A_回数群 { get; } = [.. Enumerable.Range(0, p_シャード数).Select(static _ => new List<uint>())];
 
         /// <summary>
+        /// 束の並びを読む作業域
+        /// </summary>
+        public 束の並び A_並び { get; } = new();
+
+        /// <summary>
         /// 1 回しか出ないので残さなかった k-mer の種類数
         /// </summary>
         public long A_残さなかった数 { get; set; }

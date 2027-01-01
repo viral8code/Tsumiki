@@ -65,7 +65,7 @@ namespace Tsumiki.Models.Correction
         /// <param name="p_塩基数">リードの塩基数</param>
         public void V_確保(int p_窓数, int p_塩基数)
         {
-            var l_語数 = 信頼kmerの並び.Get_詰める語数(p_塩基数);
+            var l_語数 = 詰めた塩基.Get_語数(p_塩基数);
             if (this.A_語.Length < l_語数)
             {
                 this.A_語 = new ulong[l_語数];

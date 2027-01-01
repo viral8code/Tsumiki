@@ -1,5 +1,5 @@
-﻿using System.Runtime.InteropServices;
-using Tsumiki.Utilities;
+﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Tsumiki.Models.Preprocessing
 {
@@ -16,24 +16,24 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         private const int C_初めの大きさ = 1 << 12;
 
+        /// <summary>
+        /// ハッシュの乗数 (奇数)
+        /// </summary>
+        private const ulong C_ハッシュの乗数 = 0x9E37_79B9_7F4A_7C15UL;
+
         #endregion
 
         #region 内部変数
 
         /// <summary>
-        /// 場所ごとの、鍵の番号に 1 を足した値、0 は空き
+        /// 場所ごとの、鍵の番号に 1 を足した値 (下位 32 bit) とハッシュの下位 32 bit (上位 32 bit)、0 は空き
         /// </summary>
-        private int[] _番号群 = new int[C_初めの大きさ];
+        private ulong[] _場所群 = new ulong[C_初めの大きさ];
 
         /// <summary>
         /// 入れた順に並べた鍵の語
         /// </summary>
         private readonly List<ulong> _語群 = [];
-
-        /// <summary>
-        /// 入れた順の、鍵のハッシュ
-        /// </summary>
-        private readonly List<ulong> _ハッシュ群 = [];
 
         /// <summary>
         /// 入れた順の出現回数
@@ -58,15 +58,16 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         /// <param name="p_語群">鍵の語の並び</param>
         /// <returns></returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ulong Get_ハッシュ(ReadOnlySpan<ulong> p_語群)
         {
             var l_ハッシュ = 0UL;
             foreach (var l_語 in p_語群)
             {
-                l_ハッシュ = ブルームフィルタ.Get_混合(l_ハッシュ ^ l_語);
+                l_ハッシュ = (l_ハッシュ ^ (l_ハッシュ >> 32) ^ l_語) * C_ハッシュの乗数;
             }
 
-            return l_ハッシュ;
+            return l_ハッシュ ^ (l_ハッシュ >> 32);
         }
 
         /// <summary>
@@ -77,25 +78,27 @@ namespace Tsumiki.Models.Preprocessing
         /// <param name="p_回数">足す回数 (1 以上)</param>
         public void V_数える(ReadOnlySpan<ulong> p_語群, ulong p_ハッシュ, uint p_回数 = 1U)
         {
-            var l_マスク = this._番号群.Length - 1;
-            var l_場所 = (int)p_ハッシュ & l_マスク;
-            while (this._番号群[l_場所] != 0)
+            var l_場所群 = this._場所群;
+            var l_場所 = (int)p_ハッシュ & (l_場所群.Length - 1);
+            for (; l_場所群[l_場所] != 0UL; l_場所 = (l_場所 + 1) & (l_場所群.Length - 1))
             {
-                var l_番号 = this._番号群[l_場所] - 1;
-                if (this._ハッシュ群[l_番号] == p_ハッシュ && this.Get_語群(l_番号).SequenceEqual(p_語群))
+                if ((uint)(l_場所群[l_場所] >> 32) != (uint)p_ハッシュ)
                 {
-                    this._回数群[l_番号] += p_回数;
-                    return;
+                    continue;
                 }
 
-                l_場所 = (l_場所 + 1) & l_マスク;
+                var l_番号 = (int)(uint)l_場所群[l_場所] - 1;
+                if (this.Get_語群(l_番号).SequenceEqual(p_語群))
+                {
+                    CollectionsMarshal.AsSpan(this._回数群)[l_番号] += p_回数;
+                    return;
+                }
             }
 
             this._語群.AddRange(p_語群);
-            this._ハッシュ群.Add(p_ハッシュ);
             this._回数群.Add(p_回数);
-            this._番号群[l_場所] = this._回数群.Count;
-            if (this._回数群.Count * 2L > this._番号群.Length)
+            l_場所群[l_場所] = (p_ハッシュ << 32) | (uint)this._回数群.Count;
+            if (this._回数群.Count * 2L > l_場所群.Length)
             {
                 this.V_広げる();
             }
@@ -126,9 +129,8 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         public void V_空にする()
         {
-            Array.Clear(this._番号群);
+            Array.Clear(this._場所群);
             this._語群.Clear();
-            this._ハッシュ群.Clear();
             this._回数群.Clear();
         }
 
@@ -141,18 +143,25 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         private void V_広げる()
         {
-            this._番号群 = new int[checked(this._番号群.Length * 2)];
-            var l_マスク = this._番号群.Length - 1;
-            for (var l_番号 = 0; l_番号 < this._ハッシュ群.Count; l_番号++)
+            var l_元の場所群 = this._場所群;
+            var l_場所群 = new ulong[checked(l_元の場所群.Length * 2)];
+            foreach (var l_値 in l_元の場所群)
             {
-                var l_場所 = (int)this._ハッシュ群[l_番号] & l_マスク;
-                while (this._番号群[l_場所] != 0)
+                if (l_値 == 0UL)
                 {
-                    l_場所 = (l_場所 + 1) & l_マスク;
+                    continue;
                 }
 
-                this._番号群[l_場所] = l_番号 + 1;
+                var l_場所 = (int)(l_値 >> 32) & (l_場所群.Length - 1);
+                while (l_場所群[l_場所] != 0UL)
+                {
+                    l_場所 = (l_場所 + 1) & (l_場所群.Length - 1);
+                }
+
+                l_場所群[l_場所] = l_値;
             }
+
+            this._場所群 = l_場所群;
         }
 
         #endregion
