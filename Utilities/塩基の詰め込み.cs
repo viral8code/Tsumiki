@@ -55,6 +55,24 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 位置から先で、詰められる文字が初めて続く範囲
+        /// </summary>
+        /// <param name="p_配列">配列</param>
+        /// <param name="p_位置">探し始める位置</param>
+        /// <returns>範囲の始まりと長さ (無ければ長さ 0)</returns>
+        public static (int A_開始, int A_長さ) Get_詰められる範囲(ReadOnlySpan<char> p_配列, int p_位置)
+        {
+            var l_手前 = p_配列[p_位置..].IndexOfAny(_塩基の文字);
+            if (l_手前 < 0)
+            {
+                return (p_配列.Length, 0);
+            }
+
+            var l_長さ = p_配列[(p_位置 + l_手前)..].IndexOfAnyExcept(_塩基の文字);
+            return (p_位置 + l_手前, l_長さ < 0 ? p_配列.Length - p_位置 - l_手前 : l_長さ);
+        }
+
+        /// <summary>
         /// 詰めた語を置くのに要る語数 (どの位置からも語を取り出せるように、後ろに余りを 1 語置く)
         /// </summary>
         /// <param name="p_長さ">配列の長さ</param>

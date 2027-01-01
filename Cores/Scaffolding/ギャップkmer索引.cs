@@ -36,7 +36,7 @@ namespace Tsumiki.Cores.Scaffolding
 
         /// <summary>
         /// 鍵から、ギャップの番号 (0 以上) か一覧の番号のビット反転 (負) を引く表<br/>
-        /// 鍵は、k が 32 以下なら KmerKey の 1 語目、それより長ければ 128 bit に詰めるか混ぜた値の 2 語
+        /// 鍵は、k が 32 以下なら 1 語、それより長ければ 128 bit に詰めるか混ぜた値の 2 語
         /// </summary>
         private readonly 信頼kmer表 _表;
 
@@ -79,13 +79,21 @@ namespace Tsumiki.Cores.Scaffolding
         /// <param name="p_ギャップ番号">ギャップの番号</param>
         public void V_登録_配列(string p_配列, int p_ギャップ番号)
         {
-            var l_窓 = new WideRollingKmer(this._k長);
-            foreach (var l_塩基 in p_配列)
+            var l_集合 = new LocalKmerSet(this._k長);
+            l_集合.V_登録_配列(p_配列);
+            this.V_登録_集合(l_集合, p_ギャップ番号);
+        }
+
+        /// <summary>
+        /// 集合の k-mer を、どのギャップの端かと一緒に登録する (同じキーに同じギャップは 1 回だけ、番号は入れた順)
+        /// </summary>
+        /// <param name="p_集合">同じ k の集合</param>
+        /// <param name="p_ギャップ番号">ギャップの番号</param>
+        public void V_登録_集合(LocalKmerSet p_集合, int p_ギャップ番号)
+        {
+            for (var l_番号 = 0; l_番号 < p_集合.A_種類数; l_番号++)
             {
-                if (l_窓.Is成功_追加(l_塩基, out var l_窓の鍵))
-                {
-                    this.V_登録(l_窓の鍵, p_ギャップ番号);
-                }
+                this.V_登録(p_集合.Get_鍵(l_番号), p_ギャップ番号);
             }
         }
 
@@ -101,19 +109,25 @@ namespace Tsumiki.Cores.Scaffolding
             Span<ulong> l_鍵群 = stackalloc ulong[C_まとめて引く件数 * C_鍵の語数の上限];
             Span<int> l_番号群 = stackalloc int[C_まとめて引く件数];
             var l_溜めた数 = 0;
-            var l_窓 = new WideRollingKmer(this._k長);
-            foreach (var l_塩基 in p_リード)
+            Span<ulong> l_正規形 = stackalloc ulong[(this._k長 + 塩基の詰め込み.C_語の塩基数 - 1) / 塩基の詰め込み.C_語の塩基数];
+            var l_詰めた配列 = new 両向きに詰めた配列();
+            for (var (l_開始, l_長さ) = 塩基の詰め込み.Get_詰められる範囲(p_リード, 0); l_長さ > 0; (l_開始, l_長さ) = 塩基の詰め込み.Get_詰められる範囲(p_リード, l_開始 + l_長さ))
             {
-                if (!l_窓.Is成功_追加(l_塩基, out var l_鍵))
+                if (l_長さ < this._k長)
                 {
                     continue;
                 }
 
-                V_書く_鍵(l_鍵, l_鍵群.Slice(l_溜めた数++ * l_語数, l_語数));
-                if (l_溜めた数 == C_まとめて引く件数)
+                l_詰めた配列.V_詰める(p_リード.AsSpan(l_開始, l_長さ));
+                for (var l_位置 = 0; l_位置 + this._k長 <= l_長さ; l_位置++)
                 {
-                    this.V_集める(l_鍵群, l_番号群, ref l_見つかった);
-                    l_溜めた数 = 0;
+                    _ = l_詰めた配列.Is順が正規_書く(l_位置, this._k長, l_正規形);
+                    V_書く_鍵(l_正規形, l_鍵群.Slice(l_溜めた数++ * l_語数, l_語数));
+                    if (l_溜めた数 == C_まとめて引く件数)
+                    {
+                        this.V_集める(l_鍵群, l_番号群, ref l_見つかった);
+                        l_溜めた数 = 0;
+                    }
                 }
             }
 
@@ -163,12 +177,12 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 1 つのキーにギャップの番号を足す
         /// </summary>
-        /// <param name="p_窓の鍵">窓の鍵 (k が 64 を超えるときは窓の作業領域を指す)</param>
+        /// <param name="p_正規形">正規形の k-mer (先頭の塩基を上位にした語の並び)</param>
         /// <param name="p_ギャップ番号">ギャップの番号</param>
-        private void V_登録(KmerKey p_窓の鍵, int p_ギャップ番号)
+        private void V_登録(ReadOnlySpan<ulong> p_正規形, int p_ギャップ番号)
         {
             Span<ulong> l_鍵 = stackalloc ulong[this._表.A_語数];
-            V_書く_鍵(p_窓の鍵, l_鍵);
+            V_書く_鍵(p_正規形, l_鍵);
             if (this._表.Is成功_追加(l_鍵, (ulong)p_ギャップ番号))
             {
                 return;
@@ -197,26 +211,22 @@ namespace Tsumiki.Cores.Scaffolding
         /// <summary>
         /// 表の鍵の語を書く (k &lt;= 64 はそのままの値、k &gt; 64 は 2 通りに混ぜた 64 bit の値の組)
         /// </summary>
-        /// <param name="p_鍵"></param>
+        /// <param name="p_正規形">正規形の k-mer (先頭の塩基を上位にした語の並び)</param>
         /// <param name="p_書く先">表の語数の長さ</param>
-        private static void V_書く_鍵(KmerKey p_鍵, Span<ulong> p_書く先)
+        private static void V_書く_鍵(ReadOnlySpan<ulong> p_正規形, Span<ulong> p_書く先)
         {
-            if (p_鍵.A_長さ <= C_鍵の語数の上限 * C_1語のk長の上限)
+            if (p_正規形.Length <= p_書く先.Length)
             {
-                for (var l_語 = 0; l_語 < p_書く先.Length; l_語++)
-                {
-                    p_書く先[l_語] = p_鍵.Get_語(l_語);
-                }
-
+                p_正規形.CopyTo(p_書く先);
                 return;
             }
 
             var l_上位 = KmerKey.C_ハッシュの初期値;
             var l_下位 = KmerKey.C_ハッシュの乗数;
-            for (var l_語 = 0; l_語 < (p_鍵.A_長さ + C_1語のk長の上限 - 1) / C_1語のk長の上限; l_語++)
+            foreach (var l_語 in p_正規形)
             {
-                l_上位 = ブルームフィルタ.Get_混合(l_上位 ^ p_鍵.Get_語(l_語));
-                l_下位 = ブルームフィルタ.Get_混合(l_下位 + (p_鍵.Get_語(l_語) * KmerKey.C_ハッシュの初期値));
+                l_上位 = ブルームフィルタ.Get_混合(l_上位 ^ l_語);
+                l_下位 = ブルームフィルタ.Get_混合(l_下位 + (l_語 * KmerKey.C_ハッシュの初期値));
             }
 
             (p_書く先[0], p_書く先[1]) = (l_上位, l_下位);

@@ -63,6 +63,11 @@ namespace Tsumiki.Cores.Scaffolding
         private const int C_スタックに置く語数の上限 = 64;
 
         /// <summary>
+        /// gap ごとの k-mer の集合を並列に作るとき、1 スレッドあたり 1 度に抱える gap の数
+        /// </summary>
+        private const int C_スレッドごとにまとめるgapの数 = 2;
+
+        /// <summary>
         /// どのギャップにも当たらなかったことを表す空の集合 (リードごとに作らないために共有する)
         /// </summary>
         private static readonly IReadOnlySet<int> C_一致なし = new HashSet<int>();
@@ -469,20 +474,57 @@ namespace Tsumiki.Cores.Scaffolding
         /// <returns></returns>
         private static ブルームフィルタ Get_種のふるい(IEnumerable<string> p_配列群, int p_kmer数, int p_種長)
         {
-            var l_ふるい = new ブルームフィルタ((long)p_kmer数 * C_種のふるいの余裕);
+            var l_集合 = new LocalKmerSet(p_種長);
             foreach (var l_配列 in p_配列群)
             {
-                var l_窓 = new SmallRollingKmer(p_種長);
-                foreach (var l_塩基 in l_配列)
-                {
-                    if (l_窓.Is成功_追加(l_塩基, out var l_キー))
-                    {
-                        l_ふるい.V_追加(ブルームフィルタ.Get_混合(l_キー));
-                    }
-                }
+                l_集合.V_登録_配列(l_配列);
             }
 
+            var l_ふるい = new ブルームフィルタ((long)p_kmer数 * C_種のふるいの余裕);
+            V_入れる_種(l_ふるい, l_集合, p_種長);
             return l_ふるい;
+        }
+
+        /// <summary>
+        /// 集合の種をふるいに入れる
+        /// </summary>
+        /// <param name="p_ふるい">入れる先</param>
+        /// <param name="p_集合">種の集合</param>
+        /// <param name="p_種長">種の長さ (32 以下)</param>
+        private static void V_入れる_種(ブルームフィルタ p_ふるい, LocalKmerSet p_集合, int p_種長)
+        {
+            for (var l_番号 = 0; l_番号 < p_集合.A_種類数; l_番号++)
+            {
+                p_ふるい.V_追加(ブルームフィルタ.Get_混合(p_集合.Get_鍵(l_番号)[0] >> (64 - (2 * p_種長))));
+            }
+        }
+
+        /// <summary>
+        /// gap ごとの局所リードの k-mer の集合を、いくつかの gap の分ずつ並列に作り、gap の順に処理へ渡す
+        /// </summary>
+        /// <param name="p_対象gap">対象の gap 番号一覧 (p_局所リード のインデックス)</param>
+        /// <param name="p_局所リード">gap ごとの局所リード</param>
+        /// <param name="p_k長">集合の k 長</param>
+        /// <param name="p_処理">集合と、対象の中の番号を受け取る処理</param>
+        private static void V_集合ごと(List<int> p_対象gap, List<読取証拠>[] p_局所リード, int p_k長, Action<LocalKmerSet, int> p_処理)
+        {
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
+            var l_束 = new LocalKmerSet?[l_スレッド数 * C_スレッドごとにまとめるgapの数];
+            for (var l_先頭 = 0; l_先頭 < p_対象gap.Count; l_先頭 += l_束.Length)
+            {
+                var l_数 = Math.Min(l_束.Length, p_対象gap.Count - l_先頭);
+                _ = Parallel.For(0, l_数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
+                {
+                    var l_集合 = new LocalKmerSet(p_k長);
+                    p_局所リード[p_対象gap[l_先頭 + i]].ForEach(x => l_集合.V_登録_配列(x.A_配列));
+                    l_束[i] = l_集合;
+                });
+                for (var l_番目 = 0; l_番目 < l_数; l_番目++)
+                {
+                    p_処理(l_束[l_番目]!, l_先頭 + l_番目);
+                    l_束[l_番目] = null;
+                }
+            }
         }
 
         /// <summary>
@@ -601,20 +643,14 @@ namespace Tsumiki.Cores.Scaffolding
         {
             var l_拡張索引 = new ギャップkmer索引(p_k長);
             var l_種長 = Get_種長(p_k長);
-            for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
-            {
-                foreach (var l_証拠 in p_局所リード[p_未解決gap[l_未解決gapの番号]])
-                {
-                    l_拡張索引.V_登録_配列(l_証拠.A_配列, l_未解決gapの番号);
-                }
-            }
-
+            V_集合ごと(p_未解決gap, p_局所リード, p_k長, l_拡張索引.V_登録_集合);
             if (l_拡張索引.A_キー数 == 0)
             {
                 return;
             }
 
-            var l_種のふるい = Get_種のふるい(p_未解決gap.SelectMany(x => p_局所リード[x]).Select(static x => x.A_配列), l_拡張索引.A_キー数, l_種長);
+            var l_種のふるい = new ブルームフィルタ((long)l_拡張索引.A_キー数 * C_種のふるいの余裕);
+            V_集合ごと(p_未解決gap, p_局所リード, l_種長, (l_集合, _) => V_入れる_種(l_種のふるい, l_集合, l_種長));
             var l_拡張プール = new List<読取証拠>[p_未解決gap.Count];
             for (var l_未解決gapの番号 = 0; l_未解決gapの番号 < p_未解決gap.Count; l_未解決gapの番号++)
             {
