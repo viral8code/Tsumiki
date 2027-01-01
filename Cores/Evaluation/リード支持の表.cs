@@ -1,4 +1,6 @@
-﻿using Tsumiki.Commons;
+﻿using System.Numerics;
+using Tsumiki.Commons;
+using Tsumiki.Cores.Mapping;
 using Tsumiki.Utilities;
 
 namespace Tsumiki.Cores.Evaluation
@@ -16,9 +18,29 @@ namespace Tsumiki.Cores.Evaluation
         private const int C_組の数 = 64;
 
         /// <summary>
+        /// 1 語に入る印の数
+        /// </summary>
+        private const int C_語の桁 = 64;
+
+        /// <summary>
+        /// ふるいの、位置 1 つあたりの桁の数の目安
+        /// </summary>
+        private const int C_位置あたりのふるいの桁 = 8;
+
+        /// <summary>
         /// 配列と配列の間に挟む、塩基でない文字
         /// </summary>
         private const char C_配列の境 = 'N';
+
+        /// <summary>
+        /// 1 語に詰まる r-mer の長さの上限
+        /// </summary>
+        private const int C_ulong_に詰まる長さ = 32;
+
+        /// <summary>
+        /// r-mer の無い位置の、組の番号
+        /// </summary>
+        private const byte C_組の無い番号 = byte.MaxValue;
 
         /// <summary>
         /// 曖昧塩基や配列の境を含む位置の番号
@@ -55,6 +77,16 @@ namespace Tsumiki.Cores.Evaluation
         private readonly Dictionary<UInt128, int>[] _組群;
 
         /// <summary>
+        /// 混ぜた正規形の上の桁ごとの、r-mer があれば 1 の桁 (配列に無い r-mer を、表を引かずに除く)
+        /// </summary>
+        private readonly ulong[] _ふるい;
+
+        /// <summary>
+        /// 混ぜた正規形からふるいの番号を取るために捨てる桁の数
+        /// </summary>
+        private readonly int _捨てる桁;
+
+        /// <summary>
         /// 番号ごとの、リードに現れたら 1 になる印
         /// </summary>
         private readonly byte[] _印;
@@ -87,7 +119,12 @@ namespace Tsumiki.Cores.Evaluation
             this._番号列 = new int[Math.Max(0, this._並べた配列.Length - p_r長 + 1)];
             this._印 = new byte[this._番号列.Length];
             Array.Fill(this._番号列, C_無効な番号);
+            var l_ふるいの桁 = Math.Max(BitOperations.Log2(C_語の桁), BitOperations.Log2((uint)Math.Max(1, this._番号列.Length)) + BitOperations.Log2(C_位置あたりのふるいの桁));
+            this._捨てる桁 = C_語の桁 - l_ふるいの桁;
+            this._ふるい = new ulong[1 << (l_ふるいの桁 - BitOperations.Log2(C_語の桁))];
             var l_鍵列 = new UInt128[this._番号列.Length];
+            var l_組の番号列 = new byte[this._番号列.Length];
+            Array.Fill(l_組の番号列, C_組の無い番号);
             _ = Parallel.ForEach(SequenceKmerScanner.Get_区間群([this._並べた配列], p_r長), l_並列, l_区間 =>
             {
                 var l_窓 = new RollingKmer(p_r長);
@@ -95,7 +132,11 @@ namespace Tsumiki.Cores.Evaluation
                 {
                     if (l_窓.Is成功_追加(this._並べた配列[l_末尾], out var l_キー))
                     {
-                        (this._番号列[l_末尾 - p_r長 + 1], l_鍵列[l_末尾 - p_r長 + 1]) = (l_末尾 - p_r長 + 1, l_キー.A_下位);
+                        var l_位置 = l_末尾 - p_r長 + 1;
+                        var l_混ぜた値 = ブルームフィルタ.Get_混合((ulong)l_キー.A_下位);
+                        (this._番号列[l_位置], l_鍵列[l_位置], l_組の番号列[l_位置]) = (l_位置, l_キー.A_下位, (byte)Get_組の番号(l_混ぜた値));
+                        var l_ふるいの番号 = l_混ぜた値 >> this._捨てる桁;
+                        _ = Interlocked.Or(ref this._ふるい[l_ふるいの番号 / C_語の桁], 1UL << (int)(l_ふるいの番号 % C_語の桁));
                     }
                 }
             });
@@ -103,9 +144,9 @@ namespace Tsumiki.Cores.Evaluation
             _ = Parallel.For(0, C_組の数, l_並列, l_組の番号 =>
             {
                 Dictionary<UInt128, int> l_組 = [];
-                for (var l_位置 = 0; l_位置 < l_鍵列.Length; l_位置++)
+                for (var l_位置 = Array.IndexOf(l_組の番号列, (byte)l_組の番号); l_位置 >= 0; l_位置 = Array.IndexOf(l_組の番号列, (byte)l_組の番号, l_位置 + 1))
                 {
-                    if (this._番号列[l_位置] != C_無効な番号 && Get_組の番号(l_鍵列[l_位置]) == l_組の番号 && !l_組.TryAdd(l_鍵列[l_位置], l_位置))
+                    if (!l_組.TryAdd(l_鍵列[l_位置], l_位置))
                     {
                         this._番号列[l_位置] = l_組[l_鍵列[l_位置]];
                     }
@@ -128,18 +169,8 @@ namespace Tsumiki.Cores.Evaluation
             var l_開始 = 0;
             while (l_開始 + this._r長 <= p_リード.Length)
             {
-                var l_窓 = new RollingKmer(this._r長);
-                var l_次の開始 = p_リード.Length;
-                for (var l_末尾 = l_開始; l_末尾 < p_リード.Length; l_末尾++)
-                {
-                    if (l_窓.Is成功_追加(p_リード[l_末尾], out var l_キー) && this._組群[Get_組の番号(l_キー.A_下位)].TryGetValue(l_キー.A_下位, out var l_位置))
-                    {
-                        l_次の開始 = l_末尾 - this._r長 + 1 + this.Get_印を付けた数(p_リード.AsSpan(l_末尾 - this._r長 + 1), l_位置);
-                        break;
-                    }
-                }
-
-                l_開始 = l_次の開始;
+                var (l_当たり, l_位置) = this._r長 <= C_ulong_に詰まる長さ ? this.Get_次の当たり_短い窓(p_リード, l_開始) : this.Get_次の当たり(p_リード, l_開始);
+                l_開始 = l_当たり < 0 ? p_リード.Length : l_当たり + this.Get_印を付けた数(p_リード.AsSpan(l_当たり), l_位置);
             }
         }
 
@@ -157,6 +188,71 @@ namespace Tsumiki.Cores.Evaluation
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 配列にある最初の r-mer を探す
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_開始">探し始める位置</param>
+        /// <returns>リードの位置と、並べた配列で同じ r-mer の最初の位置、無ければリードの位置が -1</returns>
+        private (int A_リードの位置, int A_配列の位置) Get_次の当たり(string p_リード, int p_開始)
+        {
+            var l_窓 = new RollingKmer(this._r長);
+            for (var l_末尾 = p_開始; l_末尾 < p_リード.Length; l_末尾++)
+            {
+                if (l_窓.Is成功_追加(p_リード[l_末尾], out var l_キー) && this.Is成功_引く(l_キー.A_下位, out var l_位置))
+                {
+                    return (l_末尾 - this._r長 + 1, l_位置);
+                }
+            }
+
+            return (-1, 0);
+        }
+
+        /// <summary>
+        /// 配列にある最初の r-mer を、両方の鎖を 1 語ずつに詰めて探す (r &lt;= 32、<see cref="Get_次の当たり"/> と同じ結果)
+        /// </summary>
+        /// <param name="p_リード"></param>
+        /// <param name="p_開始">探し始める位置</param>
+        /// <returns>リードの位置と、並べた配列で同じ r-mer の最初の位置、無ければリードの位置が -1</returns>
+        private (int A_リードの位置, int A_配列の位置) Get_次の当たり_短い窓(string p_リード, int p_開始)
+        {
+            var l_マスク = ulong.MaxValue >> (C_語の桁 - (2 * this._r長));
+            var l_逆の桁 = 2 * (this._r長 - 1);
+            var (l_順, l_逆, l_有効数) = (0UL, 0UL, 0);
+            for (var l_末尾 = p_開始; l_末尾 < p_リード.Length; l_末尾++)
+            {
+                var l_値 = (ulong)塩基の詰め替え.Get_値(p_リード[l_末尾]);
+                if (l_値 == 塩基の詰め替え.C_無効な値)
+                {
+                    l_有効数 = 0;
+                    continue;
+                }
+
+                l_順 = ((l_順 << 2) | l_値) & l_マスク;
+                l_逆 = (l_逆 >> 2) | ((l_値 ^ 3UL) << l_逆の桁);
+                if (++l_有効数 >= this._r長 && this.Is成功_引く(Math.Min(l_順, l_逆), out var l_位置))
+                {
+                    return (l_末尾 - this._r長 + 1, l_位置);
+                }
+            }
+
+            return (-1, 0);
+        }
+
+        /// <summary>
+        /// 正規形の r-mer の、並べた配列での最初の位置を引く
+        /// </summary>
+        /// <param name="p_正規形"></param>
+        /// <param name="p_位置"></param>
+        /// <returns>配列に無ければ false</returns>
+        private bool Is成功_引く(UInt128 p_正規形, out int p_位置)
+        {
+            p_位置 = 0;
+            var l_混ぜた値 = ブルームフィルタ.Get_混合((ulong)p_正規形);
+            var l_ふるいの番号 = l_混ぜた値 >> this._捨てる桁;
+            return ((this._ふるい[l_ふるいの番号 / C_語の桁] >> (int)(l_ふるいの番号 % C_語の桁)) & 1UL) != 0UL && this._組群[Get_組の番号(l_混ぜた値)].TryGetValue(p_正規形, out p_位置);
+        }
 
         /// <summary>
         /// 当たった位置から、リードと配列の塩基が一致する間、続く r-mer に印を付ける
@@ -185,11 +281,11 @@ namespace Tsumiki.Cores.Evaluation
         /// <summary>
         /// 正規形の入る組の番号
         /// </summary>
-        /// <param name="p_正規形"></param>
+        /// <param name="p_混ぜた値">正規形の下位を混ぜた値</param>
         /// <returns></returns>
-        private static int Get_組の番号(UInt128 p_正規形)
+        private static int Get_組の番号(ulong p_混ぜた値)
         {
-            return (int)(ブルームフィルタ.Get_混合((ulong)p_正規形) & (C_組の数 - 1));
+            return (int)(p_混ぜた値 & (C_組の数 - 1));
         }
 
         #endregion
