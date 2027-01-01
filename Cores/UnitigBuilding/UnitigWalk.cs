@@ -27,9 +27,19 @@ namespace Tsumiki.Cores.UnitigBuilding
         private readonly 大きいkの作業域? _作業域 = p_kmerインデックス.A_k長 > TrustedKmerIndex.C_パック値のk上限 ? new 大きいkの作業域(p_kmerインデックス.A_k長) : null;
 
         /// <summary>
-        /// 組み立て中の配列
+        /// 組み立て中の配列 (塩基 ID)
         /// </summary>
-        private readonly List<char> _配列 = [];
+        private readonly List<byte> _配列 = [];
+
+        /// <summary>
+        /// 最後に進んだ k-mer の件の番号
+        /// </summary>
+        private int _終わりの番号;
+
+        /// <summary>
+        /// 最後に進んだ k-mer が正規形の向きか
+        /// </summary>
+        private bool _Is終わりが正規;
 
         #endregion
 
@@ -42,19 +52,53 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <returns>組み上がった unitig</returns>
         public 走査結果 Get_走査結果(ReadOnlySpan<byte> p_開始kmer)
         {
-            this._配列.Clear();
-            foreach (var l_塩基ID in p_開始kmer)
-            {
-                this._配列.Add(Util.Get_塩基文字(l_塩基ID));
-            }
+            var l_平均カバレッジ = this.Get_進んだ平均カバレッジ(p_開始kmer);
+            return new 走査結果(UnitigWalk.Get_文字列(CollectionsMarshal.AsSpan(this._配列)), l_平均カバレッジ);
+        }
 
-            var l_合計 = this._辿り is { } l_辿り ? this.Get_進んだカバレッジの合計(l_辿り, l_辿り.Get_状態(p_開始kmer)) : this.Get_進んだカバレッジの合計(this._作業域!, new KmerKey(p_開始kmer));
-            return new 走査結果(new string(CollectionsMarshal.AsSpan(this._配列)), (double)l_合計 / (this._配列.Count - p_開始kmer.Length + 1));
+        /// <summary>
+        /// 開始点から同じように前進して、塩基 ID 列と平均カバレッジと、終わりから逆相補の向きに見た開始点を返す
+        /// </summary>
+        /// <param name="p_開始点">walk の起点となる k-mer の件の番号の 2 倍 (逆相補の向きなら + 1)</param>
+        /// <returns></returns>
+        public (byte[] A_塩基列, double A_平均カバレッジ, int A_反対の開始点) Get_塩基列(int p_開始点)
+        {
+            var l_平均カバレッジ = this.Get_進んだ平均カバレッジ(p_kmerインデックス.Get_塩基列_向き(p_開始点));
+            return ([.. this._配列], l_平均カバレッジ, (2 * this._終わりの番号) + (this._Is終わりが正規 ? 1 : 0));
+        }
+
+        /// <summary>
+        /// 塩基 ID 列を文字列にする
+        /// </summary>
+        /// <param name="p_塩基列">塩基 ID 列</param>
+        /// <returns></returns>
+        public static string Get_文字列(ReadOnlySpan<byte> p_塩基列)
+        {
+            return string.Create(p_塩基列.Length, p_塩基列, static (l_文字列, l_塩基列) =>
+            {
+                for (var l_位置 = 0; l_位置 < l_文字列.Length; l_位置++)
+                {
+                    l_文字列[l_位置] = Util.Get_塩基文字(l_塩基列[l_位置]);
+                }
+            });
         }
 
         #endregion
 
         #region 内部メソッド
+
+        /// <summary>
+        /// 開始 k-mer から前進して配列を組み立てる
+        /// </summary>
+        /// <param name="p_開始kmer">walk の起点となる、信頼できる k-mer</param>
+        /// <returns>通った k-mer の出現回数の平均</returns>
+        private double Get_進んだ平均カバレッジ(ReadOnlySpan<byte> p_開始kmer)
+        {
+            this._配列.Clear();
+            this._配列.AddRange(p_開始kmer);
+            var l_合計 = this._辿り is { } l_辿り ? this.Get_進んだカバレッジの合計(l_辿り, l_辿り.Get_状態(p_開始kmer)) : this.Get_進んだカバレッジの合計(this._作業域!, new KmerKey(p_開始kmer));
+            return (double)l_合計 / (this._配列.Count - p_開始kmer.Length + 1);
+        }
 
         /// <summary>
         /// 開始 k-mer から前進し、通った塩基を配列に足す (k &lt;= 128)
@@ -65,11 +109,15 @@ namespace Tsumiki.Cores.UnitigBuilding
         private ulong Get_進んだカバレッジの合計(PackedKmerStepper p_辿り, 長状態 p_開始)
         {
             var l_状態 = p_開始;
-            var l_値 = p_kmerインデックス.Get_生の値(l_状態);
+            var l_Is正規 = PackedKmerStepper.Is順が正規(l_状態);
+            var l_番号 = p_kmerインデックス.Get_番号(l_状態);
+            var l_値 = p_kmerインデックス.Get_生の値(l_番号);
             var l_合計 = TrustedKmerIndex.Get_カバレッジ(l_値);
             while (true)
             {
-                var l_後ろの印 = (uint)TrustedKmerIndex.Get_後ろの印(l_値, PackedKmerStepper.Is順が正規(l_状態));
+                this._終わりの番号 = l_番号;
+                this._Is終わりが正規 = l_Is正規;
+                var l_後ろの印 = (uint)TrustedKmerIndex.Get_後ろの印(l_値, l_Is正規);
                 if (!BitOperations.IsPow2(l_後ろの印))
                 {
                     return l_合計;
@@ -83,13 +131,15 @@ namespace Tsumiki.Cores.UnitigBuilding
                 }
 
                 l_状態 = l_次;
-                l_値 = p_kmerインデックス.Get_生の値(l_状態);
-                if (!BitOperations.IsPow2((uint)TrustedKmerIndex.Get_前の印(l_値, PackedKmerStepper.Is順が正規(l_状態))) || (l_状態.A_順上 == p_開始.A_順上 && l_状態.A_順下 == p_開始.A_順下))
+                l_Is正規 = PackedKmerStepper.Is順が正規(l_状態);
+                l_番号 = p_kmerインデックス.Get_番号(l_状態);
+                l_値 = p_kmerインデックス.Get_生の値(l_番号);
+                if (!BitOperations.IsPow2((uint)TrustedKmerIndex.Get_前の印(l_値, l_Is正規)) || (l_状態.A_順上 == p_開始.A_順上 && l_状態.A_順下 == p_開始.A_順下))
                 {
                     return l_合計;
                 }
 
-                this._配列.Add(Util.Get_塩基文字((byte)(l_塩基の値 + 1)));
+                this._配列.Add((byte)(l_塩基の値 + 1));
                 l_合計 += TrustedKmerIndex.Get_カバレッジ(l_値);
             }
         }
@@ -107,10 +157,13 @@ namespace Tsumiki.Cores.UnitigBuilding
             p_作業域.A_順.CopyTo(p_作業域.A_候補);
             p_作業域.A_逆.CopyTo(p_作業域.A_候補の逆);
             var l_Is正規 = p_作業域.Is候補が正規();
-            var l_値 = p_kmerインデックス.Get_生の値(p_作業域.Get_候補の鍵());
+            var l_番号 = p_kmerインデックス.Get_番号(p_作業域.Get_候補の鍵());
+            var l_値 = p_kmerインデックス.Get_生の値(l_番号);
             var l_合計 = TrustedKmerIndex.Get_カバレッジ(l_値);
             while (true)
             {
+                this._終わりの番号 = l_番号;
+                this._Is終わりが正規 = l_Is正規;
                 var l_後ろの印 = (uint)TrustedKmerIndex.Get_後ろの印(l_値, l_Is正規);
                 if (!BitOperations.IsPow2(l_後ろの印))
                 {
@@ -125,13 +178,14 @@ namespace Tsumiki.Cores.UnitigBuilding
                 }
 
                 l_Is正規 = p_作業域.Is候補が正規();
-                l_値 = p_kmerインデックス.Get_生の値(p_作業域.Get_候補の鍵());
+                l_番号 = p_kmerインデックス.Get_番号(p_作業域.Get_候補の鍵());
+                l_値 = p_kmerインデックス.Get_生の値(l_番号);
                 if (!BitOperations.IsPow2((uint)TrustedKmerIndex.Get_前の印(l_値, l_Is正規)) || p_作業域.A_候補.AsSpan().SequenceEqual(l_開始))
                 {
                     return l_合計;
                 }
 
-                this._配列.Add(Util.Get_塩基文字((byte)(l_塩基の値 + 1)));
+                this._配列.Add((byte)(l_塩基の値 + 1));
                 l_合計 += TrustedKmerIndex.Get_カバレッジ(l_値);
                 p_作業域.A_候補.CopyTo(p_作業域.A_順);
                 p_作業域.A_候補の逆.CopyTo(p_作業域.A_逆);

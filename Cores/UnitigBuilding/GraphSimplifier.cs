@@ -52,14 +52,13 @@ namespace Tsumiki.Cores.UnitigBuilding
         {
             var l_基準長 = p_リード長 is { } l_リード長 ? Math.Min(p_k長, l_リード長 / 2) : p_k長;
             var l_tip長閾値 = p_tip長閾値 ?? Math.Max(10 * l_基準長, p_リード長 ?? 0);
-            var l_開始kmer = p_kmerインデックス.Get_開始kmer一覧();
+            var l_一覧 = new UnitigRoster(p_kmerインデックス);
             for (var l_反復 = 1; l_反復 <= p_最大反復数; l_反復++)
             {
-                var l_unitig配列群 = Get_Unitig群(p_kmerインデックス, l_開始kmer);
-                var l_unitig群 = Get_Unitig情報(l_unitig配列群);
+                var l_unitig群 = l_一覧.Get_いまの一覧();
                 var l_基準値 = Get_長さ加重中央カバレッジ(l_unitig群);
                 var l_信頼下限 = ConfigurationManager.A_スペクトルモデル?.A_信頼下限;
-                var l_判定群 = l_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(x => Get_判定(p_kmerインデックス, x.A_塩基列, x.A_平均カバレッジ, p_k長, l_tip長閾値, l_基準値, l_信頼下限, p_低カバレッジ比, p_tipカバレッジ比)).OfType<整理判定>().ToArray();
+                var l_判定群 = l_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(x => Get_判定(p_kmerインデックス, x, p_k長, l_tip長閾値, l_基準値, l_信頼下限, p_低カバレッジ比, p_tipカバレッジ比)).OfType<整理判定>().ToArray();
                 var l_見送り = Get_見送る判定(p_kmerインデックス, l_判定群, p_k長);
                 var l_除去tip数 = 0;
                 var l_剥がしたkmer数 = 0;
@@ -72,6 +71,7 @@ namespace Tsumiki.Cores.UnitigBuilding
                     }
 
                     var l_判定 = l_判定群[l_判定群の番号];
+                    l_判定.A_unitig.A_Is外した = true;
                     if (l_判定.A_Is除去)
                     {
                         V_除去_Unitig全体(p_kmerインデックス, l_判定.A_塩基列, p_k長);
@@ -87,46 +87,18 @@ namespace Tsumiki.Cores.UnitigBuilding
                 Logger.V_出力(メッセージID.グラフ単純化の反復, l_反復, l_unitig群.Length, l_tip長閾値, l_基準値, l_除去tip数, l_剥がしたkmer数, l_トリミングしたunitig数);
                 if (l_除去tip数 == 0 && l_剥がしたkmer数 == 0)
                 {
-                    p_最後のunitig群?.AddRange(l_unitig配列群.Select(static x => x.A_配列));
-                    return l_開始kmer;
+                    p_最後のunitig群?.AddRange(l_unitig群.Select(static x => UnitigWalk.Get_文字列(x.A_塩基列)));
+                    return l_一覧.Get_開始kmer一覧();
                 }
-
-                l_開始kmer = p_kmerインデックス.Get_開始kmer一覧();
             }
 
             Logger.V_出力(メッセージID.グラフ単純化が収束しない, p_最大反復数, p_k長);
-            return l_開始kmer;
+            return p_kmerインデックス.Get_開始kmer一覧();
         }
 
         #endregion
 
         #region 内部メソッド
-
-        /// <summary>
-        /// 開始 k-mer から walk して、いまの unitig を列挙する
-        /// </summary>
-        /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
-        /// <param name="p_開始kmer">walk を始める k-mer</param>
-        /// <returns>unitig の配列と平均カバレッジ</returns>
-        private static List<走査結果> Get_Unitig群(TrustedKmerIndex p_kmerインデックス, List<byte[]> p_開始kmer)
-        {
-            var l_walk結果 = UnitigMaker.Get_走査結果群(p_kmerインデックス, p_開始kmer);
-            List<走査結果> l_unitig群 = [];
-            HashSet<string> l_既出 = [];
-            foreach (var l_結果 in l_walk結果)
-            {
-                if (l_既出.Contains(l_結果.A_配列))
-                {
-                    continue;
-                }
-
-                _ = l_既出.Add(l_結果.A_配列);
-                _ = l_既出.Add(Util.V_逆相補(l_結果.A_配列));
-                l_unitig群.Add(l_結果);
-            }
-
-            return l_unitig群;
-        }
 
         /// <summary>
         /// tip の平均カバレッジと比べる相手
@@ -183,8 +155,7 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// 反復の始めのグラフだけを見て、1 本の unitig を除くか、端を削るかを決める
         /// </summary>
         /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
-        /// <param name="p_塩基列">unitig の塩基 ID 列</param>
-        /// <param name="p_平均カバレッジ">unitig の平均カバレッジ</param>
+        /// <param name="p_unitig">unitig</param>
         /// <param name="p_k長">k 長</param>
         /// <param name="p_tip長閾値">これより短い行き止まりを tip の候補にする</param>
         /// <param name="p_基準値">全体の基準カバレッジ</param>
@@ -192,28 +163,29 @@ namespace Tsumiki.Cores.UnitigBuilding
         /// <param name="p_低カバレッジ比">端を削る閾値の比</param>
         /// <param name="p_tipカバレッジ比">tip とみなすカバレッジ比</param>
         /// <returns>判定、何もしないなら null</returns>
-        private static 整理判定? Get_判定(TrustedKmerIndex p_kmerインデックス, byte[] p_塩基列, double p_平均カバレッジ, int p_k長, int p_tip長閾値, double p_基準値, double? p_信頼下限, double p_低カバレッジ比, double p_tipカバレッジ比)
+        private static 整理判定? Get_判定(TrustedKmerIndex p_kmerインデックス, 走査済みUnitig p_unitig, int p_k長, int p_tip長閾値, double p_基準値, double? p_信頼下限, double p_低カバレッジ比, double p_tipカバレッジ比)
         {
-            if (p_塩基列.Length < p_k長)
+            var l_塩基列 = p_unitig.A_塩基列;
+            if (l_塩基列.Length < p_k長)
             {
                 return null;
             }
 
-            var l_先頭次数 = p_kmerインデックス.Get_入次数(p_塩基列.AsSpan(0, p_k長));
-            var l_末尾次数 = p_kmerインデックス.Get_出次数(p_塩基列.AsSpan(p_塩基列.Length - p_k長, p_k長));
-            var l_kmer数 = p_塩基列.Length - p_k長 + 1;
-            if (p_塩基列.Length < p_tip長閾値 && (l_先頭次数 == 0 || l_末尾次数 == 0))
+            var l_先頭次数 = p_kmerインデックス.Get_入次数(l_塩基列.AsSpan(0, p_k長));
+            var l_末尾次数 = p_kmerインデックス.Get_出次数(l_塩基列.AsSpan(l_塩基列.Length - p_k長, p_k長));
+            var l_kmer数 = l_塩基列.Length - p_k長 + 1;
+            if (l_塩基列.Length < p_tip長閾値 && (l_先頭次数 == 0 || l_末尾次数 == 0))
             {
-                var l_Is無条件信頼 = p_信頼下限 is { } l_下限 && p_平均カバレッジ >= l_下限;
-                var l_比較基準 = Get_tip比較基準(p_kmerインデックス, p_塩基列, p_k長, l_先頭次数, l_末尾次数, p_基準値);
-                if (!l_Is無条件信頼 && l_比較基準 is { } l_基準 && (l_基準 <= 0D || p_平均カバレッジ < l_基準 * p_tipカバレッジ比))
+                var l_Is無条件信頼 = p_信頼下限 is { } l_下限 && p_unitig.A_平均カバレッジ >= l_下限;
+                var l_比較基準 = Get_tip比較基準(p_kmerインデックス, l_塩基列, p_k長, l_先頭次数, l_末尾次数, p_基準値);
+                if (!l_Is無条件信頼 && l_比較基準 is { } l_基準 && (l_基準 <= 0D || p_unitig.A_平均カバレッジ < l_基準 * p_tipカバレッジ比))
                 {
-                    return new 整理判定(p_塩基列, p_平均カバレッジ, true, l_kmer数, 0, Get_合流側kmer群(p_塩基列, p_k長, l_先頭次数 > 0, l_末尾次数 > 0));
+                    return new 整理判定(p_unitig, true, l_kmer数, 0, Get_合流側kmer群(l_塩基列, p_k長, l_先頭次数 > 0, l_末尾次数 > 0));
                 }
             }
 
-            var (l_先頭から, l_末尾から) = Get_低カバレッジ端の数(p_kmerインデックス, p_塩基列, p_k長, p_低カバレッジ比, p_基準値, l_先頭次数, l_末尾次数);
-            return l_先頭から + l_末尾から == 0 ? null : new 整理判定(p_塩基列, p_平均カバレッジ, false, l_先頭から, l_末尾から, Get_合流側kmer群(p_塩基列, p_k長, l_先頭から > 0 && l_先頭次数 > 0, l_末尾から > 0 && l_末尾次数 > 0));
+            var (l_先頭から, l_末尾から) = Get_低カバレッジ端の数(p_kmerインデックス, l_塩基列, p_k長, p_低カバレッジ比, p_基準値, l_先頭次数, l_末尾次数);
+            return l_先頭から + l_末尾から == 0 ? null : new 整理判定(p_unitig, false, l_先頭から, l_末尾から, Get_合流側kmer群(l_塩基列, p_k長, l_先頭から > 0 && l_先頭次数 > 0, l_末尾から > 0 && l_末尾次数 > 0));
         }
 
         /// <summary>
@@ -392,21 +364,11 @@ namespace Tsumiki.Cores.UnitigBuilding
         }
 
         /// <summary>
-        /// 各 unitig の塩基列と平均カバレッジ
-        /// </summary>
-        /// <param name="p_unitig群"></param>
-        /// <returns></returns>
-        private static (byte[] A_塩基列, double A_平均カバレッジ)[] Get_Unitig情報(List<走査結果> p_unitig群)
-        {
-            return [.. p_unitig群.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数)).Select(static x => (Util.V_変換_塩基列(x.A_配列), x.A_平均カバレッジ))];
-        }
-
-        /// <summary>
         /// 全 unitig の平均カバレッジの長さ加重中央値
         /// </summary>
         /// <param name="p_unitig群"></param>
         /// <returns></returns>
-        private static double Get_長さ加重中央カバレッジ((byte[] A_塩基列, double A_平均カバレッジ)[] p_unitig群)
+        private static double Get_長さ加重中央カバレッジ(走査済みUnitig[] p_unitig群)
         {
             return StatsUtil.Get_長さ加重中央値(p_unitig群.Select(x => ((long)x.A_塩基列.Length, x.A_平均カバレッジ)));
         }
