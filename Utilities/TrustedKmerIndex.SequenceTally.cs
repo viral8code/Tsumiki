@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Collections.Concurrent;
+using System.Numerics;
 using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Utilities
@@ -57,6 +58,48 @@ namespace Tsumiki.Utilities
         public void V_戻す_配列の数_正規形(KmerKey p_正規形)
         {
             this.V_戻す_配列の数(this.Get_番号(p_正規形));
+        }
+
+        /// <summary>
+        /// 配列の区間ごとに、信頼できる k-mer が配列に出た数を並列に足す (戻すまで出現回数は引けない)
+        /// </summary>
+        /// <param name="p_配列群">数える配列</param>
+        /// <param name="p_スレッド数">並列度</param>
+        public void V_数える_配列群(IReadOnlyList<string> p_配列群, int p_スレッド数)
+        {
+            _ = Parallel.ForEach(SequenceKmerScanner.Get_区間群(p_配列群, this._k長), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, p_スレッド数) }, l_区間 =>
+            {
+                var l_番号群 = new int[l_区間.A_終了 - l_区間.A_開始];
+                this.V_引く_配列(p_配列群[l_区間.A_配列番号], l_区間.A_開始, l_番号群);
+                foreach (var l_番号 in l_番号群)
+                {
+                    _ = this.Is成功_足す_配列の数(l_番号);
+                }
+            });
+        }
+
+        /// <summary>
+        /// すべての k-mer の、配列に出た数を 0 に戻す (数えた配列を辿らずに、値を並んだ順に直す)
+        /// </summary>
+        /// <param name="p_スレッド数">並列度</param>
+        public void V_戻す_配列の数_全部(int p_スレッド数)
+        {
+            var l_表 = this._信頼kmer!;
+            if (l_表.A_番号の上限 == 0)
+            {
+                return;
+            }
+
+            _ = Parallel.ForEach(Partitioner.Create(0, l_表.A_番号の上限), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, p_スレッド数) }, l_範囲 =>
+            {
+                for (var l_番号 = l_範囲.Item1; l_番号 < l_範囲.Item2; l_番号++)
+                {
+                    if (l_表.Is使用中(l_番号))
+                    {
+                        l_表.Get_値の参照(l_番号) &= (1UL << C_配列の数の桁) - 1UL;
+                    }
+                }
+            });
         }
 
         /// <summary>

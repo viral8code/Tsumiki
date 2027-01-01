@@ -47,7 +47,7 @@ namespace Tsumiki.Cores.Evaluation
             var l_欠損延べ数 = 0L;
             var l_過剰延べ数 = 0L;
             var l_単一コピー上限 = p_単一コピー上限 ?? KmerHistogram.C_単一コピー上限の最小比 * p_単一コピー基準値;
-            SequenceKmerScanner.V_数える_信頼kmer(p_アンカーインデックス, l_配列群, l_スレッド数);
+            p_アンカーインデックス.V_数える_配列群(l_配列群, l_スレッド数);
             foreach (var (l_カバレッジ, l_出現数) in p_アンカーインデックス.Get_カバレッジと配列の数一覧())
             {
                 var l_期待コピー数 = KmerHistogram.Get_期待コピー数(l_カバレッジ, p_単一コピー基準値, l_単一コピー上限);
@@ -56,7 +56,7 @@ namespace Tsumiki.Cores.Evaluation
                 l_過剰延べ数 += Math.Max(0L, l_出現数 - l_期待コピー数);
             }
 
-            SequenceKmerScanner.V_戻す_数(p_アンカーインデックス, l_配列群, l_スレッド数);
+            p_アンカーインデックス.V_戻す_配列の数_全部(l_スレッド数);
             return new アセンブリ評価(A_期待延べ数: l_期待延べ数, A_欠損延べ数: l_欠損延べ数, A_過剰延べ数: l_過剰延べ数, A_総延長: l_総延長, A_本数: l_配列群.Count, A_NG50: Get_NG50([.. l_配列群.Select(static x => x.Length)], p_推定ゲノムサイズ, l_総延長), A_環状本数: l_環状群.Count, A_環状化率: p_推定ゲノムサイズ > 0L ? (double)l_環状群.Sum(static x => (long)x.A_配列.Length) / p_推定ゲノムサイズ : 0D);
         }
 
