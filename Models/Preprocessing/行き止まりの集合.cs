@@ -16,6 +16,11 @@ namespace Tsumiki.Models.Preprocessing
         /// </summary>
         private const int C_目印の長さの上限 = 13;
 
+        /// <summary>
+        /// 詰めたリードをスタックに置く語数の上限
+        /// </summary>
+        private const int C_スタックに置く語数の上限 = 64;
+
         #endregion
 
         #region 内部変数
@@ -138,10 +143,46 @@ namespace Tsumiki.Models.Preprocessing
         /// <returns></returns>
         private bool Has目印(string p_リード)
         {
-            var l_窓 = new SmallRollingKmer(this._目印の長さ);
-            foreach (var l_塩基 in p_リード)
+            var l_語数 = 詰めた塩基.Get_語数(p_リード.Length);
+            var l_語群 = l_語数 <= C_スタックに置く語数の上限 ? stackalloc ulong[2 * l_語数] : new ulong[2 * l_語数];
+            var l_語 = l_語群[..l_語数];
+            var l_曖昧 = l_語群[l_語数..];
+            _ = 詰めた塩基.Has曖昧_詰める(p_リード, [], 0, l_語, l_曖昧);
+            for (var l_開始 = 詰めた塩基.Get_次の印(l_曖昧, 0, true, p_リード.Length); l_開始 < p_リード.Length;)
             {
-                if (l_窓.Is成功_追加(l_塩基, out var l_値) && (this._目印[l_値 >> 6] >> (int)(l_値 & 63UL) & 1UL) != 0UL)
+                var l_終わり = 詰めた塩基.Get_次の印(l_曖昧, l_開始, false, p_リード.Length);
+                if (this.Has目印(l_語, l_開始, l_終わり))
+                {
+                    return true;
+                }
+
+                l_開始 = 詰めた塩基.Get_次の印(l_曖昧, l_終わり, true, p_リード.Length);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 塩基だけが続く範囲に、集合の k-mer の目印が 1 つでもあるか
+        /// </summary>
+        /// <param name="p_語">2 bit に詰めたリード</param>
+        /// <param name="p_開始">範囲の始まり</param>
+        /// <param name="p_終わり">範囲の終わり (含まない)</param>
+        /// <returns>あれば true</returns>
+        private bool Has目印(ReadOnlySpan<ulong> p_語, int p_開始, int p_終わり)
+        {
+            var l_マスク = ulong.MaxValue >> (64 - (2 * this._目印の長さ));
+            var l_逆の先頭 = 2 * (this._目印の長さ - 1);
+            var l_目印 = this._目印;
+            var l_順 = 0UL;
+            var l_逆 = 0UL;
+            for (var l_位置 = p_開始; l_位置 < p_終わり; l_位置++)
+            {
+                var l_塩基 = (p_語[l_位置 >> 5] >> (62 - ((l_位置 & 31) << 1))) & 3UL;
+                l_順 = ((l_順 << 2) | l_塩基) & l_マスク;
+                l_逆 = (l_逆 >> 2) | ((l_塩基 ^ 3UL) << l_逆の先頭);
+                var l_値 = Math.Min(l_順, l_逆);
+                if (((l_目印[l_値 >> 6] >> (int)(l_値 & 63UL)) & 1UL) != 0UL && l_位置 - p_開始 + 1 >= this._目印の長さ)
                 {
                     return true;
                 }
