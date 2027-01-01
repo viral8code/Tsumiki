@@ -30,6 +30,11 @@ namespace Tsumiki.Utilities
         public const int C_パック値のk上限 = 128;
 
         /// <summary>
+        /// パック値で扱える k の、鍵の語数の上限
+        /// </summary>
+        private const int C_パック値の語数の上限 = 4;
+
+        /// <summary>
         /// ヒストグラムを配列で数える出現回数の上限
         /// </summary>
         internal const int C_配列で数える出現回数の上限 = 1 << 16;
@@ -85,49 +90,14 @@ namespace Tsumiki.Utilities
         private static ulong[]? _引く鍵の語;
 
         /// <summary>
-        /// 信頼できる k-mer と出現回数 (k &gt; 128)
+        /// 信頼できる k-mer と、出現回数と隣の印を詰めた値 (鍵は、k &lt;= 128 なら右詰め、k &gt; 128 なら左詰めの語の並び)
         /// </summary>
-        private Dictionary<KmerKey, ulong>? _信頼kmer_大;
+        private 信頼kmer表? _信頼kmer;
 
         /// <summary>
-        /// 信頼できる k-mer に無いことを速く答えるふるい (k &lt;= 128、カットオフの後に作る)
+        /// カットオフ未満で控えた k-mer と出現回数 (鍵は信頼できる k-mer と同じ詰め方)
         /// </summary>
-        private ブルームフィルタ? _ふるい;
-
-        /// <summary>
-        /// 信頼できる k-mer と出現回数 (k &lt;= 32)
-        /// </summary>
-        private Dictionary<ulong, ulong>? _信頼kmer_小;
-
-        /// <summary>
-        /// 信頼できる k-mer と出現回数 (33 &lt;= k &lt;= 64)
-        /// </summary>
-        private Dictionary<UInt128, ulong>? _信頼kmer_中;
-
-        /// <summary>
-        /// 信頼できる k-mer と出現回数 (65 &lt;= k &lt;= 128)
-        /// </summary>
-        private Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>? _信頼kmer_長;
-
-        /// <summary>
-        /// カットオフ未満で控えた k-mer と出現回数 (k &gt; 128)
-        /// </summary>
-        private Dictionary<KmerKey, ulong>? _控えkmer_大;
-
-        /// <summary>
-        /// カットオフ未満で控えた k-mer と出現回数 (k &lt;= 32)
-        /// </summary>
-        private Dictionary<ulong, ulong>? _控えkmer_小;
-
-        /// <summary>
-        /// カットオフ未満で控えた k-mer と出現回数 (33 &lt;= k &lt;= 64)
-        /// </summary>
-        private Dictionary<UInt128, ulong>? _控えkmer_中;
-
-        /// <summary>
-        /// カットオフ未満で控えた k-mer と出現回数 (65 &lt;= k &lt;= 128)
-        /// </summary>
-        private Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>? _控えkmer_長;
+        private 信頼kmer表? _控えkmer;
 
         /// <summary>
         /// シャードごとにまとめた件の置き場所
@@ -148,6 +118,11 @@ namespace Tsumiki.Utilities
         /// k 長
         /// </summary>
         private readonly int _k長;
+
+        /// <summary>
+        /// 表の鍵の語数
+        /// </summary>
+        private readonly int _語数;
 
         /// <summary>
         /// 64 bit のキーで所属を調べるか
@@ -176,7 +151,7 @@ namespace Tsumiki.Utilities
         /// <summary>
         /// カットオフ未満で控えている k-mer の数
         /// </summary>
-        public int A_控えkmer数 => this._控えkmer_小?.Count ?? this._控えkmer_中?.Count ?? this._控えkmer_長?.Count ?? this._控えkmer_大?.Count ?? 0;
+        public int A_控えkmer数 => this._控えkmer?.Count ?? 0;
 
         /// <summary>
         /// カウンタのシャード数
@@ -205,6 +180,7 @@ namespace Tsumiki.Utilities
         public TrustedKmerIndex(string p_一時ディレクトリ, int p_k長)
         {
             this._k長 = p_k長;
+            this._語数 = (p_k長 + 31) >> 5;
             this._Is小経路使用 = this._k長 <= 32;
             this._Is中経路使用 = this._k長 is > 32 and <= 64;
             this._Is長経路使用 = this._k長 is > 64 and <= C_パック値のk上限;
@@ -231,6 +207,7 @@ namespace Tsumiki.Utilities
         public TrustedKmerIndex(string p_一時ディレクトリ, int p_k長, 数えた結果 p_数えた結果)
         {
             this._k長 = p_k長;
+            this._語数 = (p_k長 + 31) >> 5;
             this._Is小経路使用 = this._k長 <= 32;
             this._Is中経路使用 = this._k長 is > 32 and <= 64;
             this._Is長経路使用 = this._k長 is > 64 and <= C_パック値のk上限;
@@ -373,7 +350,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this.Has信頼_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Has信頼_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Has信頼_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.ContainsKey(Get_引く鍵_大(p_kmer));
+            return this.Get_番号(this._信頼kmer!, p_kmer) != 信頼kmer表.C_無し;
         }
 
         /// <summary>
@@ -383,7 +360,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer_小(ulong p_正規形)
         {
-            return this.Has信頼_小(p_正規形);
+            return this._信頼kmer!.Get_番号(p_正規形) != 信頼kmer表.C_無し;
         }
 
         /// <summary>
@@ -393,7 +370,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer_中(UInt128 p_正規形)
         {
-            return this.Has信頼_中(p_正規形);
+            return this._信頼kmer!.Get_番号(UInt128.Zero, p_正規形) != 信頼kmer表.C_無し;
         }
 
         /// <summary>
@@ -404,7 +381,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            return this._Is小経路使用 ? this.Has信頼_小((ulong)p_下位) : this._Is中経路使用 ? this.Has信頼_中(p_下位) : this.Has信頼_長((p_上位, p_下位));
+            return this.Get_番号_正規形(this._信頼kmer!, p_上位, p_下位) != 信頼kmer表.C_無し;
         }
 
         /// <summary>
@@ -414,7 +391,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Haskmer_正規形(KmerKey p_正規形)
         {
-            return this._信頼kmer_大!.ContainsKey(p_正規形);
+            return this._信頼kmer!.Get_番号(p_正規形.A_パック済みデータ) != 信頼kmer表.C_無し;
         }
 
         /// <summary>
@@ -424,7 +401,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public ulong Get_カバレッジ(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this.Get_信頼カバレッジ_小(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this.Get_信頼カバレッジ_中(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this.Get_信頼カバレッジ_長(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.GetValueOrDefault(Get_引く鍵_大(p_kmer), 0UL) & C_カバレッジのマスク;
+            return Get_値(this._信頼kmer!, this.Get_番号(this._信頼kmer!, p_kmer)) & C_カバレッジのマスク;
         }
 
         /// <summary>
@@ -435,7 +412,7 @@ namespace Tsumiki.Utilities
         /// <returns>無ければ 0</returns>
         public ulong Get_カバレッジ_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            return this._Is小経路使用 ? this.Get_信頼カバレッジ_小((ulong)p_下位) : this._Is中経路使用 ? this.Get_信頼カバレッジ_中(p_下位) : this.Get_信頼カバレッジ_長((p_上位, p_下位));
+            return Get_値(this._信頼kmer!, this.Get_番号_正規形(this._信頼kmer!, p_上位, p_下位)) & C_カバレッジのマスク;
         }
 
         /// <summary>
@@ -445,7 +422,7 @@ namespace Tsumiki.Utilities
         /// <returns>無ければ 0</returns>
         public ulong Get_カバレッジ_正規形(KmerKey p_正規形)
         {
-            return this._信頼kmer_大!.GetValueOrDefault(p_正規形, 0UL) & C_カバレッジのマスク;
+            return Get_値(this._信頼kmer!, this._信頼kmer!.Get_番号(p_正規形.A_パック済みデータ)) & C_カバレッジのマスク;
         }
 
         /// <summary>
@@ -455,7 +432,7 @@ namespace Tsumiki.Utilities
         /// <returns>控えに無ければ 0</returns>
         public ulong Get_控えカバレッジ(Span<byte> p_kmer)
         {
-            return this._Is小経路使用 ? this._控えkmer_小?.GetValueOrDefault(Get_正規形_小(p_kmer), 0UL) ?? 0UL : this._Is中経路使用 ? this._控えkmer_中?.GetValueOrDefault(Get_正規形_中(p_kmer), 0UL) ?? 0UL : this._Is長経路使用 ? this._控えkmer_長?.GetValueOrDefault(Get_正規形_長(p_kmer), 0UL) ?? 0UL : this._控えkmer_大?.GetValueOrDefault(Get_引く鍵_大(p_kmer), 0UL) ?? 0UL;
+            return this._控えkmer is { } l_控え ? Get_値(l_控え, this.Get_番号(l_控え, p_kmer)) : 0UL;
         }
 
         /// <summary>
@@ -466,7 +443,7 @@ namespace Tsumiki.Utilities
         /// <returns>控えに無ければ 0</returns>
         public ulong Get_控えカバレッジ_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            return this._Is小経路使用 ? this._控えkmer_小?.GetValueOrDefault((ulong)p_下位, 0UL) ?? 0UL : this._Is中経路使用 ? this._控えkmer_中?.GetValueOrDefault(p_下位, 0UL) ?? 0UL : this._控えkmer_長?.GetValueOrDefault((p_上位, p_下位), 0UL) ?? 0UL;
+            return this._控えkmer is { } l_控え ? Get_値(l_控え, this.Get_番号_正規形(l_控え, p_上位, p_下位)) : 0UL;
         }
 
         /// <summary>
@@ -476,7 +453,7 @@ namespace Tsumiki.Utilities
         /// <returns>控えに無ければ 0</returns>
         public ulong Get_控えカバレッジ_正規形(KmerKey p_正規形)
         {
-            return this._控えkmer_大?.GetValueOrDefault(p_正規形, 0UL) ?? 0UL;
+            return this._控えkmer is { } l_控え ? Get_値(l_控え, l_控え.Get_番号(p_正規形.A_パック済みデータ)) : 0UL;
         }
 
         /// <summary>
@@ -484,10 +461,7 @@ namespace Tsumiki.Utilities
         /// </summary>
         public void V_解放_控え()
         {
-            this._控えkmer_小 = null;
-            this._控えkmer_中 = null;
-            this._控えkmer_長 = null;
-            this._控えkmer_大 = null;
+            this._控えkmer = null;
         }
 
         /// <summary>
@@ -605,23 +579,18 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public IEnumerable<UInt128> Get_信頼パック値一覧()
         {
-            if (this._Is小経路使用)
-            {
-                foreach (var l_パック済み in this._信頼kmer_小!.Keys)
-                {
-                    yield return l_パック済み;
-                }
-            }
-            else if (this._Is中経路使用)
-            {
-                foreach (var l_パック済み in this._信頼kmer_中!.Keys)
-                {
-                    yield return l_パック済み;
-                }
-            }
-            else
+            if (!this._Is小経路使用 && !this._Is中経路使用)
             {
                 throw new InvalidOperationException(nameof(Get_信頼パック値一覧));
+            }
+
+            var l_信頼kmer = this._信頼kmer!;
+            for (var l_番号 = 0; l_番号 < l_信頼kmer.A_番号の上限; l_番号++)
+            {
+                if (l_信頼kmer.Is使用中(l_番号))
+                {
+                    yield return l_信頼kmer.Get_詰めた値(l_番号).A_下位;
+                }
             }
         }
 
@@ -631,33 +600,12 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public IEnumerable<byte[]> Get_信頼kmer一覧()
         {
-            var l_k長 = this._k長;
-            if (this._Is小経路使用)
+            var l_信頼kmer = this._信頼kmer!;
+            for (var l_番号 = 0; l_番号 < l_信頼kmer.A_番号の上限; l_番号++)
             {
-                foreach (var l_パック済み in this._信頼kmer_小!.Keys)
+                if (l_信頼kmer.Is使用中(l_番号))
                 {
-                    yield return Get_復元_小(l_パック済み, l_k長);
-                }
-            }
-            else if (this._Is中経路使用)
-            {
-                foreach (var l_パック済み in this._信頼kmer_中!.Keys)
-                {
-                    yield return Get_復元_中(l_パック済み, l_k長);
-                }
-            }
-            else if (this._Is長経路使用)
-            {
-                foreach (var l_パック済み in this._信頼kmer_長!.Keys)
-                {
-                    yield return Get_復元_長(l_パック済み, l_k長);
-                }
-            }
-            else
-            {
-                foreach (var l_キー in this._信頼kmer_大!.Keys)
-                {
-                    yield return l_キー.Get_塩基列(l_k長);
+                    yield return this.Get_塩基列(l_番号);
                 }
             }
         }
@@ -673,7 +621,8 @@ namespace Tsumiki.Utilities
                 this.V_外す_隣の印(p_kmer);
             }
 
-            _ = this._Is小経路使用 ? this._信頼kmer_小!.Remove(Get_正規形_小(p_kmer)) : this._Is中経路使用 ? this._信頼kmer_中!.Remove(Get_正規形_中(p_kmer)) : this._Is長経路使用 ? this._信頼kmer_長!.Remove(Get_正規形_長(p_kmer)) : this._信頼kmer_大!.Remove(KmerKey.Get_正規形(p_kmer));
+            Span<ulong> l_作業 = stackalloc ulong[C_パック値の語数の上限];
+            _ = this._信頼kmer!.Is成功_除去(this.Get_正規形の鍵(p_kmer, l_作業));
         }
 
         /// <summary>
@@ -684,7 +633,13 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public bool Is成功_追加_信頼kmer(ReadOnlySpan<byte> p_kmer, ulong p_カバレッジ)
         {
-            return this._Is小経路使用 ? this.Is成功_追加_小(Get_正規形_小(p_kmer), p_カバレッジ) : this._Is中経路使用 ? this.Is成功_追加_中(Get_正規形_中(p_kmer), p_カバレッジ) : this._Is長経路使用 ? this.Is成功_追加_長(Get_正規形_長(p_kmer), p_カバレッジ) : this.Is成功_追加_信頼kmer_正規形(KmerKey.Get_正規形(p_kmer), p_カバレッジ);
+            if (this._k長 > C_パック値のk上限)
+            {
+                return this.Is成功_追加_信頼kmer_正規形(KmerKey.Get_正規形(p_kmer), p_カバレッジ);
+            }
+
+            var (l_上位, l_下位) = Get_正規形_値(p_kmer);
+            return this.Is成功_追加_信頼kmer_正規形(l_上位, l_下位, p_カバレッジ);
         }
 
         /// <summary>
@@ -696,7 +651,16 @@ namespace Tsumiki.Utilities
         /// <returns>未登録のキーを追加した場合は true</returns>
         public bool Is成功_追加_信頼kmer_正規形(UInt128 p_上位, UInt128 p_下位, ulong p_カバレッジ)
         {
-            return this._Is小経路使用 ? this.Is成功_追加_小((ulong)p_下位, p_カバレッジ) : this._Is中経路使用 ? this.Is成功_追加_中(p_下位, p_カバレッジ) : this.Is成功_追加_長((p_上位, p_下位), p_カバレッジ);
+            Span<ulong> l_作業 = stackalloc ulong[C_パック値の語数の上限];
+            var l_鍵 = l_作業[..this._語数];
+            信頼kmer表.V_書く_鍵(p_上位, p_下位, l_鍵);
+            var l_Is追加 = this._信頼kmer!.Is成功_追加(l_鍵, Math.Min(p_カバレッジ, C_カバレッジのマスク));
+            if (l_Is追加 && this._Has隣の印)
+            {
+                this.V_足す_隣の印(p_上位, p_下位);
+            }
+
+            return l_Is追加;
         }
 
         /// <summary>
@@ -707,7 +671,7 @@ namespace Tsumiki.Utilities
         /// <returns>未登録のキーを追加した場合は true</returns>
         public bool Is成功_追加_信頼kmer_正規形(KmerKey p_正規形, ulong p_カバレッジ)
         {
-            var l_Is追加 = this._信頼kmer_大!.TryAdd(p_正規形, Math.Min(p_カバレッジ, C_カバレッジのマスク));
+            var l_Is追加 = this._信頼kmer!.Is成功_追加(p_正規形.A_パック済みデータ, Math.Min(p_カバレッジ, C_カバレッジのマスク));
             if (l_Is追加 && this._Has隣の印)
             {
                 this.V_足す_隣の印(p_正規形);
@@ -779,21 +743,18 @@ namespace Tsumiki.Utilities
             var l_余りビット = (8 * l_パック長) - (2 * this._k長);
             var l_Is控え使用 = p_控え下限 > 0UL && p_控え下限 < p_カットオフ;
             var l_k長 = this._k長;
-            var l_Isパック値 = l_k長 <= C_パック値のk上限;
+            var l_語数 = this._語数;
+            var l_スレッド数 = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数);
             var l_シャード別ヒストグラム = new (long[] A_配列, Dictionary<ulong, long> A_大きい回数)[l_ファイル群.Count];
-            var l_シャード別採用 = new List<(UInt128 A_上位, UInt128 A_下位, ulong A_出現回数)>[l_ファイル群.Count];
-            var l_シャード別控え = new List<(UInt128 A_上位, UInt128 A_下位, ulong A_出現回数)>[l_ファイル群.Count];
-            var l_シャード別採用_大 = new List<(KmerKey A_キー, ulong A_出現回数)>[l_ファイル群.Count];
-            var l_シャード別控え_大 = new List<(KmerKey A_キー, ulong A_出現回数)>[l_ファイル群.Count];
+            var l_シャード別採用 = new 件の塊[l_ファイル群.Count];
+            var l_シャード別控え = new 件の塊[l_ファイル群.Count];
             var l_シャード別種類数 = new long[l_ファイル群.Count];
-            _ = Parallel.For(0, l_ファイル群.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, ConfigurationManager.A_実行時引数.A_スレッド数) }, s =>
+            _ = Parallel.For(0, l_ファイル群.Count, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, s =>
             {
                 var l_配列 = new long[C_配列で数える出現回数の上限];
                 Dictionary<ulong, long> l_大きい回数 = [];
-                List<(UInt128 A_上位, UInt128 A_下位, ulong A_出現回数)> l_採用 = [];
-                List<(UInt128 A_上位, UInt128 A_下位, ulong A_出現回数)> l_控え = [];
-                List<(KmerKey A_キー, ulong A_出現回数)> l_採用_大 = [];
-                List<(KmerKey A_キー, ulong A_出現回数)> l_控え_大 = [];
+                var l_採用 = new 件の塊(l_語数 + 1);
+                var l_控え = new 件の塊(l_語数 + 1);
                 var l_種類数 = 0L;
                 V_走査_エントリ(l_ファイル群[s], l_パック長, (l_パック済み, l_出現回数) =>
                 {
@@ -805,65 +766,32 @@ namespace Tsumiki.Utilities
                         return;
                     }
 
-                    if (l_Isパック値)
+                    var l_件 = (l_Is採用 ? l_採用 : l_控え).Get_次の件();
+                    if (l_k長 <= C_パック値のk上限)
                     {
                         var (l_上位, l_下位) = Get_正規形_読み替え(l_パック済み, l_余りビット, l_k長);
-                        (l_Is採用 ? l_採用 : l_控え).Add((l_上位, l_下位, l_出現回数));
+                        信頼kmer表.V_書く_鍵(l_上位, l_下位, l_件[..l_語数]);
                     }
                     else
                     {
-                        var l_キー = Get_読み替え_大(l_パック済み, l_k長);
-                        (l_Is採用 ? l_採用_大 : l_控え_大).Add((l_キー, l_出現回数));
+                        V_書く_読み替え_大(l_パック済み, l_件);
                     }
+
+                    l_件[l_語数] = Math.Min(l_出現回数, C_カバレッジのマスク);
                 });
                 l_シャード別ヒストグラム[s] = (l_配列, l_大きい回数);
                 l_シャード別採用[s] = l_採用;
                 l_シャード別控え[s] = l_控え;
-                l_シャード別採用_大[s] = l_採用_大;
-                l_シャード別控え_大[s] = l_控え_大;
                 l_シャード別種類数[s] = l_種類数;
             });
-            var l_採用数 = l_Isパック値 ? l_シャード別採用.Sum(x => (long)x.Count) : l_シャード別採用_大.Sum(x => (long)x.Count);
-            var l_控え数 = l_Isパック値 ? l_シャード別控え.Sum(x => (long)x.Count) : l_シャード別控え_大.Sum(x => (long)x.Count);
+            var l_採用数 = l_シャード別採用.Sum(static x => x.A_件数);
             this._Has隣の印 = false;
-            var l_採用容量 = (int)Math.Min(int.MaxValue / 2, Math.Max(1_024L, l_採用数));
-            var l_控え容量 = (int)Math.Min(int.MaxValue / 2, l_控え数);
-            this._信頼kmer_小 = this._Is小経路使用 ? new Dictionary<ulong, ulong>(l_採用容量) : null;
-            this._信頼kmer_中 = this._Is中経路使用 ? new Dictionary<UInt128, ulong>(l_採用容量) : null;
-            this._信頼kmer_長 = this._Is長経路使用 ? new Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>(l_採用容量, UInt128組比較器.C_既定) : null;
-            this._信頼kmer_大 = l_Isパック値 ? null : new Dictionary<KmerKey, ulong>(l_採用容量);
-            this._控えkmer_小 = l_Is控え使用 && this._Is小経路使用 ? new Dictionary<ulong, ulong>(l_控え容量) : null;
-            this._控えkmer_中 = l_Is控え使用 && this._Is中経路使用 ? new Dictionary<UInt128, ulong>(l_控え容量) : null;
-            this._控えkmer_長 = l_Is控え使用 && this._Is長経路使用 ? new Dictionary<(UInt128 A_上位, UInt128 A_下位), ulong>(l_控え容量, UInt128組比較器.C_既定) : null;
-            this._控えkmer_大 = l_Is控え使用 && !l_Isパック値 ? new Dictionary<KmerKey, ulong>(l_控え容量) : null;
-            for (var l_ファイル群の番号 = 0; l_ファイル群の番号 < l_ファイル群.Count; l_ファイル群の番号++)
-            {
-                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別採用[l_ファイル群の番号])
-                {
-                    this.V_加算_正規形(l_上位, l_下位, l_出現回数, p_Is控え: false);
-                }
-
-                foreach (var (l_上位, l_下位, l_出現回数) in l_シャード別控え[l_ファイル群の番号])
-                {
-                    this.V_加算_正規形(l_上位, l_下位, l_出現回数, p_Is控え: true);
-                }
-
-                foreach (var (l_キー, l_出現回数) in l_シャード別採用_大[l_ファイル群の番号])
-                {
-                    this._信頼kmer_大![l_キー] = Math.Min(C_カバレッジのマスク, this._信頼kmer_大.GetValueOrDefault(l_キー, 0UL) + l_出現回数);
-                }
-
-                foreach (var (l_キー, l_出現回数) in l_シャード別控え_大[l_ファイル群の番号])
-                {
-                    this._控えkmer_大![l_キー] = this._控えkmer_大.GetValueOrDefault(l_キー, 0UL) + l_出現回数;
-                }
-            }
-
+            this._信頼kmer = 信頼kmer表.Get_作成(l_語数, [.. l_シャード別採用.SelectMany(static x => x.A_塊群)], C_カバレッジのマスク, l_スレッド数);
+            this._控えkmer = l_Is控え使用 ? 信頼kmer表.Get_作成(l_語数, [.. l_シャード別控え.SelectMany(static x => x.A_塊群)], C_カバレッジのマスク, l_スレッド数) : null;
             l_シャード別ヒストグラム[0].A_配列[1] += this.A_残さなかった数;
             Logger.V_出力(メッセージID.kmer種類数, (ulong)(l_シャード別種類数.Sum() + this.A_残さなかった数));
             Logger.V_出力(メッセージID.採用kmer数, (ulong)l_採用数);
             this.A_出現回数ヒストグラム = Get_合算ヒストグラム(l_シャード別ヒストグラム);
-            this.V_作り直し_ふるい();
             foreach (var l_ファイル in l_ファイル群)
             {
                 l_ファイル.V_削除();
@@ -1092,196 +1020,6 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 信頼できる k-mer 集合からふるいを作り直す (k &lt;= 128)
-        /// </summary>
-        private void V_作り直し_ふるい()
-        {
-            if (this._信頼kmer_小 is { } l_小)
-            {
-                this._ふるい = new ブルームフィルタ(l_小.Count);
-                foreach (var l_キー in l_小.Keys)
-                {
-                    this._ふるい.V_追加(ブルームフィルタ.Get_混合(l_キー));
-                }
-            }
-            else if (this._信頼kmer_中 is { } l_中)
-            {
-                this._ふるい = new ブルームフィルタ(l_中.Count);
-                foreach (var l_キー in l_中.Keys)
-                {
-                    this._ふるい.V_追加(ブルームフィルタ.Get_ハッシュ(l_キー));
-                }
-            }
-            else if (this._信頼kmer_長 is { } l_長)
-            {
-                this._ふるい = new ブルームフィルタ(l_長.Count);
-                foreach (var l_キー in l_長.Keys)
-                {
-                    this._ふるい.V_追加(Get_ふるいのハッシュ(l_キー));
-                }
-            }
-        }
-
-        /// <summary>
-        /// 右詰めパック値の組のふるい用ハッシュ
-        /// </summary>
-        /// <param name="p_値">正規形の右詰めパック値</param>
-        /// <returns>ハッシュ</returns>
-        private static ulong Get_ふるいのハッシュ((UInt128 A_上位, UInt128 A_下位) p_値)
-        {
-            return ブルームフィルタ.Get_混合(ブルームフィルタ.Get_ハッシュ(p_値.A_下位) ^ (ブルームフィルタ.Get_ハッシュ(p_値.A_上位) * 0x9E37_79B9_7F4A_7C15UL));
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合に含まれるか (k &lt;= 32)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns></returns>
-        private bool Has信頼_小(ulong p_正規形)
-        {
-            return (this._ふるい is not { } l_ふるい || l_ふるい.Has候補(ブルームフィルタ.Get_混合(p_正規形))) && this._信頼kmer_小!.ContainsKey(p_正規形);
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合に含まれるか (33 &lt;= k &lt;= 64)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns></returns>
-        private bool Has信頼_中(UInt128 p_正規形)
-        {
-            return (this._ふるい is not { } l_ふるい || l_ふるい.Has候補(ブルームフィルタ.Get_ハッシュ(p_正規形))) && this._信頼kmer_中!.ContainsKey(p_正規形);
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合に含まれるか (65 &lt;= k &lt;= 128)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns></returns>
-        private bool Has信頼_長((UInt128 A_上位, UInt128 A_下位) p_正規形)
-        {
-            return (this._ふるい is not { } l_ふるい || l_ふるい.Has候補(Get_ふるいのハッシュ(p_正規形))) && this._信頼kmer_長!.ContainsKey(p_正規形);
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer の出現回数 (k &lt;= 32)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns>無ければ 0</returns>
-        private ulong Get_信頼カバレッジ_小(ulong p_正規形)
-        {
-            return this._ふるい is { } l_ふるい && !l_ふるい.Has候補(ブルームフィルタ.Get_混合(p_正規形)) ? 0UL : this._信頼kmer_小!.GetValueOrDefault(p_正規形, 0UL) & C_カバレッジのマスク;
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer の出現回数 (33 &lt;= k &lt;= 64)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns>無ければ 0</returns>
-        private ulong Get_信頼カバレッジ_中(UInt128 p_正規形)
-        {
-            return this._ふるい is { } l_ふるい && !l_ふるい.Has候補(ブルームフィルタ.Get_ハッシュ(p_正規形)) ? 0UL : this._信頼kmer_中!.GetValueOrDefault(p_正規形, 0UL) & C_カバレッジのマスク;
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer の出現回数 (65 &lt;= k &lt;= 128)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <returns>無ければ 0</returns>
-        private ulong Get_信頼カバレッジ_長((UInt128 A_上位, UInt128 A_下位) p_正規形)
-        {
-            return this._ふるい is { } l_ふるい && !l_ふるい.Has候補(Get_ふるいのハッシュ(p_正規形)) ? 0UL : this._信頼kmer_長!.GetValueOrDefault(p_正規形, 0UL) & C_カバレッジのマスク;
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合へ足し、ふるいにも入れる (k &lt;= 32)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <param name="p_カバレッジ">出現回数</param>
-        /// <returns>足したら true</returns>
-        private bool Is成功_追加_小(ulong p_正規形, ulong p_カバレッジ)
-        {
-            var l_Is追加 = this._信頼kmer_小!.TryAdd(p_正規形, Math.Min(p_カバレッジ, C_カバレッジのマスク));
-            if (l_Is追加)
-            {
-                this._ふるい?.V_追加(ブルームフィルタ.Get_混合(p_正規形));
-                if (this._Has隣の印)
-                {
-                    this.V_足す_隣の印(UInt128.Zero, p_正規形);
-                }
-            }
-
-            return l_Is追加;
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合へ足し、ふるいにも入れる (33 &lt;= k &lt;= 64)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <param name="p_カバレッジ">出現回数</param>
-        /// <returns>足したら true</returns>
-        private bool Is成功_追加_中(UInt128 p_正規形, ulong p_カバレッジ)
-        {
-            var l_Is追加 = this._信頼kmer_中!.TryAdd(p_正規形, Math.Min(p_カバレッジ, C_カバレッジのマスク));
-            if (l_Is追加)
-            {
-                this._ふるい?.V_追加(ブルームフィルタ.Get_ハッシュ(p_正規形));
-                if (this._Has隣の印)
-                {
-                    this.V_足す_隣の印(UInt128.Zero, p_正規形);
-                }
-            }
-
-            return l_Is追加;
-        }
-
-        /// <summary>
-        /// 信頼できる k-mer 集合へ足し、ふるいにも入れる (65 &lt;= k &lt;= 128)
-        /// </summary>
-        /// <param name="p_正規形">正規形</param>
-        /// <param name="p_カバレッジ">出現回数</param>
-        /// <returns>足したら true</returns>
-        private bool Is成功_追加_長((UInt128 A_上位, UInt128 A_下位) p_正規形, ulong p_カバレッジ)
-        {
-            var l_Is追加 = this._信頼kmer_長!.TryAdd(p_正規形, Math.Min(p_カバレッジ, C_カバレッジのマスク));
-            if (l_Is追加)
-            {
-                this._ふるい?.V_追加(Get_ふるいのハッシュ(p_正規形));
-                if (this._Has隣の印)
-                {
-                    this.V_足す_隣の印(p_正規形.A_上位, p_正規形.A_下位);
-                }
-            }
-
-            return l_Is追加;
-        }
-
-        /// <summary>
-        /// 右詰めのパック値を集合へ加算する
-        /// </summary>
-        /// <param name="p_上位"></param>
-        /// <param name="p_下位"></param>
-        /// <param name="p_出現回数"></param>
-        /// <param name="p_Is控え">控えの集合へ入れるか</param>
-        private void V_加算_正規形(UInt128 p_上位, UInt128 p_下位, ulong p_出現回数, bool p_Is控え)
-        {
-            if (this._Is小経路使用)
-            {
-                var l_集合 = p_Is控え ? this._控えkmer_小! : this._信頼kmer_小!;
-                l_集合[(ulong)p_下位] = Math.Min(C_カバレッジのマスク, l_集合.GetValueOrDefault((ulong)p_下位, 0UL) + p_出現回数);
-            }
-            else if (this._Is中経路使用)
-            {
-                var l_集合 = p_Is控え ? this._控えkmer_中! : this._信頼kmer_中!;
-                l_集合[p_下位] = Math.Min(C_カバレッジのマスク, l_集合.GetValueOrDefault(p_下位, 0UL) + p_出現回数);
-            }
-            else
-            {
-                var l_集合 = p_Is控え ? this._控えkmer_長! : this._信頼kmer_長!;
-                l_集合[(p_上位, p_下位)] = Math.Min(C_カバレッジのマスク, l_集合.GetValueOrDefault((p_上位, p_下位), 0UL) + p_出現回数);
-            }
-        }
-
-        /// <summary>
         /// ファイル上のパック済みバイト列を読み替え、逆相補と比べた正規形にする (k &lt;= 128)
         /// </summary>
         /// <param name="p_パック済み"></param>
@@ -1303,20 +1041,94 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// ファイル上のパック済みバイト列を、語の並びの鍵に読み替える (k &gt; 128、登録するときに正規形にしてある)
+        /// ファイル上のパック済みバイト列を、左詰めの語の並びに読み替える (k &gt; 128、登録するときに正規形にしてある)
         /// </summary>
         /// <param name="p_パック済み"></param>
-        /// <param name="p_k長"></param>
-        /// <returns></returns>
-        private static KmerKey Get_読み替え_大(ReadOnlySpan<byte> p_パック済み, int p_k長)
+        /// <param name="p_書く先">0 で埋めてある、鍵の語数以上の長さの並び</param>
+        private static void V_書く_読み替え_大(ReadOnlySpan<byte> p_パック済み, Span<ulong> p_書く先)
         {
-            var l_語群 = new ulong[(p_k長 + 31) >> 5];
             for (var l_位置 = 0; l_位置 < p_パック済み.Length; l_位置++)
             {
-                l_語群[l_位置 >> 3] |= (ulong)p_パック済み[l_位置] << (56 - ((l_位置 & 7) << 3));
+                p_書く先[l_位置 >> 3] |= (ulong)p_パック済み[l_位置] << (56 - ((l_位置 & 7) << 3));
+            }
+        }
+
+        /// <summary>
+        /// k-mer の件の番号を引く
+        /// </summary>
+        /// <param name="p_表">引く表</param>
+        /// <param name="p_kmer">塩基 ID 列 (どちらの向きでもよい)</param>
+        /// <returns>無ければ 信頼kmer表.C_無し</returns>
+        private int Get_番号(信頼kmer表 p_表, ReadOnlySpan<byte> p_kmer)
+        {
+            if (this._Is小経路使用)
+            {
+                return p_表.Get_番号(Get_正規形_小(p_kmer));
             }
 
-            return new KmerKey(p_k長, l_語群);
+            Span<ulong> l_作業 = stackalloc ulong[C_パック値の語数の上限];
+            return p_表.Get_番号(this.Get_正規形の鍵(p_kmer, l_作業));
+        }
+
+        /// <summary>
+        /// 正規形の右詰めパック値の、件の番号を引く (k &lt;= 128)
+        /// </summary>
+        /// <param name="p_表">引く表</param>
+        /// <param name="p_上位">128 bit を超える側、k &lt;= 64 なら 0</param>
+        /// <param name="p_下位"></param>
+        /// <returns>無ければ 信頼kmer表.C_無し</returns>
+        private int Get_番号_正規形(信頼kmer表 p_表, UInt128 p_上位, UInt128 p_下位)
+        {
+            return this._Is小経路使用 ? p_表.Get_番号((ulong)p_下位) : p_表.Get_番号(p_上位, p_下位);
+        }
+
+        /// <summary>
+        /// k-mer の正規形を、表の鍵の語の並びにする
+        /// </summary>
+        /// <param name="p_kmer">塩基 ID 列 (どちらの向きでもよい)</param>
+        /// <param name="p_作業">k &lt;= 128 のときに鍵を書く作業域</param>
+        /// <returns>鍵の語の並び (k &gt; 128 なら、次に同じスレッドで呼ぶまで使える)</returns>
+        private ReadOnlySpan<ulong> Get_正規形の鍵(ReadOnlySpan<byte> p_kmer, Span<ulong> p_作業)
+        {
+            if (this._k長 > C_パック値のk上限)
+            {
+                return Get_引く鍵_大(p_kmer).A_パック済みデータ;
+            }
+
+            var (l_上位, l_下位) = Get_正規形_値(p_kmer);
+            var l_鍵 = p_作業[..this._語数];
+            信頼kmer表.V_書く_鍵(l_上位, l_下位, l_鍵);
+            return l_鍵;
+        }
+
+        /// <summary>
+        /// 件の値
+        /// </summary>
+        /// <param name="p_表">引く表</param>
+        /// <param name="p_番号">件の番号</param>
+        /// <returns>番号が 信頼kmer表.C_無し なら 0</returns>
+        private static ulong Get_値(信頼kmer表 p_表, int p_番号)
+        {
+            return p_番号 == 信頼kmer表.C_無し ? 0UL : p_表.Get_値の参照(p_番号);
+        }
+
+        /// <summary>
+        /// 信頼できる k-mer の件を、塩基 ID 列に戻す
+        /// </summary>
+        /// <param name="p_番号">件の番号</param>
+        /// <returns>正規形の向きの塩基 ID 列</returns>
+        private byte[] Get_塩基列(int p_番号)
+        {
+            var l_鍵 = this._信頼kmer!.Get_鍵(p_番号);
+            var l_塩基列 = new byte[this._k長];
+            var l_前の空き = this._k長 > C_パック値のk上限 ? 0 : (this._語数 << 5) - this._k長;
+            for (var l_位置 = 0; l_位置 < l_塩基列.Length; l_位置++)
+            {
+                var l_桁 = l_位置 + l_前の空き;
+                l_塩基列[l_位置] = (byte)(((l_鍵[l_桁 >> 5] >> ((31 ^ (l_桁 & 31)) << 1)) & 3UL) + 1UL);
+            }
+
+            return l_塩基列;
         }
 
         /// <summary>
@@ -1436,62 +1248,6 @@ namespace Tsumiki.Utilities
             }
 
             return l_ハッシュ;
-        }
-
-        /// <summary>
-        /// <see cref="Get_パック_小"/> の逆変換
-        /// </summary>
-        /// <param name="p_パック済み"></param>
-        /// <param name="p_長さ"></param>
-        /// <returns></returns>
-        private static byte[] Get_復元_小(ulong p_パック済み, int p_長さ)
-        {
-            var l_塩基列 = new byte[p_長さ];
-            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
-            {
-                l_塩基列[l_位置] = (byte)((p_パック済み & 0x3UL) + 1UL);
-                p_パック済み >>= 2;
-            }
-
-            return l_塩基列;
-        }
-
-        /// <summary>
-        /// <see cref="Get_パック_中"/> の逆変換
-        /// </summary>
-        /// <param name="p_パック済み"></param>
-        /// <param name="p_長さ"></param>
-        /// <returns></returns>
-        private static byte[] Get_復元_中(UInt128 p_パック済み, int p_長さ)
-        {
-            var l_塩基列 = new byte[p_長さ];
-            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
-            {
-                l_塩基列[l_位置] = (byte)((ulong)(p_パック済み & 3) + 1UL);
-                p_パック済み >>= 2;
-            }
-
-            return l_塩基列;
-        }
-
-        /// <summary>
-        /// <see cref="Get_パック_長"/> の逆変換
-        /// </summary>
-        /// <param name="p_パック済み"></param>
-        /// <param name="p_長さ"></param>
-        /// <returns></returns>
-        private static byte[] Get_復元_長((UInt128 A_上位, UInt128 A_下位) p_パック済み, int p_長さ)
-        {
-            var (l_上位, l_下位) = p_パック済み;
-            var l_塩基列 = new byte[p_長さ];
-            for (var l_位置 = p_長さ - 1; l_位置 >= 0; l_位置--)
-            {
-                l_塩基列[l_位置] = (byte)((ulong)(l_下位 & 3) + 1UL);
-                l_下位 = (l_下位 >> 2) | (l_上位 << 126);
-                l_上位 >>= 2;
-            }
-
-            return l_塩基列;
         }
 
         /// <summary>

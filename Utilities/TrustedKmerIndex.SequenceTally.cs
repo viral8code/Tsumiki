@@ -1,6 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using Tsumiki.Models.Foundation;
+﻿using Tsumiki.Models.Foundation;
 
 namespace Tsumiki.Utilities
 {
@@ -19,7 +17,7 @@ namespace Tsumiki.Utilities
         /// <returns>信頼できる k-mer 集合に無ければ false</returns>
         public bool Is成功_数える_配列_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            return Is成功_足す_配列の数(ref this.Get_値の参照(p_上位, p_下位));
+            return this.Is成功_足す_配列の数(this.Get_番号_正規形(this._信頼kmer!, p_上位, p_下位));
         }
 
         /// <summary>
@@ -29,7 +27,7 @@ namespace Tsumiki.Utilities
         /// <returns>信頼できる k-mer 集合に無ければ false</returns>
         public bool Is成功_数える_配列_正規形(KmerKey p_正規形)
         {
-            return Is成功_足す_配列の数(ref CollectionsMarshal.GetValueRefOrNullRef(this._信頼kmer_大!, p_正規形));
+            return this.Is成功_足す_配列の数(this.Get_番号(p_正規形));
         }
 
         /// <summary>
@@ -39,7 +37,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_下位"></param>
         public void V_戻す_配列の数_正規形(UInt128 p_上位, UInt128 p_下位)
         {
-            V_戻す_配列の数(ref this.Get_値の参照(p_上位, p_下位));
+            this.V_戻す_配列の数(this.Get_番号_正規形(this._信頼kmer!, p_上位, p_下位));
         }
 
         /// <summary>
@@ -48,7 +46,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_正規形"></param>
         public void V_戻す_配列の数_正規形(KmerKey p_正規形)
         {
-            V_戻す_配列の数(ref CollectionsMarshal.GetValueRefOrNullRef(this._信頼kmer_大!, p_正規形));
+            this.V_戻す_配列の数(this.Get_番号(p_正規形));
         }
 
         /// <summary>
@@ -67,7 +65,7 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public List<byte[]> Get_配列に出ないkmer一覧()
         {
-            return this._Is小経路使用 ? Get_配列に出ないkmer一覧(this._信頼kmer_小!, x => Get_復元_小(x, this._k長)) : this._Is中経路使用 ? Get_配列に出ないkmer一覧(this._信頼kmer_中!, x => Get_復元_中(x, this._k長)) : this._Is長経路使用 ? Get_配列に出ないkmer一覧(this._信頼kmer_長!, x => Get_復元_長(x, this._k長)) : Get_配列に出ないkmer一覧(this._信頼kmer_大!, x => x.Get_塩基列(this._k長));
+            return [.. this.Get_向き一覧(static x => x >> C_配列の数の桁 == 0UL ? 1 : 0, false).Select(this.Get_塩基列_向き)];
         }
 
         /// <summary>
@@ -76,10 +74,14 @@ namespace Tsumiki.Utilities
         /// <returns></returns>
         public IEnumerable<(ulong A_カバレッジ, long A_配列の数)> Get_カバレッジと配列の数一覧()
         {
-            IEnumerable<ulong> l_値群 = this._Is小経路使用 ? this._信頼kmer_小!.Values : this._Is中経路使用 ? this._信頼kmer_中!.Values : this._Is長経路使用 ? this._信頼kmer_長!.Values : this._信頼kmer_大!.Values;
-            foreach (var l_値 in l_値群)
+            var l_表 = this._信頼kmer!;
+            for (var l_番号 = 0; l_番号 < l_表.A_番号の上限; l_番号++)
             {
-                yield return (l_値 & C_カバレッジのマスク, (long)(l_値 >> C_配列の数の桁));
+                if (l_表.Is使用中(l_番号))
+                {
+                    var l_値 = l_表.Get_値の参照(l_番号);
+                    yield return (l_値 & C_カバレッジのマスク, (long)(l_値 >> C_配列の数の桁));
+                }
             }
         }
 
@@ -88,74 +90,31 @@ namespace Tsumiki.Utilities
         #region 内部メソッド
 
         /// <summary>
-        /// 正規形の右詰めパック値の k-mer の、出現回数の置き場所 (k &lt;= 128)
-        /// </summary>
-        /// <param name="p_上位">128 bit を超える側、k &lt;= 64 なら 0</param>
-        /// <param name="p_下位"></param>
-        /// <returns>集合に無ければ空の参照</returns>
-        private ref ulong Get_値の参照(UInt128 p_上位, UInt128 p_下位)
-        {
-            if (this._Is小経路使用)
-            {
-                return ref CollectionsMarshal.GetValueRefOrNullRef(this._信頼kmer_小!, (ulong)p_下位);
-            }
-
-            if (this._Is中経路使用)
-            {
-                return ref CollectionsMarshal.GetValueRefOrNullRef(this._信頼kmer_中!, p_下位);
-            }
-
-            return ref CollectionsMarshal.GetValueRefOrNullRef(this._信頼kmer_長!, (p_上位, p_下位));
-        }
-
-        /// <summary>
         /// 出現回数の値の上位に、配列に出た数を 1 足す
         /// </summary>
-        /// <param name="p_値">出現回数の置き場所、集合に無ければ空の参照</param>
-        /// <returns>空の参照なら false</returns>
-        private static bool Is成功_足す_配列の数(ref ulong p_値)
+        /// <param name="p_番号">件の番号、集合に無ければ 信頼kmer表.C_無し</param>
+        /// <returns>集合に無ければ false</returns>
+        private bool Is成功_足す_配列の数(int p_番号)
         {
-            if (Unsafe.IsNullRef(ref p_値))
+            if (p_番号 == 信頼kmer表.C_無し)
             {
                 return false;
             }
 
-            _ = Interlocked.Add(ref p_値, 1UL << C_配列の数の桁);
+            _ = Interlocked.Add(ref this._信頼kmer!.Get_値の参照(p_番号), 1UL << C_配列の数の桁);
             return true;
         }
 
         /// <summary>
         /// 出現回数の値の上位の、配列に出た数を 0 に戻す
         /// </summary>
-        /// <param name="p_値">出現回数の置き場所、集合に無ければ空の参照</param>
-        private static void V_戻す_配列の数(ref ulong p_値)
+        /// <param name="p_番号">件の番号、集合に無ければ 信頼kmer表.C_無し</param>
+        private void V_戻す_配列の数(int p_番号)
         {
-            if (!Unsafe.IsNullRef(ref p_値))
+            if (p_番号 != 信頼kmer表.C_無し)
             {
-                _ = Interlocked.And(ref p_値, (1UL << C_配列の数の桁) - 1UL);
+                _ = Interlocked.And(ref this._信頼kmer!.Get_値の参照(p_番号), (1UL << C_配列の数の桁) - 1UL);
             }
-        }
-
-        /// <summary>
-        /// 数えた配列に 1 回も出ない k-mer を、集合の順に復元して返す
-        /// </summary>
-        /// <typeparam name="T">k-mer の鍵</typeparam>
-        /// <param name="p_集合">信頼できる k-mer 集合</param>
-        /// <param name="p_復元">鍵から塩基 ID 列への変換</param>
-        /// <returns></returns>
-        private static List<byte[]> Get_配列に出ないkmer一覧<T>(Dictionary<T, ulong> p_集合, Func<T, byte[]> p_復元)
-            where T : notnull
-        {
-            List<byte[]> l_結果 = [];
-            foreach (var (l_鍵, l_値) in p_集合)
-            {
-                if (l_値 >> C_配列の数の桁 == 0UL)
-                {
-                    l_結果.Add(p_復元(l_鍵));
-                }
-            }
-
-            return l_結果;
         }
 
         #endregion
