@@ -58,7 +58,11 @@ namespace Tsumiki.Utilities
             V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x =>
             {
                 var l_合計 = 0UL;
-                V_調べる_1区間(p_kmerインデックス, x, p_配列群[x.A_配列番号], (_, l_窓) => l_合計 += l_窓.Get_カバレッジ());
+                foreach (var l_番号 in Get_番号群(p_kmerインデックス, x, p_配列群[x.A_配列番号]))
+                {
+                    l_合計 += TrustedKmerIndex.Get_カバレッジ(p_kmerインデックス.Get_生の値(l_番号));
+                }
+
                 _ = Interlocked.Add(ref l_合計群[x.A_配列番号], l_合計);
             });
             return [.. l_合計群.Select((x, i) => p_配列群[i].Length < p_kmerインデックス.A_k長 ? 0D : (double)x / (p_配列群[i].Length - p_kmerインデックス.A_k長 + 1))];
@@ -78,16 +82,22 @@ namespace Tsumiki.Utilities
             V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x =>
             {
                 var l_配列 = p_配列群[x.A_配列番号];
+                var l_番号群 = Get_番号群(p_kmerインデックス, x, l_配列);
                 var l_数 = 0L;
                 List<UInt128> l_無いkmer = [];
-                V_調べる_1区間(p_kmerインデックス, x, l_配列, (l_位置, l_窓) =>
+                for (var l_番目 = 0; l_番目 < l_番号群.Length; l_番目++)
                 {
-                    l_数++;
-                    if (!l_窓.Is成功_数える_配列() && KmerPacking.Is成功_正規化キー(l_配列, l_位置, p_kmerインデックス.A_k長, out var l_鍵))
+                    if (p_kmerインデックス.Is成功_足す_配列の数(l_番号群[l_番目]))
                     {
+                        l_数++;
+                    }
+                    else if (KmerPacking.Is成功_正規化キー(l_配列, x.A_開始 + l_番目, p_kmerインデックス.A_k長, out var l_鍵))
+                    {
+                        l_数++;
                         l_無いkmer.Add(l_鍵);
                     }
-                });
+                }
+
                 _ = Interlocked.Add(ref l_延べ数, l_数);
                 lock (l_集合に無いkmer)
                 {
@@ -105,7 +115,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_スレッド数">並列度</param>
         public static void V_戻す_数(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_配列群, int p_スレッド数)
         {
-            V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x => V_調べる_1区間(p_kmerインデックス, x, p_配列群[x.A_配列番号], static (_, l_窓) => l_窓.V_戻す_配列の数()));
+            p_kmerインデックス.V_戻す_配列の数_全部(p_スレッド数);
         }
 
         /// <summary>
@@ -116,7 +126,7 @@ namespace Tsumiki.Utilities
         /// <param name="p_スレッド数">並列度</param>
         public static void V_数える_信頼kmer(TrustedKmerIndex p_kmerインデックス, IReadOnlyList<string> p_配列群, int p_スレッド数)
         {
-            V_調べる_区間ごと(p_kmerインデックス, p_配列群, p_スレッド数, x => V_調べる_1区間(p_kmerインデックス, x, p_配列群[x.A_配列番号], static (_, l_窓) => l_窓.Is成功_数える_配列()));
+            p_kmerインデックス.V_数える_配列群(p_配列群, p_スレッド数);
         }
 
         /// <summary>
@@ -157,23 +167,17 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 区間の位置から始まる k-mer を順に転がし、曖昧塩基を含まないものごとに処理を呼ぶ
+        /// 区間の位置から始まる k-mer の、件の番号をまとめて引く
         /// </summary>
         /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
         /// <param name="p_区間">k-mer の始まる位置の範囲</param>
         /// <param name="p_配列">調べる配列</param>
-        /// <param name="p_処理">k-mer の始まる位置と、その k-mer を指す窓を受け取る処理</param>
-        private static void V_調べる_1区間(TrustedKmerIndex p_kmerインデックス, 配列の区間 p_区間, string p_配列, Action<int, RollingIndexLookup> p_処理)
+        /// <returns>位置ごとの件の番号、曖昧塩基を含むか集合に無ければ 信頼kmer表.C_無し</returns>
+        private static int[] Get_番号群(TrustedKmerIndex p_kmerインデックス, 配列の区間 p_区間, string p_配列)
         {
-            var l_窓 = new RollingIndexLookup(p_kmerインデックス);
-            var l_末尾までの数 = p_kmerインデックス.A_k長 - 1;
-            for (var l_位置 = p_区間.A_開始; l_位置 < p_区間.A_終了 + l_末尾までの数; l_位置++)
-            {
-                if (l_窓.Is成功_追加(p_配列[l_位置]))
-                {
-                    p_処理(l_位置 - l_末尾までの数, l_窓);
-                }
-            }
+            var l_番号群 = new int[p_区間.A_終了 - p_区間.A_開始];
+            p_kmerインデックス.V_引く_配列(p_配列, p_区間.A_開始, l_番号群);
+            return l_番号群;
         }
 
         /// <summary>
@@ -185,7 +189,11 @@ namespace Tsumiki.Utilities
         /// <param name="p_書く先">位置ごとの出現回数、初めは 0</param>
         private static void V_書く_カバレッジ(TrustedKmerIndex p_kmerインデックス, 配列の区間 p_区間, string p_配列, int[] p_書く先)
         {
-            V_調べる_1区間(p_kmerインデックス, p_区間, p_配列, (l_位置, l_窓) => p_書く先[l_位置] = (int)Math.Min(int.MaxValue, l_窓.Get_カバレッジ()));
+            var l_番号群 = Get_番号群(p_kmerインデックス, p_区間, p_配列);
+            for (var l_番目 = 0; l_番目 < l_番号群.Length; l_番目++)
+            {
+                p_書く先[p_区間.A_開始 + l_番目] = (int)Math.Min(int.MaxValue, TrustedKmerIndex.Get_カバレッジ(p_kmerインデックス.Get_生の値(l_番号群[l_番目])));
+            }
         }
 
         #endregion
