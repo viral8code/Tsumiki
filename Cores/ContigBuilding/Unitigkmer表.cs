@@ -1,8 +1,11 @@
 ﻿using System.Collections;
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Tsumiki.Commons;
+using Tsumiki.Models.ContigBuilding;
 using Tsumiki.Models.Foundation;
+using Tsumiki.Utilities;
 
 namespace Tsumiki.Core
 {
@@ -17,11 +20,6 @@ namespace Tsumiki.Core
         /// 空きの番地の番号
         /// </summary>
         private const int C_空き = 0;
-
-        /// <summary>
-        /// 曖昧の印 (位置の最上位のビット)
-        /// </summary>
-        private const int C_曖昧の印 = int.MinValue;
 
         /// <summary>
         /// 1 語に詰める塩基の数
@@ -58,6 +56,11 @@ namespace Tsumiki.Core
         /// </summary>
         private const int C_鎖の数 = 2;
 
+        /// <summary>
+        /// これより小さい表は、区切らずに 1 つのスレッドで登録する
+        /// </summary>
+        private const int C_区切って登録する最小の大きさ = 1 << 12;
+
         #endregion
 
         #region 内部変数
@@ -88,19 +91,9 @@ namespace Tsumiki.Core
         private ulong[]?[] _詰め群 = [];
 
         /// <summary>
-        /// 番地ごとのハッシュ
+        /// 番地ごとの件 (番号が 0 なら空き)
         /// </summary>
-        private int[] _ハッシュ = [];
-
-        /// <summary>
-        /// 番地ごとの符号付きの unitig 番号 (0 は空き)
-        /// </summary>
-        private int[] _番号 = [];
-
-        /// <summary>
-        /// 番地ごとの開始位置 (最上位のビットは曖昧の印)
-        /// </summary>
-        private int[] _位置 = [];
+        private Unitigkmerの件[] _件群 = [];
 
         /// <summary>
         /// 番地のマスク
@@ -202,21 +195,8 @@ namespace Tsumiki.Core
 
                 l_ハッシュ群[l_ID] = l_ハッシュ;
             });
-            var l_曖昧数 = 0;
-            for (var l_ID = 1; l_ID <= l_unitig数; l_ID++)
-            {
-                var l_長さ = this._配列群[C_鎖の数 * l_ID].Length;
-                var l_ハッシュ = l_ハッシュ群[l_ID]!;
-                for (var l_位置 = 0; l_位置 < l_ハッシュ.Length / C_鎖の数; l_位置++)
-                {
-                    l_曖昧数 += this.V_登録(l_ハッシュ[C_鎖の数 * l_位置], l_ID, l_位置);
-                    l_曖昧数 += this.V_登録(l_ハッシュ[(C_鎖の数 * l_位置) + 1], -l_ID, l_長さ - this._k長 - l_位置);
-                }
-
-                l_ハッシュ群[l_ID] = null;
-            }
-
-            this.V_用意_素直な位置();
+            var l_曖昧数 = this.Get_登録した曖昧数(l_ハッシュ群, l_並列);
+            this.V_用意_素直な位置(l_並列);
             return l_曖昧数;
         }
 
@@ -235,11 +215,11 @@ namespace Tsumiki.Core
             }
 
             var l_ハッシュ = p_キー.GetHashCode();
-            for (var l_番地 = this.Get_番地(l_ハッシュ); this._番号[l_番地] != C_空き; l_番地 = (l_番地 + 1) & this._マスク)
+            for (var l_番地 = this.Get_番地(l_ハッシュ); this._件群[l_番地] is { A_番号: not C_空き } l_件; l_番地 = (l_番地 + 1) & this._マスク)
             {
-                if (this._ハッシュ[l_番地] == l_ハッシュ && this.Is一致(l_番地, p_キー))
+                if (l_件.A_ハッシュ == l_ハッシュ && this.Is一致(l_件, p_キー))
                 {
-                    p_値 = this.Get_値(l_番地);
+                    p_値 = this.Get_値(l_件);
                     return true;
                 }
             }
@@ -263,12 +243,11 @@ namespace Tsumiki.Core
         /// <returns>k-mer と値の組</returns>
         public IEnumerator<KeyValuePair<KmerKey, (int A_unitigID, int A_開始位置)>> GetEnumerator()
         {
-            for (var l_番地 = 0; l_番地 < this._番号.Length; l_番地++)
+            foreach (var l_件 in this._件群)
             {
-                if (this._番号[l_番地] != C_空き)
+                if (l_件.A_番号 != C_空き)
                 {
-                    var l_位置 = this._位置[l_番地] & int.MaxValue;
-                    yield return new(new KmerKey(this._配列群[Get_配列番号(this._番号[l_番地])].AsSpan(l_位置, this._k長)), this.Get_値(l_番地));
+                    yield return new(new KmerKey(this._配列群[Get_配列番号(l_件.A_番号)].AsSpan(l_件.A_位置, this._k長)), this.Get_値(l_件));
                 }
             }
         }
@@ -287,9 +266,7 @@ namespace Tsumiki.Core
         /// </summary>
         public void V_解放()
         {
-            this._ハッシュ = [];
-            this._番号 = [];
-            this._位置 = [];
+            this._件群 = [];
             this._詰め群 = [];
             this._素直な位置 = [];
             this._件数 = 0;
@@ -328,18 +305,100 @@ namespace Tsumiki.Core
         #region 内部メソッド
 
         /// <summary>
+        /// ハッシュを求めたすべての k-mer を並列に登録する<br/>
+        /// 番地をスレッドの数に区切り、どのスレッドも番号の順に見て、初めの番地が自分の区切りに入る k-mer だけを入れる (同じ k-mer は必ず同じ区切りに入る)。区切りからあふれるものは、あとで 1 つずつ入れる
+        /// </summary>
+        /// <param name="p_ハッシュ群">unitig の番号ごとの、位置の順に順鎖・逆鎖と並べたハッシュ</param>
+        /// <param name="p_並列">並列の設定</param>
+        /// <returns>曖昧の印を付けた回数</returns>
+        private int Get_登録した曖昧数(int[]?[] p_ハッシュ群, ParallelOptions p_並列)
+        {
+            var l_区切り数 = this._件群.Length < C_区切って登録する最小の大きさ ? 1 : p_並列.MaxDegreeOfParallelism;
+            var l_曖昧数 = 0;
+            var l_登録数 = 0;
+            var l_あふれた件群 = new List<Unitigkmerの件>[l_区切り数];
+            _ = Parallel.For(0, l_区切り数, p_並列, l_区切り =>
+            {
+                var l_始まり = (int)((long)this._件群.Length * l_区切り / l_区切り数);
+                var l_終わり = (int)((long)this._件群.Length * (l_区切り + 1) / l_区切り数);
+                var (l_曖昧, l_登録) = (0, 0);
+                List<Unitigkmerの件> l_あふれ = [];
+                for (var l_ID = 1; l_ID < p_ハッシュ群.Length; l_ID++)
+                {
+                    var l_終わりの位置 = this._配列群[C_鎖の数 * l_ID].Length - this._k長;
+                    var l_ハッシュ = p_ハッシュ群[l_ID]!;
+                    for (var l_番目 = 0; l_番目 < l_ハッシュ.Length; l_番目++)
+                    {
+                        var l_番地 = this.Get_番地(l_ハッシュ[l_番目]);
+                        if (l_番地 < l_始まり || l_番地 >= l_終わり)
+                        {
+                            continue;
+                        }
+
+                        var l_位置 = l_番目 / C_鎖の数;
+                        var l_件 = l_番目 % C_鎖の数 == 0 ? new Unitigkmerの件(l_ハッシュ[l_番目], l_ID, l_位置) : new Unitigkmerの件(l_ハッシュ[l_番目], -l_ID, l_終わりの位置 - l_位置);
+                        V_数える(this.Get_登録結果(l_件, l_番地, l_終わり), l_件, l_あふれ, ref l_登録, ref l_曖昧);
+                    }
+                }
+
+                l_あふれた件群[l_区切り] = l_あふれ;
+                _ = Interlocked.Add(ref l_曖昧数, l_曖昧);
+                _ = Interlocked.Add(ref l_登録数, l_登録);
+            });
+            foreach (var l_件 in l_あふれた件群.SelectMany(static x => x))
+            {
+                V_数える(this.Get_登録結果(l_件, this.Get_番地(l_件.A_ハッシュ), int.MaxValue), l_件, null, ref l_登録数, ref l_曖昧数);
+            }
+
+            this._件数 = l_登録数;
+            return l_曖昧数;
+        }
+
+        /// <summary>
+        /// 1 件の登録の結果を数える
+        /// </summary>
+        /// <param name="p_結果">登録の結果</param>
+        /// <param name="p_件">登録しようとした件</param>
+        /// <param name="p_あふれ">区切りからあふれた件を溜める所</param>
+        /// <param name="p_登録数">新しく入れた数</param>
+        /// <param name="p_曖昧数">曖昧の印を付けた数</param>
+        private static void V_数える(登録結果 p_結果, Unitigkmerの件 p_件, List<Unitigkmerの件>? p_あふれ, ref int p_登録数, ref int p_曖昧数)
+        {
+            switch (p_結果)
+            {
+                case 登録結果.新しい:
+                    p_登録数++;
+                    break;
+                case 登録結果.曖昧にした:
+                    p_曖昧数++;
+                    break;
+                case 登録結果.あふれた:
+                    p_あふれ!.Add(p_件);
+                    break;
+                case 登録結果.そのまま:
+                default:
+                    break;
+            }
+        }
+
+        /// <summary>
         /// 表に残った、曖昧でない k-mer の位置に印を付ける
         /// </summary>
-        private void V_用意_素直な位置()
+        /// <param name="p_並列">並列の設定</param>
+        private void V_用意_素直な位置(ParallelOptions p_並列)
         {
             this._素直な位置 = [.. this._配列群.Select(static x => new ulong[(x.Length >> 6) + 1])];
-            for (var l_番地 = 0; l_番地 < this._番号.Length; l_番地++)
+            _ = Parallel.ForEach(Partitioner.Create(0, this._件群.Length), p_並列, l_範囲 =>
             {
-                if (this._番号[l_番地] != C_空き && (this._位置[l_番地] & C_曖昧の印) == 0)
+                for (var l_番地 = l_範囲.Item1; l_番地 < l_範囲.Item2; l_番地++)
                 {
-                    this._素直な位置[Get_配列番号(this._番号[l_番地])][this._位置[l_番地] >> 6] |= 1UL << (this._位置[l_番地] & 63);
+                    var l_件 = this._件群[l_番地];
+                    if (l_件.A_番号 != C_空き && !l_件.A_Is曖昧)
+                    {
+                        _ = Interlocked.Or(ref this._素直な位置[Get_配列番号(l_件.A_番号)][l_件.A_位置 >> 6], 1UL << (l_件.A_位置 & 63));
+                    }
                 }
-            }
+            });
         }
 
         /// <summary>
@@ -359,18 +418,13 @@ namespace Tsumiki.Core
         /// <returns>詰めた写し</returns>
         private static ulong[]? Get_詰めた写し(string p_配列)
         {
-            var l_写し = new ulong[(p_配列.Length / C_語の塩基数) + 2];
-            for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
+            if (!塩基の詰め込み.Is詰められる(p_配列))
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
-                if (l_塩基ID is < Consts.塩基ID.A or > Consts.塩基ID.T)
-                {
-                    return null;
-                }
-
-                l_写し[l_配列の位置 / C_語の塩基数] |= (l_塩基ID - 1UL) << ((C_語の塩基数 - 1 - (l_配列の位置 % C_語の塩基数)) * 2);
+                return null;
             }
 
+            var l_写し = new ulong[塩基の詰め込み.Get_語数(p_配列.Length)];
+            塩基の詰め込み.V_詰める(p_配列, l_写し);
             return l_写し;
         }
 
@@ -387,9 +441,7 @@ namespace Tsumiki.Core
             }
 
             var l_大きさ = 1 << l_ビット数;
-            this._ハッシュ = new int[l_大きさ];
-            this._番号 = new int[l_大きさ];
-            this._位置 = new int[l_大きさ];
+            this._件群 = new Unitigkmerの件[l_大きさ];
             this._マスク = l_大きさ - 1;
             this._シフト = 32 - l_ビット数;
             this._件数 = 0;
@@ -408,61 +460,62 @@ namespace Tsumiki.Core
         /// <summary>
         /// 1 件を登録する (同じ k-mer が無ければ入れる。違う番号で既にあれば曖昧の印を付ける)
         /// </summary>
-        /// <param name="p_ハッシュ">k-mer のハッシュ</param>
-        /// <param name="p_番号">符号付きの unitig 番号</param>
-        /// <param name="p_位置">開始位置</param>
-        /// <returns>曖昧の印を付けたら 1、それ以外は 0</returns>
-        private int V_登録(int p_ハッシュ, int p_番号, int p_位置)
+        /// <param name="p_件">登録する件</param>
+        /// <param name="p_番地">初めに見る番地</param>
+        /// <param name="p_終わり">ここまでに入れる所が無ければあふれたとする番地 (表より大きければ、表の初めへ戻って続ける)</param>
+        /// <returns></returns>
+        private 登録結果 Get_登録結果(Unitigkmerの件 p_件, int p_番地, int p_終わり)
         {
-            var l_配列番号 = Get_配列番号(p_番号);
-            var l_番地 = this.Get_番地(p_ハッシュ);
-            for (; this._番号[l_番地] != C_空き; l_番地 = (l_番地 + 1) & this._マスク)
+            var l_配列番号 = Get_配列番号(p_件.A_番号);
+            for (var l_番地 = p_番地; l_番地 < p_終わり; l_番地 = p_終わり == int.MaxValue ? (l_番地 + 1) & this._マスク : l_番地 + 1)
             {
-                if (this._ハッシュ[l_番地] != p_ハッシュ || !this.Is一致(l_番地, l_配列番号, p_位置))
+                ref var l_件 = ref this._件群[l_番地];
+                if (l_件.A_番号 == C_空き)
+                {
+                    l_件 = p_件;
+                    return 登録結果.新しい;
+                }
+
+                if (l_件.A_ハッシュ != p_件.A_ハッシュ || !this.Is一致(l_件, l_配列番号, p_件.A_位置))
                 {
                     continue;
                 }
 
-                if ((this._位置[l_番地] & C_曖昧の印) != 0 || this._番号[l_番地] == p_番号)
+                if (l_件.A_Is曖昧 || l_件.A_番号 == p_件.A_番号)
                 {
-                    return 0;
+                    return 登録結果.そのまま;
                 }
 
-                this._位置[l_番地] |= C_曖昧の印;
-                return 1;
+                l_件 = l_件.Get_曖昧にした件();
+                return 登録結果.曖昧にした;
             }
 
-            this._ハッシュ[l_番地] = p_ハッシュ;
-            this._番号[l_番地] = p_番号;
-            this._位置[l_番地] = p_位置;
-            this._件数++;
-            return 0;
+            return 登録結果.あふれた;
         }
 
         /// <summary>
-        /// 番地の値 (曖昧なら (番兵, 0))
+        /// 件の値 (曖昧なら (番兵, 0))
         /// </summary>
-        /// <param name="p_番地">番地</param>
+        /// <param name="p_件">件</param>
         /// <returns>(符号付きの unitig 番号, 開始位置)</returns>
-        private (int A_unitigID, int A_開始位置) Get_値(int p_番地)
+        private (int A_unitigID, int A_開始位置) Get_値(Unitigkmerの件 p_件)
         {
-            return (this._位置[p_番地] & C_曖昧の印) != 0 ? (this._曖昧kmerの番兵, 0) : (this._番号[p_番地], this._位置[p_番地]);
+            return p_件.A_Is曖昧 ? (this._曖昧kmerの番兵, 0) : (p_件.A_番号, p_件.A_位置);
         }
 
         /// <summary>
-        /// 番地の k-mer が、配列の位置から始まる k-mer と同じか
+        /// 件の k-mer が、配列の位置から始まる k-mer と同じか
         /// </summary>
-        /// <param name="p_番地">番地</param>
+        /// <param name="p_件">件</param>
         /// <param name="p_配列番号">比べる配列の番号</param>
         /// <param name="p_位置">比べる開始位置</param>
         /// <returns>同じなら真</returns>
-        private bool Is一致(int p_番地, int p_配列番号, int p_位置)
+        private bool Is一致(Unitigkmerの件 p_件, int p_配列番号, int p_位置)
         {
-            var l_配列番号 = Get_配列番号(this._番号[p_番地]);
-            var l_位置 = this._位置[p_番地] & int.MaxValue;
+            var l_配列番号 = Get_配列番号(p_件.A_番号);
             for (var l_窓 = 0; l_窓 < this._語数; l_窓++)
             {
-                if (this.Get_語(l_配列番号, l_位置, l_窓) != this.Get_語(p_配列番号, p_位置, l_窓))
+                if (this.Get_語(l_配列番号, p_件.A_位置, l_窓) != this.Get_語(p_配列番号, p_位置, l_窓))
                 {
                     return false;
                 }
@@ -472,18 +525,17 @@ namespace Tsumiki.Core
         }
 
         /// <summary>
-        /// 番地の k-mer が、引く k-mer と同じか
+        /// 件の k-mer が、引く k-mer と同じか
         /// </summary>
-        /// <param name="p_番地">番地</param>
+        /// <param name="p_件">件</param>
         /// <param name="p_キー">引く k-mer</param>
         /// <returns>同じなら真</returns>
-        private bool Is一致(int p_番地, KmerKey p_キー)
+        private bool Is一致(Unitigkmerの件 p_件, KmerKey p_キー)
         {
-            var l_配列番号 = Get_配列番号(this._番号[p_番地]);
-            var l_位置 = this._位置[p_番地] & int.MaxValue;
+            var l_配列番号 = Get_配列番号(p_件.A_番号);
             for (var l_窓 = 0; l_窓 < this._語数; l_窓++)
             {
-                if (this.Get_語(l_配列番号, l_位置, l_窓) != p_キー.Get_語(l_窓))
+                if (this.Get_語(l_配列番号, p_件.A_位置, l_窓) != p_キー.Get_語(l_窓))
                 {
                     return false;
                 }
@@ -515,9 +567,7 @@ namespace Tsumiki.Core
                 return l_語;
             }
 
-            var l_語番地 = l_開始 / C_語の塩基数;
-            var l_ずれ = l_開始 % C_語の塩基数 * 2;
-            var l_取り出し = l_ずれ == 0 ? l_写し[l_語番地] : (l_写し[l_語番地] << l_ずれ) | (l_写し[l_語番地 + 1] >> (C_語のビット数 - l_ずれ));
+            var l_取り出し = 塩基の詰め込み.Get_語(l_写し, l_開始);
             return l_塩基数 == C_語の塩基数 ? l_取り出し : l_取り出し & (ulong.MaxValue << (C_語のビット数 - (l_塩基数 * 2)));
         }
 

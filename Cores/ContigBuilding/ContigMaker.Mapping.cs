@@ -555,7 +555,7 @@ namespace Tsumiki.Core
         {
             p_作業域.V_初期化();
             var l_k長 = ConfigurationManager.A_実行時引数.A_k長;
-            if (p_リード.Length < l_k長 || p_リード.Any(Util.Is曖昧塩基))
+            if (p_リード.Length < l_k長 || (!塩基の詰め込み.Is詰められる(p_リード) && p_リード.Any(Util.Is曖昧塩基)))
             {
                 return 代表Unitigヒット.C_ヒットなし;
             }
@@ -563,24 +563,19 @@ namespace Tsumiki.Core
             var l_経路 = p_作業域.A_経路;
             var l_票数 = p_作業域.A_票数;
             var l_終端位置 = p_作業域.A_終端位置;
-            var l_窓 = new 順鎖Kmer転がし(l_k長);
-            var l_次に引く位置 = 0;
-            for (var l_位置 = 0; l_位置 < p_リード.Length && l_次に引く位置 < p_リード.Length; l_位置++)
+            p_作業域.V_用意_詰める場所(塩基の詰め込み.Get_語数(p_リード.Length), (l_k長 + 塩基の詰め込み.C_語の塩基数 - 1) / 塩基の詰め込み.C_語の塩基数);
+            塩基の詰め込み.V_詰める(p_リード, p_作業域.A_詰めたリード);
+            for (var l_位置 = 0; l_位置 + l_k長 <= p_リード.Length; l_位置++)
             {
-                if (!l_窓.Is成功_追加(p_リード[l_位置], out var l_キー) || l_位置 < l_次に引く位置)
-                {
-                    continue;
-                }
-
-                if (!this._kmer辞書.TryGetValue(l_キー, out var l_項目) || l_項目.A_unitigID == C_曖昧kmerの番兵)
+                if (!this._kmer辞書.TryGetValue(Get_鍵(p_作業域, l_位置, l_k長), out var l_項目) || l_項目.A_unitigID == C_曖昧kmerの番兵)
                 {
                     continue;
                 }
 
                 var l_ID = l_項目.A_unitigID;
-                var l_続く数 = this._kmer辞書.Get_続く数(l_ID, l_項目.A_開始位置, p_リード.AsSpan(l_位置 + 1));
+                var l_続く数 = this._kmer辞書.Get_続く数(l_ID, l_項目.A_開始位置, p_リード.AsSpan(l_位置 + l_k長));
                 var l_終端 = l_項目.A_開始位置 + l_k長 + l_続く数;
-                l_次に引く位置 = l_位置 + 1 + l_続く数;
+                l_位置 += l_続く数;
                 if (l_経路.Count > 0 && l_経路[^1] == l_ID)
                 {
                     l_票数[^1] += 1 + l_続く数;
@@ -630,6 +625,25 @@ namespace Tsumiki.Core
 
             var l_unitig長 = this._unitig長.GetValueOrDefault(Math.Abs(l_最良), 0);
             return new 代表Unitigヒット(l_最良, l_最良の終端, l_unitig長);
+        }
+
+        /// <summary>
+        /// 詰めたリードの位置から始まる k-mer のキー
+        /// </summary>
+        /// <param name="p_作業域">リードを詰めた作業域 (キーは k が 64 を超えるとこの中を参照するので、次に作るまでに使い終える)</param>
+        /// <param name="p_位置">始まりの位置</param>
+        /// <param name="p_k長">k 長</param>
+        /// <returns></returns>
+        private static KmerKey Get_鍵(リード走査作業域 p_作業域, int p_位置, int p_k長)
+        {
+            var l_鍵の語 = p_作業域.A_鍵の語;
+            for (var l_語 = 0; l_語 < l_鍵の語.Length; l_語++)
+            {
+                l_鍵の語[l_語] = 塩基の詰め込み.Get_語(p_作業域.A_詰めたリード, p_位置 + (l_語 * 塩基の詰め込み.C_語の塩基数));
+            }
+
+            l_鍵の語[^1] &= ulong.MaxValue << ((塩基の詰め込み.C_語の塩基数 - 1 - ((p_k長 - 1) % 塩基の詰め込み.C_語の塩基数)) * 2);
+            return new KmerKey(p_k長, l_鍵の語);
         }
 
         #endregion
