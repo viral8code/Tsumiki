@@ -29,6 +29,11 @@ namespace Tsumiki.Cores.Evaluation
         /// </summary>
         private const int C_断片長の上限 = 5_000;
 
+        /// <summary>
+        /// 符号の付く値を、符号の無い順に並べるために反転する桁
+        /// </summary>
+        private const uint C_符号の桁 = 0x8000_0000U;
+
         #endregion
 
         #region 公開メソッド
@@ -80,9 +85,9 @@ namespace Tsumiki.Cores.Evaluation
                 A_一意な深さ = [.. l_一意な深さの差分.Select(Get_累積)],
                 A_左の切れ端 = l_左の切れ端,
                 A_右の切れ端 = l_右の切れ端,
-                A_読み = Get_配列ごとに整列(l_読み, p_配列群.Count),
-                A_断片 = Get_配列ごとに整列(l_断片, p_配列群.Count),
-                A_外れ錨 = Get_配列ごとに整列(l_外れ錨, p_配列群.Count),
+                A_読み = Get_配列ごとに整列(l_読み, p_配列群.Count, l_スレッド数),
+                A_断片 = Get_配列ごとに整列(l_断片, p_配列群.Count, l_スレッド数),
+                A_外れ錨 = Get_配列ごとに整列(l_外れ錨, p_配列群.Count, l_スレッド数),
             };
         }
 
@@ -211,8 +216,9 @@ namespace Tsumiki.Cores.Evaluation
         /// </summary>
         /// <param name="p_ワーカーごと"></param>
         /// <param name="p_配列数"></param>
+        /// <param name="p_スレッド数">並べ替えの並列度</param>
         /// <returns>配列ごとの (値 1, 値 2)</returns>
-        private static (int, int)[][] Get_配列ごとに整列(List<(int, int, int)>[] p_ワーカーごと, int p_配列数)
+        private static (int, int)[][] Get_配列ごとに整列(List<(int, int, int)>[] p_ワーカーごと, int p_配列数, int p_スレッド数)
         {
             var l_件数 = new int[p_配列数];
             foreach (var l_一覧 in p_ワーカーごと)
@@ -223,24 +229,47 @@ namespace Tsumiki.Cores.Evaluation
                 }
             }
 
-            var l_結果 = l_件数.Select(x => new (int, int)[x]).ToArray();
+            var l_鍵群 = l_件数.Select(static x => new ulong[x]).ToArray();
             Array.Clear(l_件数);
             foreach (var l_一覧 in p_ワーカーごと)
             {
                 foreach (var (l_配列番号, l_値1, l_値2) in l_一覧)
                 {
-                    l_結果[l_配列番号][l_件数[l_配列番号]++] = (l_値1, l_値2);
+                    l_鍵群[l_配列番号][l_件数[l_配列番号]++] = Get_並べる鍵(l_値1, l_値2);
                 }
 
                 l_一覧.Clear();
             }
 
-            foreach (var l_配列 in l_結果)
+            var l_結果 = new (int, int)[p_配列数][];
+            _ = Parallel.For(0, p_配列数, new ParallelOptions { MaxDegreeOfParallelism = p_スレッド数 }, l_配列番号 =>
             {
-                Array.Sort(l_配列);
-            }
-
+                Array.Sort(l_鍵群[l_配列番号]);
+                l_結果[l_配列番号] = Array.ConvertAll(l_鍵群[l_配列番号], Get_戻した値);
+                l_鍵群[l_配列番号] = [];
+            });
             return l_結果;
+        }
+
+        /// <summary>
+        /// 2 つの値を、値の順に並ぶ 1 つの鍵に詰める
+        /// </summary>
+        /// <param name="p_値1"></param>
+        /// <param name="p_値2"></param>
+        /// <returns></returns>
+        private static ulong Get_並べる鍵(int p_値1, int p_値2)
+        {
+            return ((ulong)((uint)p_値1 ^ C_符号の桁) << 32) | ((uint)p_値2 ^ C_符号の桁);
+        }
+
+        /// <summary>
+        /// 詰めた鍵を 2 つの値に戻す
+        /// </summary>
+        /// <param name="p_鍵"></param>
+        /// <returns></returns>
+        private static (int, int) Get_戻した値(ulong p_鍵)
+        {
+            return ((int)((uint)(p_鍵 >> 32) ^ C_符号の桁), (int)((uint)p_鍵 ^ C_符号の桁));
         }
 
         #endregion

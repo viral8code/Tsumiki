@@ -1,4 +1,7 @@
-﻿using Tsumiki.Commons;
+﻿using System.Numerics;
+using System.Runtime.InteropServices;
+using Tsumiki.Commons;
+using Tsumiki.Cores.Mapping;
 using Tsumiki.Cores.Output;
 using Tsumiki.IO;
 using Tsumiki.Models.Evaluation;
@@ -98,6 +101,26 @@ namespace Tsumiki.Cores.Evaluation
         /// 安全版で切る継ぎ目の、誤りの確率の下限 (誤りの方が起きやすい継ぎ目だけを切る)
         /// </summary>
         internal const double C_切る確率 = 0.5D;
+
+        /// <summary>
+        /// 重なる k-mer を探す表の、1 語の桁の数の対数
+        /// </summary>
+        private const int C_語の桁 = 6;
+
+        /// <summary>
+        /// 重なる k-mer を探す表の、配列の 1 塩基あたりの桁の数の目安
+        /// </summary>
+        private const int C_位置あたりの桁 = 16;
+
+        /// <summary>
+        /// 重なる k-mer を探す表の桁の数の下限
+        /// </summary>
+        private const int C_重なりの表の最小 = 1 << 10;
+
+        /// <summary>
+        /// 重なる k-mer を探す表の桁の数の上限
+        /// </summary>
+        private const int C_重なりの表の最大 = 1 << 27;
 
         /// <summary>
         /// 反復の k-mer を 2 bit で詰めた値に残すマスク
@@ -248,7 +271,17 @@ namespace Tsumiki.Cores.Evaluation
             var l_配列群 = p_証拠.A_配列群;
             var l_反復の印 = Get_反復の印(l_配列群);
             var l_中央 = Get_固有の深さの中央値(p_証拠, l_反復の印);
-            var l_断片長 = p_証拠.A_断片.SelectMany(x => x).Select(x => x.A_終了 - x.A_開始).Order().ToArray();
+            var l_断片長 = new int[p_証拠.A_断片.Sum(static x => x.Length)];
+            var l_書いた数 = 0;
+            foreach (var l_断片群 in p_証拠.A_断片)
+            {
+                foreach (var (l_開始, l_終了) in l_断片群)
+                {
+                    l_断片長[l_書いた数++] = l_終了 - l_開始;
+                }
+            }
+
+            Array.Sort(l_断片長);
             var l_p1 = l_断片長[(int)(0.01D * (l_断片長.Length - 1))];
             var l_p50 = l_断片長[(int)(0.5D * (l_断片長.Length - 1))];
             var l_p99 = l_断片長[(int)(0.99D * (l_断片長.Length - 1))];
@@ -285,26 +318,7 @@ namespace Tsumiki.Cores.Evaluation
         /// <returns>配列ごとの印</returns>
         public static bool[][] Get_反復の印(IReadOnlyList<string> p_配列群)
         {
-            var l_全kmer = new List<ulong>(p_配列群.Sum(x => Math.Max(0, x.Length - C_反復のk長 + 1)));
-            foreach (var l_配列 in p_配列群)
-            {
-                foreach (var (_, l_正規形) in Get_正規kmer列(l_配列))
-                {
-                    l_全kmer.Add(l_正規形);
-                }
-            }
-
-            l_全kmer.Sort();
-            HashSet<ulong> l_反復kmer = [];
-            for (var l_全kmerの番号 = 1; l_全kmerの番号 < l_全kmer.Count; l_全kmerの番号++)
-            {
-                if (l_全kmer[l_全kmerの番号] == l_全kmer[l_全kmerの番号 - 1])
-                {
-                    _ = l_反復kmer.Add(l_全kmer[l_全kmerの番号]);
-                }
-            }
-
-            l_全kmer.Clear();
+            var l_反復kmer = Get_2_回以上出るkmer(p_配列群);
             var l_印 = new bool[p_配列群.Count][];
             for (var l_配列群の番号 = 0; l_配列群の番号 < p_配列群.Count; l_配列群の番号++)
             {
@@ -314,7 +328,7 @@ namespace Tsumiki.Cores.Evaluation
                 foreach (var (l_位置, l_正規形) in Get_正規kmer列(l_配列))
                 {
                     l_有効[l_位置] = true;
-                    if (l_反復kmer.Contains(l_正規形))
+                    if (l_反復kmer.Has値(l_正規形))
                     {
                         l_配列の印.AsSpan(l_位置, C_反復のk長).Fill(true);
                     }
@@ -347,6 +361,48 @@ namespace Tsumiki.Cores.Evaluation
         #region 内部メソッド
 
         /// <summary>
+        /// 配列群に 2 回以上出る k-mer を、桁の表で見込みのある k-mer に絞ってから数えて集める
+        /// </summary>
+        /// <param name="p_配列群"></param>
+        /// <returns>正規形の集合</returns>
+        private static 種の集合 Get_2_回以上出るkmer(IReadOnlyList<string> p_配列群)
+        {
+            var l_桁 = BitOperations.Log2((uint)Math.Max(C_重なりの表の最小, (int)Math.Min(C_重なりの表の最大, p_配列群.Sum(static x => (long)x.Length) * C_位置あたりの桁)));
+            var l_出た = new ulong[1 << (l_桁 - C_語の桁)];
+            HashSet<ulong> l_見込み = [];
+            foreach (var l_配列 in p_配列群)
+            {
+                foreach (var (_, l_正規形) in Get_正規kmer列(l_配列))
+                {
+                    var l_番号 = ブルームフィルタ.Get_混合(l_正規形) >> (64 - l_桁);
+                    ref var l_r_語 = ref l_出た[l_番号 >> C_語の桁];
+                    var l_印 = 1UL << (int)(l_番号 & ((1UL << C_語の桁) - 1UL));
+                    if ((l_r_語 & l_印) != 0UL)
+                    {
+                        _ = l_見込み.Add(l_正規形);
+                    }
+
+                    l_r_語 |= l_印;
+                }
+            }
+
+            var l_見込みの集合 = new 種の集合(l_見込み, C_反復のk長);
+            Dictionary<ulong, int> l_数 = [];
+            foreach (var l_配列 in p_配列群)
+            {
+                foreach (var (_, l_正規形) in Get_正規kmer列(l_配列))
+                {
+                    if (l_見込みの集合.Has値(l_正規形))
+                    {
+                        CollectionsMarshal.GetValueRefOrAddDefault(l_数, l_正規形, out _)++;
+                    }
+                }
+            }
+
+            return new 種の集合([.. l_数.Where(static x => x.Value > 1).Select(static x => x.Key)], C_反復のk長);
+        }
+
+        /// <summary>
         /// 両端の N を落とした片を、通し番号の名前で足す (N だけの片は捨てる)
         /// </summary>
         /// <param name="p_片群"></param>
@@ -373,9 +429,9 @@ namespace Tsumiki.Cores.Evaluation
             var l_直近のN = -1;
             for (var l_配列の位置 = 0; l_配列の位置 < p_配列.Length; l_配列の位置++)
             {
-                var l_塩基ID = Util.Get_塩基ID(p_配列[l_配列の位置]);
-                var l_Is有効 = l_塩基ID is >= Consts.塩基ID.A and <= Consts.塩基ID.T;
-                var l_値 = l_Is有効 ? (ulong)(l_塩基ID - 1) : 0UL;
+                var l_詰める値 = 塩基の詰め替え.Get_値(p_配列[l_配列の位置]);
+                var l_Is有効 = l_詰める値 != 塩基の詰め替え.C_無効な値;
+                var l_値 = l_Is有効 ? l_詰める値 : 0UL;
                 l_順鎖 = ((l_順鎖 << 2) | l_値) & C_反復のkのマスク;
                 l_逆鎖 = (l_逆鎖 >> 2) | ((l_値 ^ 3UL) << C_反復のkの最上位への移動);
                 if (!l_Is有効)
