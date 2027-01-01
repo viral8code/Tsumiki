@@ -78,6 +78,30 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
+        /// 2 bit の並びの範囲に、順鎖と逆相補で現れる短い並びをすべて登録する
+        /// </summary>
+        /// <param name="p_語">先頭の塩基が上位の 2 bit の並び</param>
+        /// <param name="p_開始">範囲の最初の塩基</param>
+        /// <param name="p_長さ">範囲の塩基数</param>
+        public void V_登録_並び(ReadOnlySpan<ulong> p_語, int p_開始, int p_長さ)
+        {
+            var l_順 = 0u;
+            var l_逆 = 0u;
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
+            {
+                var l_塩基の位置 = p_開始 + l_位置;
+                var l_コドン = (uint)(p_語[l_塩基の位置 >> 5] >> (62 - ((l_塩基の位置 & 31) << 1))) & 3u;
+                l_順 = ((l_順 << 2) | l_コドン) & C_マスク;
+                l_逆 = (l_逆 >> 2) | ((3u - l_コドン) << C_最上位への移動);
+                if (l_位置 >= C_部分長 - 1)
+                {
+                    this.V_立てる(l_順);
+                    this.V_立てる(l_逆);
+                }
+            }
+        }
+
+        /// <summary>
         /// 短い並びが表にあるか
         /// </summary>
         /// <param name="p_並び">右詰めの 2 bit パック値</param>

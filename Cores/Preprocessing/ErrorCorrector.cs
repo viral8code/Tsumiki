@@ -110,23 +110,17 @@ namespace Tsumiki.Cores.Preprocessing
                 }
             }
 
-            using (var l_kmerインデックス = KmerCounting.Get_カットオフを決めた索引(l_訂正用一時ディレクトリ, l_k長, l_ファイル群, l_設定))
+            var l_信頼 = Get_信頼できるkmer(l_訂正用一時ディレクトリ, l_k長, l_ファイル群, l_設定);
+            l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
+            Logger.V_出力(l_信頼.A_Is決まらない ? メッセージID.エラー訂正_カットオフ不明 : メッセージID.エラー訂正_訂正開始);
+            foreach (var l_ライブラリ in p_ライブラリ群)
             {
-                var l_Is決まらない = KmerCutoffSelector.Is決まらない(l_設定, l_kmerインデックス);
-                l_kmerインデックス.V_適用_カットオフ(l_設定.A_kmerカットオフ);
-                l_度数?.A_単一コピー平均 = ConfigurationManager.A_スペクトルモデル?.A_単一コピー平均 ?? 0D;
-                var l_部分表 = !l_Is決まらない && Is部分表を使う(l_k長) ? 部分kmerの表.Get_作成(l_kmerインデックス.Get_信頼パック値一覧(), l_k長, l_設定.A_スレッド数) : null;
-                var l_最大反復数 = l_Is決まらない ? 0 : C_最大反復数;
-                Logger.V_出力(l_Is決まらない ? メッセージID.エラー訂正_カットオフ不明 : メッセージID.エラー訂正_訂正開始);
-                foreach (var l_ライブラリ in p_ライブラリ群)
+                var l_統計1 = Get_訂正統計_ファイル(l_ライブラリ.A_順リード, l_ライブラリ.A_出力先1, l_信頼.A_訂正, l_度数);
+                Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_ライブラリ.A_順リード), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
+                if (l_ライブラリ.A_逆リード is { } l_逆リード && l_ライブラリ.A_出力先2 is { } l_出力先2)
                 {
-                    var l_統計1 = Get_訂正統計_ファイル(l_ライブラリ.A_順リード, l_ライブラリ.A_出力先1, l_kmerインデックス, l_k長, l_最大反復数, l_度数, l_部分表);
-                    Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_ライブラリ.A_順リード), l_統計1.A_訂正されたリード数, l_統計1.A_総リード数, l_統計1.A_総訂正塩基数);
-                    if (l_ライブラリ.A_逆リード is { } l_逆リード && l_ライブラリ.A_出力先2 is { } l_出力先2)
-                    {
-                        var l_統計2 = Get_訂正統計_ファイル(l_逆リード, l_出力先2, l_kmerインデックス, l_k長, l_最大反復数, l_度数, l_部分表);
-                        Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_逆リード), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
-                    }
+                    var l_統計2 = Get_訂正統計_ファイル(l_逆リード, l_出力先2, l_信頼.A_訂正, l_度数);
+                    Logger.V_出力(メッセージID.エラー訂正_ファイル別統計, Path.GetFileName(l_逆リード), l_統計2.A_訂正されたリード数, l_統計2.A_総リード数, l_統計2.A_総訂正塩基数);
                 }
             }
 
@@ -146,7 +140,20 @@ namespace Tsumiki.Cores.Preprocessing
         /// <returns></returns>
         public static 訂正結果 Get_訂正結果(ReadOnlySpan<byte> p_リード, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数 = C_最大反復数, 無誤り区間の度数? p_度数 = null, 部分kmerの表? p_部分表 = null)
         {
-            return p_リード.Length < p_k長 ? new 訂正結果(p_リード.ToArray(), 0) : p_k長 <= 64 ? Get_訂正結果_パック(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数, p_度数, Is部分表を使う(p_k長) ? p_部分表 : null) : Get_訂正結果_逐次(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数);
+            return p_リード.Length < p_k長 ? new 訂正結果(p_リード.ToArray(), 0) : p_k長 <= 64 ? Get_訂正結果(p_リード.ToArray(), 信頼kmerの並び.Get_作成([.. p_kmerインデックス.Get_信頼パック値一覧()], p_k長, p_Is部分表を作る: false, Is部分表を使う(p_k長) ? p_部分表 : null, 1), p_最大反復数, p_度数) : Get_訂正結果_逐次(p_リード.ToArray(), p_kmerインデックス, p_k長, p_最大反復数);
+        }
+
+        /// <summary>
+        /// 1 リードを、信頼できる k-mer の並びを使って貪欲法で訂正する (k &lt;= 64)
+        /// </summary>
+        /// <param name="p_塩基列">リードの塩基 ID 列 (この配列を書き換えて返す)</param>
+        /// <param name="p_信頼の並び"></param>
+        /// <param name="p_最大反復数"></param>
+        /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
+        /// <returns></returns>
+        public static 訂正結果 Get_訂正結果(byte[] p_塩基列, 信頼kmerの並び p_信頼の並び, int p_最大反復数 = C_最大反復数, 無誤り区間の度数? p_度数 = null)
+        {
+            return p_塩基列.Length < p_信頼の並び.A_k長 ? new 訂正結果(p_塩基列, 0) : Get_訂正結果_パック(p_塩基列, p_信頼の並び, p_最大反復数, p_度数);
         }
 
         /// <summary>
@@ -242,17 +249,55 @@ namespace Tsumiki.Cores.Preprocessing
         #region 内部メソッド
 
         /// <summary>
+        /// リードの k-mer を数えて信頼できるものを選び、1 リードを訂正する処理を作る (k &lt;= 64 では、索引を並びに替えて手放す)
+        /// </summary>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_ファイル群">リードのファイルのパスと Phred オフセット</param>
+        /// <param name="p_設定">カットオフを読み書きする設定</param>
+        /// <returns>カットオフが決まらないか (決まらなければリードを変えない) と、1 リードの塩基 ID 列を訂正する処理</returns>
+        private static (bool A_Is決まらない, Func<byte[], 無誤り区間の度数?, 訂正結果> A_訂正) Get_信頼できるkmer(string p_一時ディレクトリ, int p_k長, List<(string A_パス, int A_Phredオフセット)> p_ファイル群, Parameters p_設定)
+        {
+            var (l_正規形群, l_索引, l_Is決まらない) = Get_信頼できる正規形群(p_一時ディレクトリ, p_k長, p_ファイル群, p_設定);
+            if (l_Is決まらない)
+            {
+                return (true, static (x, _) => new 訂正結果(x, 0));
+            }
+
+            if (l_正規形群 is null)
+            {
+                return (false, (x, _) => x.Length < p_k長 ? new 訂正結果(x, 0) : Get_訂正結果_逐次(x, l_索引!, p_k長, C_最大反復数));
+            }
+
+            var l_信頼の並び = 信頼kmerの並び.Get_作成(l_正規形群, p_k長, Is部分表を使う(p_k長), null, Math.Max(1, p_設定.A_スレッド数));
+            return (false, (x, l_度数) => Get_訂正結果(x, l_信頼の並び, C_最大反復数, l_度数));
+        }
+
+        /// <summary>
+        /// リードの k-mer を数えて、信頼できるものを選ぶ
+        /// </summary>
+        /// <param name="p_一時ディレクトリ"></param>
+        /// <param name="p_k長"></param>
+        /// <param name="p_ファイル群">リードのファイルのパスと Phred オフセット</param>
+        /// <param name="p_設定">カットオフを読み書きする設定</param>
+        /// <returns>信頼できる k-mer の正規形 (k &gt; 64 なら null) と、索引 (k &gt; 64 のときだけ) と、カットオフが決まらないか</returns>
+        private static (UInt128[]? A_正規形群, TrustedKmerIndex? A_索引, bool A_Is決まらない) Get_信頼できる正規形群(string p_一時ディレクトリ, int p_k長, List<(string A_パス, int A_Phredオフセット)> p_ファイル群, Parameters p_設定)
+        {
+            using var l_索引 = KmerCounting.Get_カットオフを決めた索引(p_一時ディレクトリ, p_k長, p_ファイル群, p_設定);
+            var l_Is決まらない = KmerCutoffSelector.Is決まらない(p_設定, l_索引);
+            l_索引.V_適用_カットオフ(p_設定.A_kmerカットオフ);
+            return l_Is決まらない ? (null, null, true) : p_k長 <= 64 ? ([.. l_索引.Get_信頼パック値一覧()], null, false) : (null, l_索引, false);
+        }
+
+        /// <summary>
         /// 1 ファイルぶんのリードを訂正して書き出し、その集計を返す
         /// </summary>
         /// <param name="p_入力パス">訂正するリードのパス</param>
         /// <param name="p_出力パス">書き出し先</param>
-        /// <param name="p_kmerインデックス">信頼できる k-mer 集合</param>
-        /// <param name="p_k長">k 長</param>
-        /// <param name="p_最大反復数">1 リードで置き換える塩基の数の上限、0 ならリードを変えない</param>
+        /// <param name="p_訂正">1 リードの塩基 ID 列を訂正する処理</param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
-        /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null</param>
         /// <returns>訂正の集計</returns>
-        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
+        private static ファイル訂正統計 Get_訂正統計_ファイル(string p_入力パス, string p_出力パス, Func<byte[], 無誤り区間の度数?, 訂正結果> p_訂正, 無誤り区間の度数? p_度数)
         {
             var l_総リード数 = 0;
             var l_訂正されたリード数 = 0;
@@ -270,7 +315,7 @@ namespace Tsumiki.Cores.Preprocessing
                     l_総リード数 += l_バッチ.A_件数;
                     _ = Parallel.For(0, l_バッチ.A_件数, new ParallelOptions { MaxDegreeOfParallelism = l_スレッド数 }, i =>
                     {
-                        l_バッチ.A_結果群[i] = Get_訂正結果(l_バッチ.A_塩基列群[i], p_kmerインデックス, p_k長, p_最大反復数, p_度数, p_部分表);
+                        l_バッチ.A_結果群[i] = p_訂正(l_バッチ.A_塩基列群[i], p_度数);
                     });
                     for (var l_件数の番号 = 0; l_件数の番号 < l_バッチ.A_件数; l_件数の番号++)
                     {
@@ -383,47 +428,46 @@ namespace Tsumiki.Cores.Preprocessing
         /// 1 回の置き換えで変わるのはその位置を含む窓だけなので、窓の状態はその範囲だけ引き直し、 位置と塩基ごとの改善数 (確かな値か、打ち切ったときの上界) を控えて、置き換えた位置から k 未満の位置の控えだけを捨てる (選ぶ置き換えは控えなしと同じ)
         /// </summary>
         /// <param name="p_塩基列"></param>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_k長"></param>
+        /// <param name="p_信頼の並び"></param>
         /// <param name="p_最大反復数"></param>
         /// <param name="p_度数">訂正の前後の誤りの無い区間を数える先、数えなければ null</param>
-        /// <param name="p_部分表">信頼できる k-mer の短い並びの表、使わなければ null</param>
         /// <returns></returns>
-        private static 訂正結果 Get_訂正結果_パック(byte[] p_塩基列, TrustedKmerIndex p_kmerインデックス, int p_k長, int p_最大反復数, 無誤り区間の度数? p_度数, 部分kmerの表? p_部分表)
+        private static 訂正結果 Get_訂正結果_パック(byte[] p_塩基列, 信頼kmerの並び p_信頼の並び, int p_最大反復数, 無誤り区間の度数? p_度数)
         {
-            var l_窓数 = p_塩基列.Length - p_k長 + 1;
+            var l_k長 = p_信頼の並び.A_k長;
+            var l_部分表 = p_信頼の並び.A_部分表;
+            var l_窓数 = p_塩基列.Length - l_k長 + 1;
             var l_作業域 = _作業域 ??= new 訂正作業域();
             l_作業域.V_確保(l_窓数, p_塩基列.Length);
-            var l_パック = l_作業域.A_パック.AsSpan(0, l_窓数);
-            var l_逆相補 = l_作業域.A_逆相補.AsSpan(0, l_窓数);
-            var l_無効数 = l_作業域.A_無効数.AsSpan(0, l_窓数);
+            var l_語 = l_作業域.A_語.AsSpan(0, 信頼kmerの並び.Get_詰める語数(p_塩基列.Length));
+            var l_曖昧 = l_作業域.A_曖昧.AsSpan(0, l_語.Length);
             var l_信頼状況 = l_作業域.A_信頼状況.AsSpan(0, l_窓数);
             var l_未信頼累積 = l_作業域.A_未信頼累積.AsSpan(0, l_窓数 + 1);
             var l_上限 = p_塩基列.Length <= C_スタックに置く長さ ? stackalloc int[p_塩基列.Length] : new int[p_塩基列.Length];
             var l_順番 = p_塩基列.Length <= C_スタックに置く長さ ? stackalloc int[p_塩基列.Length] : new int[p_塩基列.Length];
-            var l_件数 = p_k長 < C_スタックに置く長さ ? stackalloc int[p_k長 + 2] : new int[p_k長 + 2];
+            var l_件数 = l_k長 < C_スタックに置く長さ ? stackalloc int[l_k長 + 2] : new int[l_k長 + 2];
             var l_控え = l_作業域.A_改善数の控え.AsSpan(0, 4 * p_塩基列.Length);
             var l_控えの種類 = l_作業域.A_控えの種類.AsSpan(0, 4 * p_塩基列.Length);
             var l_部分の欠け = l_作業域.A_部分の欠け.AsSpan(0, p_塩基列.Length);
             var l_窓の始め = l_作業域.A_窓の始め.AsSpan(0, p_塩基列.Length);
             var l_窓の終わり = l_作業域.A_窓の終わり.AsSpan(0, p_塩基列.Length);
-            l_控えの種類.Clear();
             var l_訂正数 = 0;
             var l_直した位置 = -1;
             var l_Is状況が古い = false;
+            信頼kmerの並び.V_詰める(p_塩基列, l_語, l_曖昧);
             for (var l_反復 = 0; l_反復 < p_最大反復数; l_反復++)
             {
                 l_Is状況が古い = false;
                 if (l_直した位置 < 0)
                 {
-                    V_計算_窓状態(p_塩基列, p_k長, p_kmerインデックス, l_パック, l_逆相補, l_無効数, l_信頼状況, 0, l_窓数 - 1);
+                    V_計算_窓状態(p_信頼の並び, l_語, l_曖昧, l_信頼状況, 0, l_窓数 - 1);
                     p_度数?.V_追加(l_信頼状況, false);
                 }
                 else
                 {
-                    V_計算_窓状態(p_塩基列, p_k長, p_kmerインデックス, l_パック, l_逆相補, l_無効数, l_信頼状況, Math.Max(0, l_直した位置 - p_k長 + 1), Math.Min(l_窓数 - 1, l_直した位置));
-                    var l_捨てる始め = Math.Max(0, l_直した位置 - p_k長 + 1);
-                    var l_捨てる終わり = Math.Min(p_塩基列.Length - 1, l_直した位置 + p_k長 - 1);
+                    V_計算_窓状態(p_信頼の並び, l_語, l_曖昧, l_信頼状況, Math.Max(0, l_直した位置 - l_k長 + 1), Math.Min(l_窓数 - 1, l_直した位置));
+                    var l_捨てる始め = Math.Max(0, l_直した位置 - l_k長 + 1);
+                    var l_捨てる終わり = Math.Min(p_塩基列.Length - 1, l_直した位置 + l_k長 - 1);
                     l_控えの種類.Slice(4 * l_捨てる始め, 4 * (l_捨てる終わり - l_捨てる始め + 1)).Clear();
                 }
 
@@ -438,13 +482,18 @@ namespace Tsumiki.Cores.Preprocessing
                     break;
                 }
 
-                if (p_部分表 is not null)
+                if (l_直した位置 < 0)
                 {
-                    V_計算_部分の欠け(p_塩基列, p_部分表, l_部分の欠け, l_直した位置 < 0 ? 0 : Math.Max(0, l_直した位置 - 部分kmerの表.C_部分長 + 1), l_直した位置 < 0 ? p_塩基列.Length - 部分kmerの表.C_部分長 : Math.Min(p_塩基列.Length - 部分kmerの表.C_部分長, l_直した位置));
+                    l_控えの種類.Clear();
                 }
 
-                V_計算_窓の範囲(p_塩基列.Length, p_k長, l_窓数, p_部分表 is not null ? l_部分の欠け : [], l_窓の始め, l_窓の終わり);
-                var l_候補数 = Get_上限の大きい順(p_塩基列, p_k長, l_未信頼累積, l_窓の始め, l_窓の終わり, l_上限, l_件数, l_順番);
+                if (l_部分表 is not null)
+                {
+                    V_計算_部分の欠け(l_語, l_曖昧, l_k長, l_部分表, l_未信頼累積, l_部分の欠け, l_直した位置 < 0 ? 0 : Math.Max(0, l_直した位置 - 部分kmerの表.C_部分長 + 1), l_直した位置 < 0 ? p_塩基列.Length - 部分kmerの表.C_部分長 : Math.Min(p_塩基列.Length - 部分kmerの表.C_部分長, l_直した位置));
+                }
+
+                V_計算_窓の範囲(p_塩基列.Length, l_k長, l_窓数, l_部分表 is not null ? l_部分の欠け : [], l_窓の始め, l_窓の終わり);
+                var l_候補数 = Get_上限の大きい順(p_塩基列, l_k長, l_未信頼累積, l_窓の始め, l_窓の終わり, l_上限, l_件数, l_順番);
                 var l_最良位置 = -1;
                 byte l_最良塩基 = 0;
                 var l_最良改善数 = 0;
@@ -484,7 +533,7 @@ namespace Tsumiki.Cores.Preprocessing
                         }
                         else
                         {
-                            l_改善数 = Get_置換改善数_パック(l_位置, l_候補, l_窓開始, l_窓終了, p_k長, p_kmerインデックス, l_パック, l_逆相補, l_無効数, l_信頼状況, l_未信頼累積, l_閾値, out var l_Is打ち切り);
+                            l_改善数 = Get_置換改善数_パック(l_位置, l_候補, l_窓開始, l_窓終了, p_信頼の並び, l_語, l_曖昧, l_未信頼累積, l_閾値, out var l_Is打ち切り);
                             l_控え[l_番号] = l_Is打ち切り ? l_閾値 : l_改善数;
                             l_控えの種類[l_番号] = l_Is打ち切り ? C_控え_上界 : C_控え_確か;
                         }
@@ -504,6 +553,7 @@ namespace Tsumiki.Cores.Preprocessing
                 }
 
                 p_塩基列[l_最良位置] = l_最良塩基;
+                信頼kmerの並び.V_置き換える(l_語, l_最良位置, l_最良塩基 - 1UL);
                 l_直した位置 = l_最良位置;
                 l_訂正数++;
                 l_Is状況が古い = true;
@@ -513,7 +563,7 @@ namespace Tsumiki.Cores.Preprocessing
             {
                 if (l_Is状況が古い)
                 {
-                    V_計算_窓状態(p_塩基列, p_k長, p_kmerインデックス, l_パック, l_逆相補, l_無効数, l_信頼状況, Math.Max(0, l_直した位置 - p_k長 + 1), Math.Min(l_窓数 - 1, l_直した位置));
+                    V_計算_窓状態(p_信頼の並び, l_語, l_曖昧, l_信頼状況, Math.Max(0, l_直した位置 - l_k長 + 1), Math.Min(l_窓数 - 1, l_直した位置));
                 }
 
                 p_度数.V_追加(l_信頼状況, true);
@@ -608,83 +658,42 @@ namespace Tsumiki.Cores.Preprocessing
         /// <summary>
         /// p_始め から p_終わり までを始まりとする短い並びが、表に無いか N を含むかを求める
         /// </summary>
-        /// <param name="p_塩基列">リードの塩基 ID 列</param>
+        /// <param name="p_語">リードの 2 bit の並び</param>
+        /// <param name="p_曖昧">リードの曖昧塩基の印</param>
+        /// <param name="p_k長"></param>
         /// <param name="p_部分表">信頼できる k-mer の短い並びの表</param>
+        /// <param name="p_未信頼累積">未信頼の窓の数の累積 (信頼できる窓の中の並びは、引かなくても表にある)</param>
         /// <param name="p_部分の欠け">始まりごとの欠けを書き込む先</param>
         /// <param name="p_始め">求める最初の始まり</param>
         /// <param name="p_終わり">求める最後の始まり</param>
-        private static void V_計算_部分の欠け(byte[] p_塩基列, 部分kmerの表 p_部分表, Span<bool> p_部分の欠け, int p_始め, int p_終わり)
+        private static void V_計算_部分の欠け(ReadOnlySpan<ulong> p_語, ReadOnlySpan<ulong> p_曖昧, int p_k長, 部分kmerの表 p_部分表, ReadOnlySpan<int> p_未信頼累積, Span<bool> p_部分の欠け, int p_始め, int p_終わり)
         {
-            var l_並び = 0u;
-            var l_最後のN = -1;
-            for (var l_位置 = p_始め; l_位置 < p_終わり + C_部分長; l_位置++)
+            var l_最後の窓 = p_未信頼累積.Length - 2;
+            for (var l_始まり = p_始め; l_始まり <= p_終わり; l_始まり++)
             {
-                if (p_塩基列[l_位置] == Consts.無効な塩基)
-                {
-                    l_最後のN = l_位置;
-                }
-
-                l_並び = ((l_並び << 2) | (uint)Get_コドン(p_塩基列[l_位置])) & 部分kmerの表.C_マスク;
-                var l_始まり = l_位置 - C_部分長 + 1;
-                if (l_始まり >= p_始め)
-                {
-                    p_部分の欠け[l_始まり] = l_最後のN >= l_始まり || !p_部分表.Has並び(l_並び);
-                }
+                var l_最初の窓 = Math.Max(0, l_始まり + C_部分長 - p_k長);
+                var l_窓の終わり = Math.Min(l_最後の窓, l_始まり) + 1;
+                p_部分の欠け[l_始まり] = p_未信頼累積[l_窓の終わり] - p_未信頼累積[l_最初の窓] == l_窓の終わり - l_最初の窓
+                    && (信頼kmerの並び.Get_64個の印(p_曖昧, l_始まり) >> (64 - C_部分長) != 0UL || !p_部分表.Has並び((uint)(信頼kmerの並び.Get_32塩基(p_語, l_始まり) >> (64 - (2 * C_部分長)))));
             }
         }
 
         /// <summary>
-        /// p_始め から p_終わり までの窓のパック値・逆相補・曖昧塩基の数・信頼状況を、隣の窓から転がして求める
+        /// p_始め から p_終わり までの窓が信頼できるかを求める
         /// </summary>
-        /// <param name="p_塩基列"></param>
-        /// <param name="p_k長"></param>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_パック"></param>
-        /// <param name="p_逆相補"></param>
-        /// <param name="p_無効数"></param>
+        /// <param name="p_信頼の並び"></param>
+        /// <param name="p_語">リードの 2 bit の並び</param>
+        /// <param name="p_曖昧">リードの曖昧塩基の印</param>
         /// <param name="p_信頼状況"></param>
         /// <param name="p_始め">求める最初の窓</param>
         /// <param name="p_終わり">求める最後の窓</param>
-        private static void V_計算_窓状態(byte[] p_塩基列, int p_k長, TrustedKmerIndex p_kmerインデックス, Span<UInt128> p_パック, Span<UInt128> p_逆相補, Span<int> p_無効数, Span<bool> p_信頼状況, int p_始め, int p_終わり)
+        private static void V_計算_窓状態(信頼kmerの並び p_信頼の並び, ReadOnlySpan<ulong> p_語, ReadOnlySpan<ulong> p_曖昧, Span<bool> p_信頼状況, int p_始め, int p_終わり)
         {
-            var l_マスク = Get_マスク(p_k長);
-            var l_最上位への移動 = 2 * (p_k長 - 1);
-            UInt128 l_パック = 0;
-            UInt128 l_逆相補 = 0;
-            var l_無効数 = 0;
-            for (var l_位置 = p_始め; l_位置 < p_始め + p_k長; l_位置++)
+            for (var l_窓 = p_始め; l_窓 <= p_終わり;)
             {
-                l_パック = ((l_パック << 2) | Get_コドン(p_塩基列[l_位置])) & l_マスク;
-                l_逆相補 = (l_逆相補 >> 2) | (Get_相補コドン(p_塩基列[l_位置]) << l_最上位への移動);
-                if (p_塩基列[l_位置] == Consts.無効な塩基)
-                {
-                    l_無効数++;
-                }
-            }
-
-            for (var l_窓 = p_始め; l_窓 <= p_終わり; l_窓++)
-            {
-                if (l_窓 > p_始め)
-                {
-                    var l_出る塩基 = p_塩基列[l_窓 - 1];
-                    var l_入る塩基 = p_塩基列[l_窓 + p_k長 - 1];
-                    l_パック = ((l_パック << 2) | Get_コドン(l_入る塩基)) & l_マスク;
-                    l_逆相補 = (l_逆相補 >> 2) | (Get_相補コドン(l_入る塩基) << l_最上位への移動);
-                    if (l_出る塩基 == Consts.無効な塩基)
-                    {
-                        l_無効数--;
-                    }
-
-                    if (l_入る塩基 == Consts.無効な塩基)
-                    {
-                        l_無効数++;
-                    }
-                }
-
-                p_パック[l_窓] = l_パック;
-                p_逆相補[l_窓] = l_逆相補;
-                p_無効数[l_窓] = l_無効数;
-                p_信頼状況[l_窓] = l_無効数 == 0 && Haskmer(p_kmerインデックス, p_k長, l_パック, l_逆相補);
+                var l_続きの最後 = p_信頼の並び.Get_続きの最後(p_語, p_曖昧, l_窓, p_終わり, out var l_Is信頼);
+                p_信頼状況[l_窓..(l_続きの最後 + 1)].Fill(l_Is信頼);
+                l_窓 = l_続きの最後 + 1;
             }
         }
 
@@ -695,101 +704,35 @@ namespace Tsumiki.Cores.Preprocessing
         /// <param name="p_候補"></param>
         /// <param name="p_窓開始"></param>
         /// <param name="p_窓終了"></param>
-        /// <param name="p_k長"></param>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_パック"></param>
-        /// <param name="p_逆相補"></param>
-        /// <param name="p_無効数"></param>
-        /// <param name="p_信頼状況"></param>
+        /// <param name="p_信頼の並び"></param>
+        /// <param name="p_語">リードの 2 bit の並び (途中で書き換え、元に戻す)</param>
+        /// <param name="p_曖昧">リードの曖昧塩基の印</param>
         /// <param name="p_未信頼累積"></param>
         /// <param name="p_最良改善数"></param>
         /// <param name="p_Is打ち切り">p_最良改善数 を超えないと分かって途中で止めたか (止めたときの戻り値は確かな値ではない)</param>
         /// <returns></returns>
-        private static int Get_置換改善数_パック(int p_位置, byte p_候補, int p_窓開始, int p_窓終了, int p_k長, TrustedKmerIndex p_kmerインデックス, ReadOnlySpan<UInt128> p_パック, ReadOnlySpan<UInt128> p_逆相補, ReadOnlySpan<int> p_無効数, ReadOnlySpan<bool> p_信頼状況, ReadOnlySpan<int> p_未信頼累積, int p_最良改善数, out bool p_Is打ち切り)
+        private static int Get_置換改善数_パック(int p_位置, byte p_候補, int p_窓開始, int p_窓終了, 信頼kmerの並び p_信頼の並び, Span<ulong> p_語, ReadOnlySpan<ulong> p_曖昧, ReadOnlySpan<int> p_未信頼累積, int p_最良改善数, out bool p_Is打ち切り)
         {
-            var l_コドン = Get_コドン(p_候補);
-            var l_相補コドン = Get_相補コドン(p_候補);
+            var l_元の語 = p_語[p_位置 >> 5];
+            信頼kmerの並び.V_置き換える(p_語, p_位置, p_候補 - 1UL);
             var l_改善数 = 0;
             p_Is打ち切り = false;
-            for (var l_窓 = p_窓開始; l_窓 <= p_窓終了; l_窓++)
+            for (var l_窓 = p_窓開始; l_窓 <= p_窓終了;)
             {
-                var l_残りの上界 = p_未信頼累積[p_窓終了 + 1] - p_未信頼累積[l_窓];
-                if (l_改善数 + l_残りの上界 <= p_最良改善数)
+                if (l_改善数 + p_未信頼累積[p_窓終了 + 1] - p_未信頼累積[l_窓] <= p_最良改善数)
                 {
                     p_Is打ち切り = true;
-                    return l_改善数;
+                    break;
                 }
 
-                bool l_Is信頼可能;
-                if (p_無効数[l_窓] > 0)
-                {
-                    l_Is信頼可能 = false;
-                }
-                else
-                {
-                    var l_窓内の位置 = p_位置 - l_窓;
-                    var l_移動 = 2 * (p_k長 - 1 - l_窓内の位置);
-                    var l_逆相補の移動 = 2 * l_窓内の位置;
-                    var l_パック = (p_パック[l_窓] & ~((UInt128)3 << l_移動)) | (l_コドン << l_移動);
-                    var l_逆相補 = (p_逆相補[l_窓] & ~((UInt128)3 << l_逆相補の移動)) | (l_相補コドン << l_逆相補の移動);
-                    l_Is信頼可能 = Haskmer(p_kmerインデックス, p_k長, l_パック, l_逆相補);
-                }
-
-                if (l_Is信頼可能 && !p_信頼状況[l_窓])
-                {
-                    l_改善数++;
-                }
-                else if (!l_Is信頼可能 && p_信頼状況[l_窓])
-                {
-                    l_改善数--;
-                }
+                var l_次の窓 = p_信頼の並び.Get_続きの最後(p_語, p_曖昧, l_窓, p_窓終了, out var l_Is信頼) + 1;
+                var l_未信頼だった数 = p_未信頼累積[l_次の窓] - p_未信頼累積[l_窓];
+                l_改善数 += l_Is信頼 ? l_未信頼だった数 : l_未信頼だった数 - (l_次の窓 - l_窓);
+                l_窓 = l_次の窓;
             }
 
+            p_語[p_位置 >> 5] = l_元の語;
             return l_改善数;
-        }
-
-        /// <summary>
-        /// パック済みの順鎖・逆鎖から、信頼できる k-mer 集合に含まれるかを引く
-        /// </summary>
-        /// <param name="p_kmerインデックス"></param>
-        /// <param name="p_k長"></param>
-        /// <param name="p_パック"></param>
-        /// <param name="p_逆相補"></param>
-        /// <returns></returns>
-        private static bool Haskmer(TrustedKmerIndex p_kmerインデックス, int p_k長, UInt128 p_パック, UInt128 p_逆相補)
-        {
-            var l_正規形 = p_パック < p_逆相補 ? p_パック : p_逆相補;
-            return p_k長 <= 32 ? p_kmerインデックス.Haskmer_小((ulong)l_正規形) : p_kmerインデックス.Haskmer_中(l_正規形);
-        }
-
-        /// <summary>
-        /// k 塩基ぶんだけを残すマスクを返す
-        /// </summary>
-        /// <param name="p_k長">k 長</param>
-        /// <returns>マスク</returns>
-        private static UInt128 Get_マスク(int p_k長)
-        {
-            return p_k長 >= 64 ? UInt128.MaxValue : ((UInt128)1 << (2 * p_k長)) - 1;
-        }
-
-        /// <summary>
-        /// 塩基 ID の 2 bit 表現
-        /// </summary>
-        /// <param name="p_塩基ID"></param>
-        /// <returns></returns>
-        private static UInt128 Get_コドン(byte p_塩基ID)
-        {
-            return p_塩基ID == Consts.無効な塩基 ? 0 : (UInt128)(p_塩基ID - 1);
-        }
-
-        /// <summary>
-        /// 塩基 ID に対応する相補の 2 bit を返す
-        /// </summary>
-        /// <param name="p_塩基ID">塩基 ID</param>
-        /// <returns>相補の 2 bit</returns>
-        private static UInt128 Get_相補コドン(byte p_塩基ID)
-        {
-            return p_塩基ID == Consts.無効な塩基 ? 3 : (UInt128)(3 - (p_塩基ID - 1));
         }
 
         /// <summary>

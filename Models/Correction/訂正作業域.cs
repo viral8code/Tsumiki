@@ -1,4 +1,6 @@
-﻿namespace Tsumiki.Models.Correction
+﻿using Tsumiki.Utilities;
+
+namespace Tsumiki.Models.Correction
 {
     /// <summary>
     /// 1 本の訂正で使う配列を、リードをまたいで使い回す置き場
@@ -8,19 +10,14 @@
         #region プロパティ
 
         /// <summary>
-        /// 窓ごとの順鎖のパック値
+        /// リードの塩基を 2 bit に詰めた並び
         /// </summary>
-        public UInt128[] A_パック { get; private set; } = [];
+        public ulong[] A_語 { get; private set; } = [];
 
         /// <summary>
-        /// 窓ごとの逆相補のパック値
+        /// リードの曖昧塩基の印
         /// </summary>
-        public UInt128[] A_逆相補 { get; private set; } = [];
-
-        /// <summary>
-        /// 窓ごとの無効な塩基の数
-        /// </summary>
-        public int[] A_無効数 { get; private set; } = [];
+        public ulong[] A_曖昧 { get; private set; } = [];
 
         /// <summary>
         /// 窓ごとに信頼できるか
@@ -68,11 +65,15 @@
         /// <param name="p_塩基数">リードの塩基数</param>
         public void V_確保(int p_窓数, int p_塩基数)
         {
-            if (this.A_パック.Length < p_窓数)
+            var l_語数 = 信頼kmerの並び.Get_詰める語数(p_塩基数);
+            if (this.A_語.Length < l_語数)
             {
-                this.A_パック = new UInt128[p_窓数];
-                this.A_逆相補 = new UInt128[p_窓数];
-                this.A_無効数 = new int[p_窓数];
+                this.A_語 = new ulong[l_語数];
+                this.A_曖昧 = new ulong[l_語数];
+            }
+
+            if (this.A_信頼状況.Length < p_窓数)
+            {
                 this.A_信頼状況 = new bool[p_窓数];
                 this.A_未信頼累積 = new int[p_窓数 + 1];
             }
