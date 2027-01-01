@@ -56,6 +56,11 @@ namespace Tsumiki.Utilities
         private const int C_区間の束の大きさ = 4_096;
 
         /// <summary>
+        /// minimizer を並列に集めるときの束の数の上限 (束ごとに振り分け先の数だけ書き込み位置を持つので、多くしすぎない)
+        /// </summary>
+        private const int C_束の数の上限 = 1_024;
+
+        /// <summary>
         /// 一度に詰める区間の数
         /// </summary>
         private const int C_詰める束の大きさ = 8_192;
@@ -69,6 +74,11 @@ namespace Tsumiki.Utilities
         /// 並べるときに振り分ける種の上位ビットの数
         /// </summary>
         private const int C_振り分けのビット数 = 10;
+
+        /// <summary>
+        /// 種の値から振り分け先を出すときに右へずらすビット数
+        /// </summary>
+        private const int C_振り分けのシフト = (2 * C_種長) - C_振り分けのビット数;
 
         /// <summary>
         /// 種の値のマスク
@@ -381,32 +391,27 @@ namespace Tsumiki.Utilities
         /// <returns>作った索引</returns>
         private static ReadMinimizerIndex V_組み立てる(ulong[] p_語, ulong[] p_末尾印, (long A_開始, int A_長さ)[] p_区間群, long p_塩基数, int p_窓の種数)
         {
-            var l_束数 = (p_区間群.Length + C_区間の束の大きさ - 1) / C_区間の束の大きさ;
-            var l_束の先頭 = new long[l_束数 + 1];
+            var l_束の大きさ = Math.Max(C_区間の束の大きさ, (p_区間群.Length + C_束の数の上限 - 1) / C_束の数の上限);
+            var l_束数 = (p_区間群.Length + l_束の大きさ - 1) / l_束の大きさ;
+            var l_書く位置群 = new long[l_束数][];
             _ = Parallel.For(0, l_束数, Get_並列設定(), l_束 =>
             {
-                l_束の先頭[l_束 + 1] = V_集める_束(p_語, p_区間群, l_束, p_窓の種数, null, null, null, 0L);
+                l_書く位置群[l_束] = new long[1 << C_振り分けのビット数];
+                V_数える_束(p_語, Get_束の区間群(p_区間群, l_束, l_束の大きさ), p_窓の種数, l_書く位置群[l_束]);
             });
-            for (var l_束 = 0; l_束 < l_束数; l_束++)
-            {
-                l_束の先頭[l_束 + 1] += l_束の先頭[l_束];
-            }
-
-            var l_種 = new uint[l_束の先頭[l_束数]];
+            var l_先頭 = Get_振り分けの先頭(l_書く位置群);
+            var l_種 = new uint[l_先頭[^1]];
             var l_Is32bit = p_塩基数 <= uint.MaxValue;
             var l_位置32 = l_Is32bit ? new uint[l_種.LongLength] : null;
             var l_位置64 = l_Is32bit ? null : new long[l_種.LongLength];
-            _ = Parallel.For(0, l_束数, Get_並列設定(), l_束 =>
-            {
-                _ = V_集める_束(p_語, p_区間群, l_束, p_窓の種数, l_種, l_位置32, l_位置64, l_束の先頭[l_束]);
-            });
+            _ = Parallel.For(0, l_束数, Get_並列設定(), l_束 => V_書く_束(p_語, Get_束の区間群(p_区間群, l_束, l_束の大きさ), p_窓の種数, l_書く位置群[l_束], l_種, l_位置32, l_位置64));
             if (l_位置32 is not null)
             {
-                V_並べる(ref l_種, ref l_位置32);
+                V_並べる(l_種, l_位置32, l_先頭);
             }
             else
             {
-                V_並べる(ref l_種, ref l_位置64!);
+                V_並べる(l_種, l_位置64!, l_先頭);
             }
 
             return new ReadMinimizerIndex(p_語, p_末尾印, l_種, l_位置32, l_位置64, p_塩基数, p_窓の種数, p_区間群);
@@ -799,90 +804,134 @@ namespace Tsumiki.Utilities
         }
 
         /// <summary>
-        /// 種の値の順に並べる (上位のビットで振り分けてから、振り分けた先ごとに並列に並べる)
+        /// 束ごと・振り分け先ごとの数を、束ごとの書き始めの位置に直す (振り分け先の順、同じ振り分け先の中は束の順)
         /// </summary>
-        /// <param name="p_種">種の値</param>
-        /// <param name="p_位置">種と組になる位置</param>
-        private static void V_並べる<T>(ref uint[] p_種, ref T[] p_位置)
+        /// <param name="p_数群">束ごと・振り分け先ごとの minimizer の数 (書き始めの位置に書き換える)</param>
+        /// <returns>振り分け先ごとの先頭の位置 (最後に全体の数)</returns>
+        private static long[] Get_振り分けの先頭(long[][] p_数群)
         {
-            var l_振り分けのシフト = Math.Max(0, (2 * C_種長) - C_振り分けのビット数);
             var l_先頭 = new long[(1 << C_振り分けのビット数) + 1];
-            foreach (var l_値 in p_種)
+            var l_位置 = 0L;
+            for (var l_振り分け先 = 0; l_振り分け先 < l_先頭.Length - 1; l_振り分け先++)
             {
-                l_先頭[(l_値 >> l_振り分けのシフト) + 1]++;
-            }
-
-            for (var l_先頭の番号 = 0; l_先頭の番号 < l_先頭.Length - 1; l_先頭の番号++)
-            {
-                l_先頭[l_先頭の番号 + 1] += l_先頭[l_先頭の番号];
-            }
-
-            var l_種 = new uint[p_種.LongLength];
-            var l_位置 = new T[p_位置.LongLength];
-            var l_書く = (long[])l_先頭.Clone();
-            for (var l_インデックス = 0L; l_インデックス < p_種.LongLength; l_インデックス++)
-            {
-                var l_先 = l_書く[p_種[l_インデックス] >> l_振り分けのシフト]++;
-                l_種[l_先] = p_種[l_インデックス];
-                l_位置[l_先] = p_位置[l_インデックス];
-            }
-
-            _ = Parallel.For(0, l_先頭.Length - 1, Get_並列設定(), b =>
-            {
-                var l_長さ = (int)(l_先頭[b + 1] - l_先頭[b]);
-                if (l_長さ > 1)
+                l_先頭[l_振り分け先] = l_位置;
+                foreach (var l_数 in p_数群)
                 {
-                    l_種.AsSpan((int)l_先頭[b], l_長さ).Sort(l_位置.AsSpan((int)l_先頭[b], l_長さ));
+                    (l_数[l_振り分け先], l_位置) = (l_位置, l_位置 + l_数[l_振り分け先]);
                 }
-            });
-            p_種 = l_種;
-            p_位置 = l_位置;
+            }
+
+            l_先頭[^1] = l_位置;
+            return l_先頭;
         }
 
         /// <summary>
-        /// 束に入る区間の minimizer を数える、または書き込む
+        /// 種の値の上位のビットで振り分けてあるものを、振り分けた先ごとに並列に、種の値の順に並べる
+        /// </summary>
+        /// <param name="p_種">種の値</param>
+        /// <param name="p_位置">種と組になる位置</param>
+        /// <param name="p_先頭">振り分け先ごとの先頭の位置</param>
+        private static void V_並べる<T>(uint[] p_種, T[] p_位置, long[] p_先頭)
+        {
+            _ = Parallel.For(0, p_先頭.Length - 1, Get_並列設定(), b =>
+            {
+                var l_長さ = (int)(p_先頭[b + 1] - p_先頭[b]);
+                if (l_長さ > 1)
+                {
+                    p_種.AsSpan((int)p_先頭[b], l_長さ).Sort(p_位置.AsSpan((int)p_先頭[b], l_長さ));
+                }
+            });
+        }
+
+        /// <summary>
+        /// 束に入る区間
+        /// </summary>
+        /// <param name="p_区間群">全ての区間</param>
+        /// <param name="p_束">束の番号</param>
+        /// <param name="p_束の大きさ">1 束の区間数</param>
+        /// <returns>束の区間の開始位置と長さ</returns>
+        private static ReadOnlySpan<(long A_開始, int A_長さ)> Get_束の区間群((long A_開始, int A_長さ)[] p_区間群, int p_束, int p_束の大きさ)
+        {
+            var l_始まり = p_束 * p_束の大きさ;
+            return p_区間群.AsSpan(l_始まり, Math.Min(p_束の大きさ, p_区間群.Length - l_始まり));
+        }
+
+        /// <summary>
+        /// 束に入る区間の minimizer を、振り分け先ごとに数える
         /// </summary>
         /// <param name="p_語">詰めたリード</param>
-        /// <param name="p_区間群">区間の開始位置と長さ</param>
-        /// <param name="p_束">束の番号</param>
+        /// <param name="p_区間群">束の区間の開始位置と長さ</param>
         /// <param name="p_窓の種数">minimizer を選ぶ窓の種数</param>
-        /// <param name="p_種">書き込み先 (null なら数えるだけ)</param>
-        /// <param name="p_位置32">位置の書き込み先 (32 bit)</param>
-        /// <param name="p_位置64">位置の書き込み先 (64 bit)</param>
-        /// <param name="p_書き始め">書き込みを始める位置</param>
-        /// <returns>minimizer の数</returns>
-        private static long V_集める_束(ulong[] p_語, (long A_開始, int A_長さ)[] p_区間群, int p_束, int p_窓の種数, uint[]? p_種, uint[]? p_位置32, long[]? p_位置64, long p_書き始め)
+        /// <param name="p_数">振り分け先ごとの数 (足す先)</param>
+        private static void V_数える_束(ulong[] p_語, ReadOnlySpan<(long A_開始, int A_長さ)> p_区間群, int p_窓の種数, long[] p_数)
         {
-            var l_書く = p_書き始め;
-            var l_終わり = Math.Min(p_区間群.Length, (p_束 + 1) * C_区間の束の大きさ);
-            var l_最短 = C_種長 + p_窓の種数 - 1;
-            for (var l_インデックス = p_束 * C_区間の束の大きさ; l_インデックス < l_終わり; l_インデックス++)
+            var l_大きさ = Get_種数の上限(p_区間群);
+            var l_値群 = ArrayPool<uint>.Shared.Rent(l_大きさ);
+            var l_番号群 = ArrayPool<int>.Shared.Rent(l_大きさ);
+            foreach (var (l_開始, l_長さ) in p_区間群)
             {
-                if (p_区間群[l_インデックス].A_長さ < l_最短)
+                var l_数 = V_集める_minimizer(p_語, l_開始, l_長さ, p_窓の種数, l_値群, l_番号群);
+                for (var l_番号 = 0; l_番号 < l_数; l_番号++)
                 {
-                    continue;
+                    p_数[l_値群[l_番号] >> C_振り分けのシフト]++;
                 }
-
-                V_集める_minimizer(p_語, p_区間群[l_インデックス].A_開始, p_区間群[l_インデックス].A_長さ, p_窓の種数, (l_値, l_場所) =>
-                {
-                    if (p_種 is not null)
-                    {
-                        p_種[l_書く] = l_値;
-                        if (p_位置32 is not null)
-                        {
-                            p_位置32[l_書く] = (uint)l_場所;
-                        }
-                        else
-                        {
-                            p_位置64![l_書く] = l_場所;
-                        }
-                    }
-
-                    l_書く++;
-                });
             }
 
-            return l_書く - p_書き始め;
+            ArrayPool<uint>.Shared.Return(l_値群);
+            ArrayPool<int>.Shared.Return(l_番号群);
+        }
+
+        /// <summary>
+        /// 束に入る区間の minimizer を、振り分け先に書き込む
+        /// </summary>
+        /// <param name="p_語">詰めたリード</param>
+        /// <param name="p_区間群">束の区間の開始位置と長さ</param>
+        /// <param name="p_窓の種数">minimizer を選ぶ窓の種数</param>
+        /// <param name="p_書く位置">振り分け先ごとの、この束の書き始めの位置 (書いた分だけ進む)</param>
+        /// <param name="p_種">種の書き込み先</param>
+        /// <param name="p_位置32">位置の書き込み先 (32 bit)</param>
+        /// <param name="p_位置64">位置の書き込み先 (64 bit)</param>
+        private static void V_書く_束(ulong[] p_語, ReadOnlySpan<(long A_開始, int A_長さ)> p_区間群, int p_窓の種数, long[] p_書く位置, uint[] p_種, uint[]? p_位置32, long[]? p_位置64)
+        {
+            var l_大きさ = Get_種数の上限(p_区間群);
+            var l_値群 = ArrayPool<uint>.Shared.Rent(l_大きさ);
+            var l_番号群 = ArrayPool<int>.Shared.Rent(l_大きさ);
+            foreach (var (l_開始, l_長さ) in p_区間群)
+            {
+                var l_数 = V_集める_minimizer(p_語, l_開始, l_長さ, p_窓の種数, l_値群, l_番号群);
+                for (var l_番号 = 0; l_番号 < l_数; l_番号++)
+                {
+                    var l_先 = p_書く位置[l_値群[l_番号] >> C_振り分けのシフト]++;
+                    p_種[l_先] = l_値群[l_番号];
+                    if (p_位置32 is not null)
+                    {
+                        p_位置32[l_先] = (uint)(l_開始 + l_番号群[l_番号]);
+                    }
+                    else
+                    {
+                        p_位置64![l_先] = l_開始 + l_番号群[l_番号];
+                    }
+                }
+            }
+
+            ArrayPool<uint>.Shared.Return(l_値群);
+            ArrayPool<int>.Shared.Return(l_番号群);
+        }
+
+        /// <summary>
+        /// いちばん長い区間に入る種の数
+        /// </summary>
+        /// <param name="p_区間群">区間の開始位置と長さ</param>
+        /// <returns>種の数 (1 以上)</returns>
+        private static int Get_種数の上限(ReadOnlySpan<(long A_開始, int A_長さ)> p_区間群)
+        {
+            var l_最長 = C_種長;
+            foreach (var (_, l_長さ) in p_区間群)
+            {
+                l_最長 = Math.Max(l_最長, l_長さ);
+            }
+
+            return l_最長 - C_種長 + 1;
         }
 
         /// <summary>
@@ -895,68 +944,120 @@ namespace Tsumiki.Utilities
         /// <param name="p_渡し先">minimizer の正準値と位置を受け取る処理</param>
         internal static void V_集める_minimizer(ulong[] p_語, long p_開始, int p_長さ, int p_窓の種数, Action<uint, long> p_渡し先)
         {
-            var l_種数 = p_長さ - C_種長 + 1;
-            if (l_種数 < p_窓の種数)
+            var l_大きさ = Math.Max(1, p_長さ - C_種長 + 1);
+            var l_値群 = new uint[l_大きさ];
+            var l_番号群 = new int[l_大きさ];
+            var l_数 = V_集める_minimizer(p_語, p_開始, p_長さ, p_窓の種数, l_値群, l_番号群);
+            for (var l_番号 = 0; l_番号 < l_数; l_番号++)
             {
-                return;
+                p_渡し先(l_値群[l_番号], p_開始 + l_番号群[l_番号]);
+            }
+        }
+
+        /// <summary>
+        /// 区間の minimizer (窓ごとにハッシュ最小で左端のもの) を重複なしで順に書き込む<br/>
+        /// 今の最小が窓から外れたときだけ、窓の中を見直す
+        /// </summary>
+        /// <param name="p_語">詰めたリード</param>
+        /// <param name="p_開始">区間の開始位置</param>
+        /// <param name="p_長さ">区間の長さ</param>
+        /// <param name="p_窓の種数">minimizer を選ぶ窓の種数</param>
+        /// <param name="p_値群">minimizer の正準値の書き込み先 (区間の種の数以上の長さ)</param>
+        /// <param name="p_番号群">minimizer の、区間の始まりからの位置の書き込み先 (同上)</param>
+        /// <returns>minimizer の数</returns>
+        private static int V_集める_minimizer(ulong[] p_語, long p_開始, int p_長さ, int p_窓の種数, Span<uint> p_値群, Span<int> p_番号群)
+        {
+            if (p_長さ - C_種長 + 1 < p_窓の種数)
+            {
+                return 0;
             }
 
-            var l_正準値 = ArrayPool<uint>.Shared.Rent(l_種数);
-            var l_ハッシュ = ArrayPool<ulong>.Shared.Rent(l_種数);
-            var l_キュー = ArrayPool<int>.Shared.Rent(l_種数);
-            try
+            Span<ulong> l_ハッシュ = stackalloc ulong[p_窓の種数];
+            Span<uint> l_正準値 = stackalloc uint[p_窓の種数];
+            var l_語番号 = p_開始 / C_語あたりの文字数;
+            var l_語の残り = C_語あたりの文字数 - (int)(p_開始 % C_語あたりの文字数);
+            var l_語 = p_語[l_語番号] << (2 * (C_語あたりの文字数 - l_語の残り));
+            var l_順 = 0UL;
+            var l_逆 = 0UL;
+            var l_枠 = 0;
+            var l_数 = 0;
+            var (l_最小, l_最小の種, l_前) = (ulong.MaxValue, 0, -1);
+            for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
             {
-                var l_順 = 0UL;
-                var l_逆 = 0UL;
-                for (var l_位置 = 0; l_位置 < p_長さ; l_位置++)
+                if (l_語の残り == 0)
                 {
-                    var l_文字 = Get_文字(p_語, p_開始 + l_位置);
-                    l_順 = ((l_順 << 2) | (uint)l_文字) & C_種のマスク;
-                    l_逆 = (l_逆 >> 2) | ((ulong)(3 - l_文字) << (2 * (C_種長 - 1)));
-                    if (l_位置 >= C_種長 - 1)
-                    {
-                        var l_値 = (uint)Math.Min(l_順, l_逆);
-                        l_正準値[l_位置 - C_種長 + 1] = l_値;
-                        l_ハッシュ[l_位置 - C_種長 + 1] = Get_ハッシュ(l_値);
-                    }
+                    l_語 = p_語[++l_語番号];
+                    l_語の残り = C_語あたりの文字数;
                 }
 
-                var l_前 = -1;
-                var l_頭 = 0;
-                var l_尾 = 0;
-                for (var l_種 = 0; l_種 < l_種数; l_種++)
+                var l_文字 = l_語 >> 62;
+                l_語 <<= 2;
+                l_語の残り--;
+                l_順 = ((l_順 << 2) | l_文字) & C_種のマスク;
+                l_逆 = (l_逆 >> 2) | ((3UL - l_文字) << (2 * (C_種長 - 1)));
+                var l_種 = l_位置 - C_種長 + 1;
+                if (l_種 < 0)
                 {
-                    while (l_尾 > l_頭 && l_ハッシュ[l_キュー[l_尾 - 1]] > l_ハッシュ[l_種])
-                    {
-                        l_尾--;
-                    }
+                    continue;
+                }
 
-                    l_キュー[l_尾++] = l_種;
-                    var l_窓 = l_種 - p_窓の種数 + 1;
-                    if (l_窓 < 0)
-                    {
-                        continue;
-                    }
+                var l_値 = (uint)Math.Min(l_順, l_逆);
+                var l_今 = Get_ハッシュ(l_値);
+                l_正準値[l_枠] = l_値;
+                l_ハッシュ[l_枠] = l_今;
+                l_枠 = l_枠 + 1 == p_窓の種数 ? 0 : l_枠 + 1;
+                if (l_今 < l_最小)
+                {
+                    (l_最小, l_最小の種) = (l_今, l_種);
+                }
+                else if (l_最小の種 <= l_種 - p_窓の種数)
+                {
+                    (l_最小, l_最小の種) = Get_窓の最小(l_ハッシュ, l_枠, l_種 - p_窓の種数 + 1);
+                }
 
-                    while (l_キュー[l_頭] < l_窓)
-                    {
-                        l_頭++;
-                    }
-
-                    var l_最小位置 = l_キュー[l_頭];
-                    if (l_最小位置 != l_前)
-                    {
-                        p_渡し先(l_正準値[l_最小位置], p_開始 + l_最小位置);
-                        l_前 = l_最小位置;
-                    }
+                if (l_種 >= p_窓の種数 - 1 && l_最小の種 != l_前)
+                {
+                    p_値群[l_数] = l_正準値[l_最小の種 % p_窓の種数];
+                    p_番号群[l_数++] = l_最小の種;
+                    l_前 = l_最小の種;
                 }
             }
-            finally
+
+            return l_数;
+        }
+
+        /// <summary>
+        /// 窓の種のうちハッシュが最小のもの (同じハッシュなら先のもの)
+        /// </summary>
+        /// <param name="p_ハッシュ">窓の種のハッシュ (種の番号を窓の種数で割った余りの枠に入っている)</param>
+        /// <param name="p_先頭の枠">窓の先頭の種の枠</param>
+        /// <param name="p_先頭の種">窓の先頭の種の番号</param>
+        /// <returns>最小のハッシュと、その種の番号</returns>
+        private static (ulong A_最小, int A_種) Get_窓の最小(ReadOnlySpan<ulong> p_ハッシュ, int p_先頭の枠, int p_先頭の種)
+        {
+            var (l_最小, l_最小の種) = (ulong.MaxValue, p_先頭の種);
+            var l_種 = p_先頭の種;
+            foreach (var l_値 in p_ハッシュ[p_先頭の枠..])
             {
-                ArrayPool<uint>.Shared.Return(l_正準値);
-                ArrayPool<ulong>.Shared.Return(l_ハッシュ);
-                ArrayPool<int>.Shared.Return(l_キュー);
+                if (l_値 < l_最小)
+                {
+                    (l_最小, l_最小の種) = (l_値, l_種);
+                }
+
+                l_種++;
             }
+
+            foreach (var l_値 in p_ハッシュ[..p_先頭の枠])
+            {
+                if (l_値 < l_最小)
+                {
+                    (l_最小, l_最小の種) = (l_値, l_種);
+                }
+
+                l_種++;
+            }
+
+            return (l_最小, l_最小の種);
         }
 
         /// <summary>
